@@ -104,7 +104,8 @@ class AppUiTest {
     fun tappingASentenceChangesItsLayoutAndEditingResetsIt() = runComposeUiTest {
         val vm = launch()
         type("jan Jame li olin e jan Anjela.")
-        awaitOutput("jan Jame li olin e jan Anjela.")
+        // toki pona typed on the English side is detected, so the output is the English
+        awaitOutput("Jame loves Anjela.")
         onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
         awaitTag(UiTags.ssPage(0))
         // Fit to message crops the page to the drawing, so the middle of the page is the sentence
@@ -183,7 +184,7 @@ class AppUiTest {
     fun frameAndCaptionChoicesSurviveARestart() = runComposeUiTest {
         launch()
         type("mi moku.")
-        awaitOutput("mi moku.")
+        awaitOutput("I eat.") // detected as toki pona: the output is the English
         onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
         awaitTag(UiTags.FRAME_FULL)
         onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
