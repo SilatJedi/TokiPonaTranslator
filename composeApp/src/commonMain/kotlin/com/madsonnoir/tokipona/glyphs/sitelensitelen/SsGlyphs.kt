@@ -82,7 +82,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     /** The sentences of [line] as written, split the same way the parser splits them. */
     private fun sentenceTexts(line: String): List<String> {
         val cleaned = line.filter { it !in "\"'`{}[]" }.replace("  ", " ")
-        val matches = Regex("[^.!?#]+[.!?#]+").findAll(cleaned).toList()
+        val matches = SENTENCE_RE.findAll(cleaned).toList()
         val chunks = if (matches.isEmpty()) listOf(cleaned) else buildList {
             matches.forEach { add(it.value) }
             val rest = cleaned.substring(matches.last().range.last + 1).trim()
@@ -132,3 +132,6 @@ class SsDocument(
 
     fun variantCount(key: Pair<Int, Int>): Int = sentences.getOrNull(key.first)?.getOrNull(key.second)?.count ?: 1
 }
+
+// Patterns compiled once, not on every call.
+private val SENTENCE_RE = Regex("[^.!?#]+[.!?#]+")

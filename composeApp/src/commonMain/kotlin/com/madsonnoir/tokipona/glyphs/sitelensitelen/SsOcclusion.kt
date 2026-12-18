@@ -1,6 +1,5 @@
 package com.madsonnoir.tokipona.glyphs.sitelensitelen
 
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -168,7 +167,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
 
         /** Flattens an absolute M/L/C/Q/Z path into polylines (one per subpath). */
         fun flatten(d: String): List<List<DoubleArray>> {
-            val tokens = Regex("[MLCQZ]|-?\\d*\\.?\\d+(?:e-?\\d+)?").findAll(d).map { it.value }.toList()
+            val tokens = PATH_TOKEN_RE.findAll(d).map { it.value }.toList()
             val out = ArrayList<List<DoubleArray>>()
             var cur = ArrayList<DoubleArray>()
             var cmd = 'M'; var i = 0
@@ -234,3 +233,6 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         }
     }
 }
+
+// Patterns compiled once, not on every call.
+private val PATH_TOKEN_RE = Regex("[MLCQZ]|-?\\d*\\.?\\d+(?:e-?\\d+)?")

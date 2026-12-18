@@ -58,7 +58,7 @@ object SitelenPona {
     /** Latin toki pona -> UCSUR glyph string. Unknown words pass through as Latin. */
     fun encode(latin: String): String {
         val sb = StringBuilder()
-        val tokens = Regex("[A-Za-z]+|[^A-Za-z]+").findAll(latin).map { it.value }
+        val tokens = LETTER_RUN_RE.findAll(latin).map { it.value }
         for (tok in tokens) {
             if (!tok.first().isLetter()) {
                 // keep whitespace/newlines; sentence punctuation becomes the middle dot / colon glyphs
@@ -96,7 +96,7 @@ object SitelenPona {
     }
 
     private fun syllables(s: String): List<String> =
-        Regex("[^aeiou]?[aeiou](n(?![aeiou]))?").findAll(s).map { it.value }.toList()
+        SYLLABLE_RE.findAll(s).map { it.value }.toList()
             .ifEmpty { listOf(s) }
 
     /**
@@ -139,7 +139,7 @@ object SitelenPona {
                 }
             }
         }
-        return out.toString().replace(Regex(" +"), " ").replace(" .", ".").trim()
+        return out.toString().replace(SPACES_RE, " ").replace(" .", ".").trim()
     }
 
     // --- code point helpers (common code has no String.codePointAt) ---
@@ -161,3 +161,8 @@ object SitelenPona {
         return charArrayOf(((v shr 10) + 0xD800).toChar(), ((v and 0x3FF) + 0xDC00).toChar()).concatToString()
     }
 }
+
+// Patterns compiled once, not on every call.
+private val LETTER_RUN_RE = Regex("[A-Za-z]+|[^A-Za-z]+")
+private val SYLLABLE_RE = Regex("[^aeiou]?[aeiou](n(?![aeiou]))?")
+private val SPACES_RE = Regex(" +")

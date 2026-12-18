@@ -1,11 +1,5 @@
 package com.madsonnoir.tokipona
 
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
-import com.madsonnoir.tokipona.glyphs.rememberSsDocument
-import com.madsonnoir.tokipona.glyphs.SsCaptions
-import com.madsonnoir.tokipona.glyphs.ssLayout
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.madsonnoir.tokipona.core.EnglishToTokiPona
 import com.madsonnoir.tokipona.core.LanguageGuess
@@ -54,11 +49,15 @@ import com.madsonnoir.tokipona.core.Translation
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.GlyphText
 import com.madsonnoir.tokipona.glyphs.SitelenPona
-import com.madsonnoir.tokipona.glyphs.rememberSitelenPonaFont
-import com.madsonnoir.tokipona.glyphs.SitelenSitelen
 import com.madsonnoir.tokipona.glyphs.SitelenPonaImage
-import androidx.compose.ui.text.rememberTextMeasurer
+import com.madsonnoir.tokipona.glyphs.SitelenSitelen
+import com.madsonnoir.tokipona.glyphs.SsCaptions
+import com.madsonnoir.tokipona.glyphs.rememberSitelenPonaFont
+import com.madsonnoir.tokipona.glyphs.rememberSsDocument
 import com.madsonnoir.tokipona.glyphs.rememberSsGlyphs
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
+import com.madsonnoir.tokipona.glyphs.ssLayout
 
 
 enum class Direction(val from: String, val to: String) {
@@ -284,7 +283,7 @@ fun App() {
 }
 
 /** Normalizes a toki pona sentence for matching captions to the sentences they came from. */
-private fun captionKey(tp: String) = tp.lowercase().replace(Regex("[^a-z]+"), " ").trim()
+private fun captionKey(tp: String) = tp.lowercase().replace(NON_LETTERS_RE, " ").trim()
 
 /**
  * Maps each toki pona sentence to the English sentence the user wrote. When one English sentence became
@@ -293,8 +292,12 @@ private fun captionKey(tp: String) = tp.lowercase().replace(Regex("[^a-z]+"), " 
 private fun englishBySentence(sources: List<Pair<String, String>>): Map<String, String> {
     val map = HashMap<String, String>()
     for ((tp, en) in sources) {
-        val parts = Regex("[^.!?#]+[.!?#]*").findAll(tp).map { it.value.trim() }.filter { it.isNotEmpty() }.toList()
+        val parts = SENTENCE_PART_RE.findAll(tp).map { it.value.trim() }.filter { it.isNotEmpty() }.toList()
         parts.forEachIndexed { i, part -> map.getOrPut(captionKey(part)) { if (i == 0) en else "" } }
     }
     return map
 }
+
+// Patterns compiled once, not on every call.
+private val NON_LETTERS_RE = Regex("[^a-z]+")
+private val SENTENCE_PART_RE = Regex("[^.!?#]+[.!?#]*")

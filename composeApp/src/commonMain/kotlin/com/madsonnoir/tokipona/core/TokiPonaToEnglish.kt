@@ -85,7 +85,7 @@ class TokiPonaToEnglish {
         val outSentences = mutableListOf<String>()
         val glossSentences = mutableListOf<String>()
 
-        Regex("[^.!?:;\\n]+[.!?:;]*").findAll(text).forEach { m ->
+        SENTENCE_RE.findAll(text).forEach { m ->
             val chunk = m.value
             val punct = chunk.takeLastWhile { it in ".!?:;" }
             val words = tokenize(chunk.dropLast(punct.length))
@@ -104,7 +104,7 @@ class TokiPonaToEnglish {
     // ---------------------------------------------------------------- tokenizing
 
     private fun tokenize(s: String): List<String> =
-        s.split(Regex("[\\s,\"“”()]+"))
+        s.split(WORD_SPLIT_RE)
             .map { t -> t.filter { it.isLetter() || it == '-' } }
             .filter { it.isNotEmpty() }
             .map { if (isName(it)) it else it.lowercase() }
@@ -424,7 +424,7 @@ class TokiPonaToEnglish {
                 val gloss = Lexicon.COMPOUNDS[words.take(end).joinToString(" ")] ?: continue
                 val rest = words.drop(end)
                 // translate the modifiers around a stand-in head ("ijo" = "thing"), then swap the gloss in
-                return if (rest.isEmpty()) gloss else baseNp(listOf("ijo") + rest, role).replaceFirst(Regex("\\bthings?\\b"), gloss)
+                return if (rest.isEmpty()) gloss else baseNp(listOf("ijo") + rest, role).replaceFirst(THING_RE, gloss)
             }
             return baseNp(piParts.first(), role) + piParts.drop(1).joinToString("") { " of " + theIfBare(baseNp(it, Role.OBJECT)) }
         }
@@ -503,3 +503,8 @@ class TokiPonaToEnglish {
         return pieces.joinToString(" ")
     }
 }
+
+// Patterns compiled once, not on every call.
+private val SENTENCE_RE = Regex("[^.!?:;\\n]+[.!?:;]*")
+private val WORD_SPLIT_RE = Regex("[\\s,\"“”()]+")
+private val THING_RE = Regex("\\bthings?\\b")

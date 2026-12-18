@@ -50,7 +50,7 @@ class SsParser(private val allowedWords: Set<String>) {
     }
 
     private fun preformat(text: String): List<List<Parsable>> {
-        val re = Regex("[^.!?#]+[.!?#]+")
+        val re = SENTENCE_RE
         val matches = re.findAll(text).toList()
         val chunks = if (matches.isEmpty()) listOf(text) else buildList {
             matches.forEach { add(it.value) }
@@ -64,7 +64,7 @@ class SsParser(private val allowedWords: Set<String>) {
             if (trimmed.isEmpty()) continue
             val parsable = mutableListOf<Parsable>()
 
-            val lastWord = trimmed.split(Regex("\\s+")).lastOrNull()?.trimEnd('.', ':', '!', '?', '#')
+            val lastWord = trimmed.split(WHITESPACE_RE).lastOrNull()?.trimEnd('.', ':', '!', '?', '#')
             val endsWithLa = lastWord == "la"
             val trailing = mutableListOf<Char>()
             var temp = trimmed.trimEnd()
@@ -105,7 +105,7 @@ class SsParser(private val allowedWords: Set<String>) {
         val structured = mutableListOf<SentencePart>()
         for (part in sentence) when (part) {
             is Parsable.Content -> {
-                val names = Regex("[A-Z][\\w-]*").findAll(part.text).map { it.value }.toMutableList()
+                val names = NAME_RE.findAll(part.text).map { it.value }.toMutableList()
                 var content = part.text
                 for (n in names) content = content.replace(n, "'Name'")
                 val value = simpleStructure(content)
@@ -145,7 +145,7 @@ class SsParser(private val allowedWords: Set<String>) {
     }
 
     private fun simpleStructure(parseable: String): List<SentencePart> {
-        val tokens = parseable.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val tokens = parseable.split(WHITESPACE_RE).filter { it.isNotEmpty() }
         val sentence = mutableListOf(SentencePart(PartKind.SUBJECT, emptyList()))
         var current = 0
 
@@ -340,3 +340,8 @@ class SsParser(private val allowedWords: Set<String>) {
         return sentence
     }
 }
+
+// Patterns compiled once, not on every call.
+private val SENTENCE_RE = Regex("[^.!?#]+[.!?#]+")
+private val WHITESPACE_RE = Regex("\\s+")
+private val NAME_RE = Regex("[A-Z][\\w-]*")

@@ -6,7 +6,7 @@ package com.madsonnoir.tokipona.core
  */
 object LanguageGuess {
     private fun words(text: String) =
-        text.split(Regex("[^A-Za-z]+")).filter { it.isNotEmpty() }
+        text.split(NON_LETTERS_RE).filter { it.isNotEmpty() }
 
     /** Share (0..1) of words that are toki pona dictionary words; capitalized names are ignored. */
     fun tokiPonaShare(text: String): Double {
@@ -21,3 +21,6 @@ object LanguageGuess {
     /** True when the text is clearly not toki pona (fewer than half its words are). */
     fun looksLikeEnglish(text: String) = words(text).isNotEmpty() && tokiPonaShare(text) < 0.5
 }
+
+// Patterns compiled once, not on every call.
+private val NON_LETTERS_RE = Regex("[^A-Za-z]+")

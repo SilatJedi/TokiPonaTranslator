@@ -292,7 +292,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
         val unknown = mutableListOf<String>()
         val out = mutableListOf<String>()
         val sources = mutableListOf<Pair<String, String>>()
-        Regex("[^.!?\\n]+[.!?]*").findAll(text).forEach { m ->
+        SENTENCE_RE.findAll(text).forEach { m ->
             val chunk = m.value.trim()
             if (chunk.isEmpty()) return@forEach
             val question = chunk.endsWith("?")
@@ -319,7 +319,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
      */
     private fun senseRewrite(text: String): String? {
         // "you look tired" -> "you are tired" + lukin ("sina wile lape lukin"); "you seem happy" -> plain "is"
-        Regex("^(.+?)\\s+(look|looks|looked|seem|seems|seemed)\\s+(.+)$", RegexOption.IGNORE_CASE).find(text)?.let { lm ->
+        LOOK_SEEM_RE.find(text)?.let { lm ->
             val (subj, verb, rest) = lm.destructured
             val sw = subj.lowercase().split(' ')
             val r0 = rest.lowercase().split(' ').first().trim(',', '.', '!', '?')
@@ -330,7 +330,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
             if (verb.lowercase().startsWith("look")) lookingAt = true
             return "$subj $be $rest"
         }
-        val m = Regex("^(.+?)\\s+(smell|smells|smelled|smelt|stink|stinks|stank|taste|tastes|tasted|sound|sounds|sounded)(?:\\s+(.*))?$", RegexOption.IGNORE_CASE)
+        val m = SENSE_VERB_RE
             .find(text) ?: return null
         val subj = m.groupValues[1].trim(); val verb = m.groupValues[2].lowercase(); val rest = m.groupValues[3].trim()
         if (subj.isEmpty() || subj.split(' ').size > 4) return null
@@ -370,7 +370,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
 
     private fun translateSentence(raw: String, question: Boolean, exclaim: Boolean, unknown: MutableList<String>): String {
         val expanded = expandContractions(raw)
-        val key = expanded.lowercase().replace(Regex("[^a-z0-9' ]"), " ").replace(Regex("\\s+"), " ").trim()
+        val key = expanded.lowercase().replace(NON_WORD_RE, " ").replace(WHITESPACE_RE, " ").trim()
         sentenceIdioms[key]?.let { return it }
 
         // "you smell bad" -> "your smell is bad" -> "kon sina li ike" (toki pona says it with a noun)
@@ -389,7 +389,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
         for (g in greetings.keys.sortedByDescending { it.length }) {
             if (!key.startsWith("$g ")) continue
             val greeting = greetings.getValue(g)
-            val rest = expanded.trim().split(Regex("\\s+")).drop(g.split(" ").size).joinToString(" ").trimStart(',', ' ')
+            val rest = expanded.trim().split(WHITESPACE_RE).drop(g.split(" ").size).joinToString(" ").trimStart(',', ' ')
             if (rest.isBlank()) return greeting
             vocativeOf(rest.trimEnd('.', '!', '?', ','))?.let { return "$it o, $greeting" }
             return greeting + " " + translateSentence(rest.trimEnd('.', '!', '?'), question, exclaim, unknown)
@@ -398,7 +398,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
         val commaParts = expanded.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         if (commaParts.size == 2) {
             for ((a, b) in listOf(commaParts[0] to commaParts[1], commaParts[1] to commaParts[0])) {
-                val idiom = sentenceIdioms[a.lowercase().replace(Regex("[^a-z0-9' ]"), " ").replace(Regex("\\s+"), " ").trim()] ?: continue
+                val idiom = sentenceIdioms[a.lowercase().replace(NON_WORD_RE, " ").replace(WHITESPACE_RE, " ").trim()] ?: continue
                 val v = vocativeOf(b) ?: continue
                 return "$v o, $idiom"
             }
@@ -454,8 +454,8 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
     }
 
     private fun expandContractions(s: String): String {
-        var r = s.replace('’', '\'').replace(Regex("(?i)\\bice cream\\b"), "icecream")
-            .replace(Regex("(?i)\\b(this|next|last)\\s+(morning|afternoon|evening|night|weekend|week|month|year|time)\\b")) {
+        var r = s.replace('’', '\'').replace(ICE_CREAM_RE, "icecream")
+            .replace(TIME_PHRASE_RE) {
                 (it.groupValues[1] + it.groupValues[2]).lowercase()
             }
         val rules = listOf(
@@ -467,13 +467,13 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
             "wanna" to "want to", "gotta" to "have to",
         )
         for ((a, b) in rules) r = r.replace(a, b, ignoreCase = true)
-        return r.replace(Regex("(\\w)'s\\b")) { "${it.groupValues[1]} 's" } // possessive marker
+        return r.replace(POSSESSIVE_RE) { "${it.groupValues[1]} 's" } // possessive marker
     }
 
     // ------------------------------------------------------------------ tagging
 
     private fun tag(s: String, unknown: MutableList<String>): List<Item> {
-        val rawTokens = Regex("[A-Za-z0-9']+|,").findAll(s).map { it.value }.toList()
+        val rawTokens = TOKEN_RE.findAll(s).map { it.value }.toList()
         val items = mutableListOf<Item>()
         var i = 0
         while (i < rawTokens.size) {
@@ -951,7 +951,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
         if (names.isNotEmpty()) parts += names.joinToString(" ") { it.tp }
         parts += poss.map { if (' ' in it && multi.isEmpty()) it else it }
         for (m in multi) parts += "pi $m"
-        return parts.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+        return parts.joinToString(" ").replace(WHITESPACE_RE, " ").trim()
     }
 
     private val placeHints = setOf(
@@ -960,3 +960,14 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
         "london", "paris", "tokyo", "york", "vegas", "colorado", "idaho", "nevada", "arizona",
     )
 }
+
+// Patterns compiled once, not on every call.
+private val SENTENCE_RE = Regex("[^.!?\\n]+[.!?]*")
+private val LOOK_SEEM_RE = Regex("^(.+?)\\s+(look|looks|looked|seem|seems|seemed)\\s+(.+)$", RegexOption.IGNORE_CASE)
+private val SENSE_VERB_RE = Regex("^(.+?)\\s+(smell|smells|smelled|smelt|stink|stinks|stank|taste|tastes|tasted|sound|sounds|sounded)(?:\\s+(.*))?$", RegexOption.IGNORE_CASE)
+private val NON_WORD_RE = Regex("[^a-z0-9' ]")
+private val WHITESPACE_RE = Regex("\\s+")
+private val ICE_CREAM_RE = Regex("(?i)\\bice cream\\b")
+private val TIME_PHRASE_RE = Regex("(?i)\\b(this|next|last)\\s+(morning|afternoon|evening|night|weekend|week|month|year|time)\\b")
+private val POSSESSIVE_RE = Regex("(\\w)'s\\b")
+private val TOKEN_RE = Regex("[A-Za-z0-9']+|,")
