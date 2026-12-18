@@ -94,4 +94,94 @@ class TranslatorTest {
             "Call me this afternoon." to "tenpo suno monsi ni la o toki tawa mi.",
         ).forEach { (english, toki) -> assertEquals(toki, en.translate(english).output, english) }
     }
+
+    // Patterns found by running published toki pona stories through the translator.
+    // The sentences here are our own, written to show each pattern.
+
+    @Test fun capitalizedDictionaryWordsAreNamesExceptAtTheStart() {
+        assertEquals("Su sleeps.", tp.translate("waso Su li lape.").output) // "su" is also a word (storybooks)
+        assertEquals("Ku eats fruit.", tp.translate("soweli Ku li moku e kili.").output)
+        assertEquals("I love you.", tp.translate("Mi olin e sina.").output) // sentence case, not a name
+    }
+
+    @Test fun kamaWithANounMeansBecome() {
+        assertEquals("Kilu becomes Kijelu.", tp.translate("soweli Kilu li kama soweli Kijelu.").output)
+        assertEquals("Reptile Je becomes the reptile Jesa.", tp.translate("akesi Je li kama akesi Jesa.").output)
+        assertEquals("They can become a big group.", tp.translate("ona li ken kama kulupu suli.").output)
+        assertEquals("I want to become your friend.", tp.translate("mi wile kama jan pona sina.").output)
+        assertEquals("They come to be strong.", tp.translate("ona li kama wawa.").output) // adjectives keep "come to be"
+    }
+
+    @Test fun timePhrasesWithLa() {
+        assertEquals("Once, I eat.", tp.translate("tenpo wan la mi moku.").output)
+        assertEquals("For a long time, I eat.", tp.translate("tenpo suli la mi moku.").output)
+    }
+
+    @Test fun tawaWithMannerWordsIsMovingNotAPlace() {
+        assertEquals("They move fast.", tp.translate("ona li tawa wawa.").output)
+        assertEquals("I go home.", tp.translate("mi tawa tomo.").output)
+    }
+
+    @Test fun anOrderToProtectYourselfIsReflexive() {
+        assertEquals("Keep yourself!", tp.translate("o awen e sina!").output)
+    }
+
+    @Test fun soweliSuliIsABigAnimal() {
+        assertEquals("Big animal sleeps.", tp.translate("soweli suli li lape.").output)
+    }
+
+    // Everyday message patterns, found by comparing a story with its author's own English translation
+
+    @Test fun tasoOpeningASentenceIsBut() {
+        assertEquals("But I want you.", tp.translate("taso mi wile e sina.").output)
+        assertEquals("But they are very small.", tp.translate("taso ona li lili mute.").output)
+    }
+
+    @Test fun ponaTawaMeansLike() {
+        assertEquals("I like you.", tp.translate("sina pona tawa mi.").output)
+        assertEquals("I like this food.", tp.translate("moku ni li pona tawa mi.").output)
+        assertEquals("I don't like this.", tp.translate("ni li pona ala tawa mi.").output)
+        assertEquals("They do not feel good.", tp.translate("ona li pilin pona ala.").output) // "ala" at the end negates
+    }
+
+    @Test fun commonQuestions() {
+        assertEquals("Okay?", tp.translate("pona ala pona?").output)
+        assertEquals("Why?", tp.translate("ni li tan seme?").output)
+    }
+
+    @Test fun preverbsBeforeAPlace() {
+        assertEquals("I can go to your house.", tp.translate("mi ken tawa tomo sina.").output)
+        assertEquals("I want to go to Kanata.", tp.translate("mi wile tawa ma Kanata.").output)
+        assertEquals("I want to be next to you.", tp.translate("mi wile lon poka sina.").output)
+        assertEquals("You can be like me.", tp.translate("sina ken sama mi.").output)
+        assertEquals("I stay at home.", tp.translate("mi awen lon tomo.").output)
+    }
+
+    @Test fun feelingsTowardSomeone() {
+        assertEquals("I feel bad toward you.", tp.translate("mi pilin ike tawa sina.").output)
+    }
+
+    @Test fun aPlaceInsideTheSubject() {
+        assertEquals("People in the academy are good.", tp.translate("jan mute lon tomo sona li pona.").output)
+    }
+
+    @Test fun anApologyAfterAName() {
+        assertEquals("Sala, I'm sorry. (literally: I messed up).", tp.translate("jan Sala o, mi pakala.").output)
+    }
+
+    @Test fun unusualSpacesFromPastedTextAreOrdinarySpaces() {
+        // punctuation space (U+2008), no-break space, zero-width space: common in text copied from web pages
+        assertEquals("I'm sad.", tp.translate("mi\u2008pilin\u2008ike.").output)
+        assertEquals("I love you.", tp.translate("mi\u00A0olin e\u2009sina.").output)
+        assertEquals("I love you.", tp.translate("mi olin\u200B e sina.").output)
+        assertEquals("mi olin e sina.", en.translate("I\u00A0love\u2008you.").output)
+    }
+
+    @Test fun stayingStartingAndSomething() {
+        assertEquals("You stay good.", tp.translate("sina awen pona.").output)
+        assertEquals("They start to move.", tp.translate("ona li open tawa.").output)
+        assertEquals("I want something.", tp.translate("mi wile e ijo.").output)
+        assertEquals("This is a thing of the group.", tp.translate("ni li ijo pi kulupu.").output)
+        assertEquals("Later, I eat.", tp.translate("kama la mi moku.").output)
+    }
 }
