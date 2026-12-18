@@ -28,7 +28,8 @@ translates it. Names go in cartouches: one glyph per syllable in sitelen pona, s
 sitelen sitelen (with forbidden syllables like ti/ji/wo/wu swapped for the nearest allowed one).
 
 ## Running
-- **Android / Desktop**: open in Android Studio and run `composeApp`, or `./gradlew :composeApp:run`
+- **Android**: open in Android Studio and run `androidApp`, or `./gradlew :androidApp:installDebug`
+- **Desktop**: `./gradlew :composeApp:run`
   for desktop.
 - **Web (Wasm)**: `./gradlew :composeApp:wasmJsBrowserDevelopmentRun` opens the app in your browser
   with live reload. `./gradlew :composeApp:wasmJsBrowserDistribution` builds a static site into
@@ -49,13 +50,14 @@ sitelen sitelen (with forbidden syllables like ti/ji/wo/wu swapped for the neare
 On the web, clipboard access needs HTTPS (or localhost), and some browsers ask permission the first time.
 
 ## Layout
-The project has four Gradle modules. Package names are the same as before the split, so imports didn't change.
+The project has five Gradle modules. Package names are the same as before the split, so imports didn't change.
 
 | Module | What it holds | Depends on |
 |---|---|---|
 | `core` | the translation engine (`com.madsonnoir.tokipona.core`): pure Kotlin | nothing |
 | `sitelen` | sitelen sitelen layout/rendering and sitelen pona encoding (`...glyphs`): pure Kotlin | `core` |
-| `composeApp` | the app: Compose UI, `TranslatorViewModel`, platform code, bundled data files | `core`, `sitelen` |
+| `composeApp` | the shared app: Compose UI, `TranslatorViewModel`, platform code, bundled data files; desktop, iOS and web entry points | `core`, `sitelen` |
+| `androidApp` | the Android app: `MainActivity`, manifest, Android resources | `composeApp` |
 | `testkit` | helpers for the modules' JVM tests (snapshots, test dictionary) | `core` |
 
 - `core/src/.../core/Lexicon.kt`: 120 pu words + ku suli, glosses by role, compounds ("jan pona" = friend)

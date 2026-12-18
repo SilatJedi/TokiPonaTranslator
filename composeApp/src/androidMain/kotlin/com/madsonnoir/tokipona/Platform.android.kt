@@ -11,6 +11,11 @@ import java.io.File
 @SuppressLint("StaticFieldLeak")
 internal lateinit var appContext: Context
 
+/** Called once by the Android app (`:androidApp`'s MainActivity) before showing [App]. */
+fun initAndroidPlatform(context: Context) {
+    appContext = context.applicationContext
+}
+
 actual fun fontFamilyFromBytes(bytes: ByteArray): FontFamily {
     val file = File(appContext.cacheDir, "sitelen_pona.otf")
     if (!file.exists() || file.length() != bytes.size.toLong()) file.writeBytes(bytes)

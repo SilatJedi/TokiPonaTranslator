@@ -34,7 +34,7 @@ jobs:
         run: ./gradlew :composeApp:createDistributable
 
       - name: Android build
-        run: ./gradlew :composeApp:assembleDebug
+        run: ./gradlew :androidApp:assembleDebug
 
       - name: Web build
         run: ./gradlew :composeApp:wasmJsBrowserDistribution

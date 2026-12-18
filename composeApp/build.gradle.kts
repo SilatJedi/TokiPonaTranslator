@@ -4,14 +4,19 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
 
 kotlin {
-    androidTarget {
+    // Android library: the app itself (MainActivity, manifest) is in :androidApp
+    android {
+        namespace = "com.madsonnoir.tokipona.shared"
+        compileSdk = 37
+        minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        androidResources { enable = true } // Compose resources (fonts, glyph data, dictionary) ship as Android resources
     }
     jvm("desktop")
     @OptIn(ExperimentalWasmDsl::class)
@@ -68,21 +73,6 @@ compose.resources {
     publicResClass = false
 }
 
-android {
-    namespace = "com.madsonnoir.tokipona"
-    compileSdk = 36
-    defaultConfig {
-        applicationId = "com.madsonnoir.tokipona"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-}
 
 compose.desktop {
     application {

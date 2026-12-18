@@ -4,11 +4,14 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Translation engine (English <-> toki pona). Pure Kotlin, no dependencies. Tests: ./gradlew :core:jvmTest
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidLibrary)
+    alias(libs.plugins.androidMultiplatformLibrary)
 }
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "com.madsonnoir.tokipona.core"
+        compileSdk = 37
+        minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
     jvm()
@@ -24,15 +27,5 @@ kotlin {
         jvmTest.dependencies {
             implementation(project(":testkit"))
         }
-    }
-}
-
-android {
-    namespace = "com.madsonnoir.tokipona.core"
-    compileSdk = 36
-    defaultConfig { minSdk = 26 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
     }
 }
