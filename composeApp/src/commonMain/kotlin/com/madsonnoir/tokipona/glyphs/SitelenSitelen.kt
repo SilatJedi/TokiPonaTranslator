@@ -1,40 +1,26 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.cloudPuffs
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsSentencePic
-import androidx.compose.ui.Alignment
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.viewport
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.InchRect
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.Row
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.sentenceAt
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.PagePlacement
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPage
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
@@ -43,17 +29,30 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.Affine
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.InchRect
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.MIN_GLYPH
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PagePlacement
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPage
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPicture
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsSentencePic
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.cloudPuffs
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.sentenceAt
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.viewport
 import com.madsonnoir.tokipona.resources.Res
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,6 +60,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
 /**
  * sitelen sitelen (Jonathan Gabel's non-linear script), drawn natively with Compose.
@@ -83,13 +83,18 @@ object SitelenSitelen {
     }
 
     /** Draws [pic] fitted to [size] (centered horizontally, top aligned), black ink on [background]. */
-    fun DrawScope.drawPicture(pic: SsPicture, glyphs: SsGlyphs, background: Color = Color.White) {
+    fun DrawScope.drawPicture(
+        pic: SsPicture,
+        glyphs: SsGlyphs,
+        background: Color = Color.White,
+        config: RenderConfig = RenderConfig.DEFAULT,
+    ) {
         drawRect(background)
         val k = min(size.width / pic.viewW, size.height / pic.viewH)
         val fit = Affine(k, k, (size.width - pic.viewW * k) / 2 - pic.viewX * k, -pic.viewY * k)
         // the original renderer uses a fixed (non-scaling) stroke; keep it proportional to the picture width.
         // Doubled from upstream's 1/200 so the lines read like inked art and hold up at small sizes.
-        val width = max(2.4f, (pic.viewW * k / 100).toFloat())
+        val width = max(config.minStrokePx, (pic.viewW * k / config.strokeDivisor).toFloat())
         // Each path keeps the art's own line ends: most interior lines (e.g. the legs of sina) have flat
         // ends so they stop exactly on the outline instead of poking through it.
         val strokes = mapOf(
@@ -117,7 +122,7 @@ object SitelenSitelen {
                 // Every glyph line in a picture is drawn [width] wide, so that's the thickest line the cloud
                 // holds; the cloud outline is 20% heavier. Half of this stroke shows (the inner half is
                 // painted over), hence the x2.
-                val outline = Stroke(width * 1.2f * 2)
+                val outline = Stroke(width * config.cloudStrokeFactor * 2)
                 for (p in puffs) drawCircle(ink, (p[2] * k).toFloat(), Offset(fit.x(p[0]).toFloat(), fit.y(p[1]).toFloat()), style = outline)
                 for (p in puffs) drawCircle(Color.White, (p[2] * k).toFloat(), Offset(fit.x(p[0]).toFloat(), fit.y(p[1]).toFloat()))
                 drawRect(
@@ -156,13 +161,14 @@ object SitelenSitelen {
         glyphs: SsGlyphs,
         view: InchRect = page.viewport(SsFrame.FULL_PAGE),
         captions: SsCaptions? = null,
+        config: RenderConfig = RenderConfig.DEFAULT,
     ) {
         drawRect(Color.White)
         val k = min(size.width / view.w, size.height / view.h).toFloat()
         for (p in page.placements) {
             val l = ((p.x - view.x) * k).toFloat(); val t = ((p.y - view.y) * k).toFloat()
             val r = size.width - l - (p.w * k).toFloat(); val b = size.height - t - (p.h * k).toFloat()
-            inset(l, t, r, b) { drawPicture(p.pic, glyphs, Color.Transparent) }
+            inset(l, t, r, b) { drawPicture(p.pic, glyphs, Color.Transparent, config) }
             if (captions != null) with(captions) { draw(p, k, (-view.x * k).toFloat(), (-view.y * k).toFloat()) }
         }
     }
@@ -177,6 +183,7 @@ object SitelenSitelen {
         glyphs: SsGlyphs,
         frame: SsFrame = SsFrame.FULL_PAGE,
         captions: SsCaptions? = null,
+        config: RenderConfig = RenderConfig.DEFAULT,
     ): ImageBitmap {
         val views = pages.map { it.viewport(frame) }
         val baseDpi = when { pages.size <= 2 -> 150; pages.size <= 6 -> 100; else -> 72 }
@@ -192,7 +199,7 @@ object SitelenSitelen {
             var top = 0f
             pages.forEachIndexed { i, page ->
                 val w = (views[i].w * dpi).toFloat(); val h = heights[i].toFloat()
-                inset(0f, top, (pw - w).coerceAtLeast(0f), totalH - top - h) { drawPage(page, glyphs, views[i], captions) }
+                inset(0f, top, (pw - w).coerceAtLeast(0f), totalH - top - h) { drawPage(page, glyphs, views[i], captions, config) }
                 top += h + gap
             }
         }

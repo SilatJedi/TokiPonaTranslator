@@ -16,7 +16,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     )
     data class Symbol(val vbX: Double, val vbY: Double, val vbW: Double, val vbH: Double, val elements: List<Element>)
 
-    /** Overlap control: see [SsOcclusion]. Adjust [SsOcclusion.defaultLimit] or per-word [SsOcclusion.limits]. */
+    /** Overlap control: see [SsOcclusion]; limits come from [RenderConfig]. */
     val occlusion: SsOcclusion by lazy { SsOcclusion(this) }
 
     /** Words that have a glyph (the parser drops anything else and reports it). */
@@ -41,21 +41,21 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
 
     /** Full pipeline: toki pona text -> picture. Unknown words are listed in the second value. */
     /** [minGlyph]: smallest allowed word glyph height as a fraction of the largest (see [layoutSentence]). */
-    fun picture(tokiPona: String, minGlyph: Double = MIN_GLYPH): Pair<SsPicture?, List<String>> {
+    fun picture(tokiPona: String, minGlyph: Double = MIN_GLYPH, config: RenderConfig = RenderConfig.DEFAULT): Pair<SsPicture?, List<String>> {
         val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
         val engine = SsLayoutEngine()
         val sentences = parser.parse(tokiPona)
         val compounds = sentences.flatMap { layoutSentence(engine, it, minGlyph = minGlyph) }
         if (compounds.isEmpty()) return null to parser.warnings.toList()
         // shrink any glyph whose line work is more than its allowed share hidden by what's drawn over it
-        return occlusion.fit(SsRenderer().render(compounds)) to parser.warnings.toList()
+        return render(compounds, config) to parser.warnings.toList()
     }
 
     /**
      * Each line of [tokiPona] becomes a paragraph and each sentence keeps all its layout variants, so the
      * reader can tap through them. Parse once per text; render with [SsDocument.paragraphs].
      */
-    fun document(tokiPona: String, minGlyph: Double = MIN_GLYPH): SsDocument {
+    fun document(tokiPona: String, minGlyph: Double = MIN_GLYPH, config: RenderConfig = RenderConfig.DEFAULT): SsDocument {
         val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
         val engine = SsLayoutEngine()
         val warnings = mutableListOf<String>()
@@ -70,7 +70,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
                 .filter { it.first.isNotEmpty() }
         }.filter { it.isNotEmpty() }
         val keyed = paras.mapIndexed { p, para -> para.mapIndexed { i, (c, text) -> SsSentenceVariants(p to i, c, text) } }
-        return SsDocument(this, keyed, warnings)
+        return SsDocument(this, keyed, warnings, config)
     }
 
     /** Default layout of every sentence, one list of pictures per line of [tokiPona]. */
@@ -91,7 +91,8 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         return chunks.map { it.trim() }.filter { it.isNotEmpty() }
     }
 
-    fun render(compounds: List<LOption>): SsPicture = occlusion.fit(SsRenderer().render(compounds))
+    fun render(compounds: List<LOption>, config: RenderConfig = RenderConfig.DEFAULT): SsPicture =
+        occlusion.fit(SsRenderer(config).render(compounds), config.occlusionLimit, config.occlusionLimits)
 }
 
 /** All layout choices for one sentence; [key] is (paragraph index, sentence index). */
@@ -119,6 +120,7 @@ class SsDocument(
     val glyphs: SsGlyphs,
     val sentences: List<List<SsSentenceVariants>>,
     val warnings: List<String>,
+    val config: RenderConfig = RenderConfig.DEFAULT,
 ) {
     val isEmpty get() = sentences.isEmpty()
 
@@ -126,7 +128,7 @@ class SsDocument(
     fun paragraphs(choices: Map<Pair<Int, Int>, Int>): List<List<SsSentencePic>> = sentences.map { para ->
         para.map { s ->
             val v = (choices[s.key] ?: 0).mod(s.count)
-            SsSentencePic(glyphs.render(s.pick(v)), s.key, v, s.count, s.text)
+            SsSentencePic(glyphs.render(s.pick(v), config), s.key, v, s.count, s.text)
         }
     }
 

@@ -13,11 +13,6 @@ import kotlin.math.min
  */
 class SsOcclusion(private val glyphs: SsGlyphs) {
 
-    /** Allowed occlusion when a glyph has no entry in [limits]. */
-    var defaultLimit = DEFAULT_LIMIT
-
-    /** Per-word overrides, e.g. "sina" to 0.25 (its legs can be covered without losing the word). */
-    val limits = HashMap<String, Double>()
 
     private class Shape(val strokePoints: List<DoubleArray>, val fills: List<List<DoubleArray>>)
 
@@ -100,7 +95,18 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
      * Shrinks over-occluded glyphs toward their own cell (down to [minScale] of their drawn size, i.e.
      * from 1.2x back to 1.0x), then shrinks whatever covers them if that isn't enough.
      */
-    fun fit(pic: SsPicture, minScale: Double = 1.0 / 1.2, step: Double = 0.96, maxRounds: Int = 12): SsPicture {
+    /**
+     * [defaultLimit]: allowed occlusion for a glyph with no entry in [limits] (per-word overrides, e.g.
+     * "sina" to 0.25: its legs can be covered without losing the word).
+     */
+    fun fit(
+        pic: SsPicture,
+        defaultLimit: Double = DEFAULT_LIMIT,
+        limits: Map<String, Double> = emptyMap(),
+        minScale: Double = 1.0 / 1.2,
+        step: Double = 0.96,
+        maxRounds: Int = 12,
+    ): SsPicture {
         val ops = pic.ops.toMutableList()
         val factor = DoubleArray(ops.size) { 1.0 }
         repeat(maxRounds) {

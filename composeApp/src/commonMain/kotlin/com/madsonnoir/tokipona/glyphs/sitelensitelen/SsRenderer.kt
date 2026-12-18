@@ -44,6 +44,7 @@ data class SsPicture(
 )
 
 class SsRenderer(
+    private val config: RenderConfig = RenderConfig.DEFAULT,
     private val scale: Double = 1.2,
     private val scaleSkew: Double = 1.3,
 ) {
@@ -150,12 +151,12 @@ class SsRenderer(
                 inner = t * Affine.viewport(vx, vy, vw, vw, boxX, boxY, boxW, boxH)
                 // a cloud's puffs bulge inward: shrink its syllables a little so they get room above and below
                 val stretchy = option.separator == "cloud" || option.separator == "li" ||
-                    (option.separator == "cartouche" && CARTOUCHE_STRETCH)
+                    (option.separator == "cartouche" && config.stretchCartouches)
                 if (stretchy) {
                     // height: shrink evenly so the syllables get padding above and below
-                    val even = Affine.scaleAbout(CLOUD_INSET, CLOUD_INSET, boxX + boxW / 2, boxY + boxH / 2) *
+                    val even = Affine.scaleAbout(config.cloudInset, config.cloudInset, boxX + boxW / 2, boxY + boxH / 2) *
                         Affine.viewport(vx, vy, vw, vw, boxX, boxY, boxW, boxH)
-                    inner = if (CLOUD_STRETCH) {
+                    inner = if (config.stretchToFill) {
                         val isCloud = option.separator == "cloud"
                         // Measure the padding the even shrink leaves on each side (glyphs' drawn edge to the
                         // container's inner edge), use the tighter one as the padding all round, then stretch
@@ -187,7 +188,7 @@ class SsRenderer(
                         // never more than a set share of the short side, so a layout that starts out small
                         // still grows into its container
                         val short = minOf((inR - inL) * sxp, (inB - inT) * syp)
-                        val pad = minOf(padX, padY, CONTAINER_PAD * short).coerceAtLeast(0.0)
+                        val pad = minOf(padX, padY, config.containerPad * short).coerceAtLeast(0.0)
                         // fill both directions up to that padding (never shrinking below the even fit): a row
                         // is already at it top and bottom so it only widens, a column only grows taller
                         val iw = (inR - inL - 2 * pad / sxp) / (1 + 2 * over * cellW / 100)
@@ -285,20 +286,6 @@ class SsRenderer(
 }
 
 /**
- * The outline of a cartoon cloud filling the box: a ring of round puffs around an inner rectangle.
- * Returns the puffs as (centerX, centerY, radius); the outline is the outer edge of their union.
- * Shared by the Compose renderer and tests so both draw the same cloud.
- */
-/** How much of a cloud container its syllables fill (the rest is padding inside the puffs). */
-const val CLOUD_INSET = 0.8
-
-/** Stretch a cloud's syllables (unevenly if needed) to fill the clear middle of the cloud. */
-var CLOUD_STRETCH = true
-
-/** Give name cartouches the cloud treatment too: padded, then widened to fill. */
-var CARTOUCHE_STRETCH = true
-
-/**
  * Clear inside of each cartouche outline as fractions of its artwork box (left, top, right, bottom),
  * measured by rasterizing the sprite and finding the largest rectangle inside the outline.
  */
@@ -308,9 +295,11 @@ val CARTOUCHE_BODIES: Map<String, DoubleArray> = mapOf(
     "tp-c-cartouche-wide" to doubleArrayOf(0.1055, 0.0566, 0.9703, 0.9644),
 )
 
-/** Most padding a container keeps around its glyphs, as a share of its short side. */
-const val CONTAINER_PAD = 0.06
-
+/**
+ * The outline of a cartoon cloud filling the box: a ring of round puffs around an inner rectangle.
+ * Returns the puffs as (centerX, centerY, radius); the outline is the outer edge of their union.
+ * Shared by the Compose renderer and tests so both draw the same cloud.
+ */
 fun cloudPuffs(left: Double, top: Double, right: Double, bottom: Double): List<DoubleArray> {
     val w = right - left; val h = bottom - top
     val r = minOf(w, h) * 0.2             // puff radius
