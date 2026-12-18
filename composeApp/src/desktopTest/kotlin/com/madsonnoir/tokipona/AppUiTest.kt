@@ -18,8 +18,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -36,19 +34,11 @@ class AppUiTest {
     /** Background work (translation, layout, export) runs on real threads, so wait in real time. */
     private val timeoutMs = 10_000L
 
-    // The app saves settings for real; keep the developer's own settings intact.
-    private val keys = listOf("ssFrame", "capLatin", "capPona", "capEnglish")
-    private var saved: Map<String, String?> = emptyMap()
+    /** Stands in for the OS: nothing is really shared, and the developer's own settings are never touched. */
+    private val platform = FakePlatform()
 
-    @BeforeTest fun saveSettings() {
-        saved = keys.associateWith { loadSetting(it) }
-        keys.forEach { saveSetting(it, "") }
-    }
-
-    @AfterTest fun restoreSettings() = saved.forEach { (k, v) -> saveSetting(k, v ?: "") }
-
-    private fun ComposeUiTest.launch(): TranslatorViewModel {
-        val vm = TranslatorViewModel()
+    private fun ComposeUiTest.launch(platform: FakePlatform = this@AppUiTest.platform): TranslatorViewModel {
+        val vm = TranslatorViewModel(platform)
         setContent { App(vm) }
         return vm
     }
@@ -132,15 +122,62 @@ class AppUiTest {
         val vm = launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
+        // sitelen sitelen always has a picture (sitelen pona needs its font loaded first)
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
         onNodeWithTag(UiTags.COPY).performScrollTo().assertIsEnabled().performClick()
         // while the picture is built, both buttons are disabled
         if (vm.state.value.exporting) onNodeWithTag(UiTags.SEND).assertIsNotEnabled()
         waitUntil(timeoutMillis = timeoutMs) { !vm.state.value.exporting }
         onNodeWithTag(UiTags.COPY).assertIsEnabled()
-        // headless test machines have no clipboard: either it copied or the failure was reported, never a crash
-        val status = vm.state.value.status
-        assertTrue(status.isNotBlank() && status != "Preparing…", "status after export: '$status'")
+        assertEquals("Copied image", vm.state.value.status)
+        val copied = platform.sent.single()
+        assertEquals(FakePlatform.Kind.COPIED_IMAGE, copied.kind)
+        assertEquals(vm.messageToSend(), copied.text)
+        assertTrue(copied.png!!.isPng(), "the clipboard gets a PNG")
     }
+
+    @Test
+    fun sendSharesTheGlyphPictureWithTheMessageAsItsCaption() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        onNodeWithTag(UiTags.SEND).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
+        val shared = platform.sent.single()
+        assertEquals(FakePlatform.Kind.IMAGE, shared.kind)
+        assertEquals(vm.messageToSend(), shared.text)
+        assertTrue(shared.png!!.isPng())
+        assertEquals("Shared image", vm.state.value.status)
+    }
+
+    @Test
+    fun sendInTheLatinViewSharesExactlyTheText() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.SEND).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
+        val shared = platform.sent.single()
+        assertEquals(FakePlatform.Kind.TEXT, shared.kind)
+        assertEquals("mi olin e sina.", shared.text)
+    }
+
+    @Test
+    fun aFailingShareIsReportedNotACrash() = runComposeUiTest {
+        val vm = launch(FakePlatform(failure = IllegalStateException("no share sheet")))
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.SEND).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.status.startsWith("Couldn't") }
+        assertEquals("Couldn't share (IllegalStateException)", vm.state.value.status)
+        onNodeWithTag(UiTags.SEND).assertIsEnabled()
+    }
+
+    private fun ByteArray.isPng() = size > 8 && this[1] == 'P'.code.toByte() && this[2] == 'N'.code.toByte() && this[3] == 'G'.code.toByte()
 
     @Test
     fun frameAndCaptionChoicesSurviveARestart() = runComposeUiTest {
@@ -152,8 +189,9 @@ class AppUiTest {
         onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
         onNodeWithTag(UiTags.CAPTION_ENGLISH).performScrollTo().performClick()
 
-        // a fresh ViewModel is what the app gets on its next launch
-        val next = TranslatorViewModel().state.value
+        assertEquals("FULL_PAGE", platform.settings["ssFrame"])
+        // a fresh ViewModel on the same settings store is what the app gets on its next launch
+        val next = TranslatorViewModel(platform).state.value
         assertEquals(SsFrame.FULL_PAGE, next.frame)
         assertTrue(next.captionEnglish)
     }

@@ -68,7 +68,8 @@ data class UiState(
  * Owns the translator screen's state and does the work off the main thread: language detection and
  * translation (debounced while typing), sitelen sitelen layout, settings, and picture export.
  */
-class TranslatorViewModel : ViewModel() {
+/** [platform]: the OS services (sharing, clipboard, settings); tests pass a fake. */
+class TranslatorViewModel(private val platform: PlatformServices = SystemPlatform) : ViewModel() {
     private val tpToEn = TokiPonaToEnglish()
     private val enToTp = EnglishToTokiPona()
 
@@ -77,10 +78,10 @@ class TranslatorViewModel : ViewModel() {
 
     private val _state = MutableStateFlow(
         UiState(
-            frame = SsFrame.entries.firstOrNull { it.name == loadSetting(KEY_FRAME) } ?: SsFrame.FIT,
-            captionLatin = loadSetting(KEY_CAP_LATIN) == "true",
-            captionPona = loadSetting(KEY_CAP_PONA) == "true",
-            captionEnglish = loadSetting(KEY_CAP_ENGLISH) == "true",
+            frame = SsFrame.entries.firstOrNull { it.name == platform.loadSetting(KEY_FRAME) } ?: SsFrame.FIT,
+            captionLatin = platform.loadSetting(KEY_CAP_LATIN) == "true",
+            captionPona = platform.loadSetting(KEY_CAP_PONA) == "true",
+            captionEnglish = platform.loadSetting(KEY_CAP_ENGLISH) == "true",
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -140,12 +141,12 @@ class TranslatorViewModel : ViewModel() {
 
     fun onFrameChange(frame: SsFrame) {
         _state.update { it.copy(frame = frame) }
-        saveSetting(KEY_FRAME, frame.name)
+        platform.saveSetting(KEY_FRAME, frame.name)
     }
 
     fun onCaptionsChange(latin: Boolean, pona: Boolean, english: Boolean) {
         _state.update { it.copy(captionLatin = latin, captionPona = pona, captionEnglish = english) }
-        saveSetting(KEY_CAP_LATIN, "$latin"); saveSetting(KEY_CAP_PONA, "$pona"); saveSetting(KEY_CAP_ENGLISH, "$english")
+        platform.saveSetting(KEY_CAP_LATIN, "$latin"); platform.saveSetting(KEY_CAP_PONA, "$pona"); platform.saveSetting(KEY_CAP_ENGLISH, "$english")
     }
 
     /** English caption for one toki pona sentence: the user's own English if they wrote it, else a translation. */
@@ -186,10 +187,10 @@ class TranslatorViewModel : ViewModel() {
             // the platform side (clipboard, share sheet, disk) can fail: report it instead of crashing
             val status = runCatching {
                 when {
-                    png != null && copy -> copyImage(png, message)
-                    png != null -> shareImage(png, message)
+                    png != null && copy -> platform.copyImage(png, message)
+                    png != null -> platform.shareImage(png, message)
                     copy -> { copyText(message); "Copied" }
-                    else -> shareText(message)
+                    else -> platform.shareText(message)
                 }
             }.getOrElse { "Couldn't ${if (copy) "copy" else "share"} (${it::class.simpleName})" }
             _state.update { it.copy(exporting = false, status = status) }

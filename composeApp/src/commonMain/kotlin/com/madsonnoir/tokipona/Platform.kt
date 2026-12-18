@@ -20,3 +20,35 @@ expect fun copyImage(png: ByteArray, caption: String): String
 /** Small persistent key/value settings (SharedPreferences / java.util.prefs / NSUserDefaults). */
 expect fun loadSetting(key: String): String?
 expect fun saveSetting(key: String, value: String)
+
+/**
+ * What the app asks of the operating system. [SystemPlatform] is the real one; tests pass a fake, so they
+ * can check what would be shared or saved without opening a share sheet or touching real settings.
+ */
+interface PlatformServices {
+    /** Opens the share sheet with [text]; returns a short status line. */
+    fun shareText(text: String): String
+
+    /** Shares [png] with [caption]; returns a status line. */
+    fun shareImage(png: ByteArray, caption: String): String
+
+    /** Puts [png] on the clipboard ([caption] as a text fallback where supported); returns a status line. */
+    fun copyImage(png: ByteArray, caption: String): String
+
+    fun loadSetting(key: String): String?
+
+    fun saveSetting(key: String, value: String)
+}
+
+/** The real platform: the share sheet, clipboard and settings store of the device the app runs on. */
+object SystemPlatform : PlatformServices {
+    override fun shareText(text: String) = com.madsonnoir.tokipona.shareText(text)
+
+    override fun shareImage(png: ByteArray, caption: String) = com.madsonnoir.tokipona.shareImage(png, caption)
+
+    override fun copyImage(png: ByteArray, caption: String) = com.madsonnoir.tokipona.copyImage(png, caption)
+
+    override fun loadSetting(key: String) = com.madsonnoir.tokipona.loadSetting(key)
+
+    override fun saveSetting(key: String, value: String) = com.madsonnoir.tokipona.saveSetting(key, value)
+}
