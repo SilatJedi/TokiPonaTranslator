@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import kotlin.test.Test
@@ -31,7 +31,11 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class AppUiTest {
-    /** Background work (translation, layout, export) runs on real threads, so wait in real time. */
+    /**
+     * Background work (translation, layout, export) runs on real threads, so wait in real time.
+     * The v2 [runComposeUiTest] queues coroutines instead of running them at once, like the real app; every
+     * check below waits with [ComposeUiTest.waitUntil], which keeps the queue moving while it waits.
+     */
     private val timeoutMs = 10_000L
 
     /** Stands in for the OS: nothing is really shared, and the developer's own settings are never touched. */
