@@ -1,6 +1,8 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.platform.testTag
+import com.madsonnoir.tokipona.UiTags
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -40,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.Affine
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.InchRect
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.MIN_GLYPH
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PagePlacement
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
@@ -54,10 +55,8 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsSentencePic
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.cloudPuffs
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.sentenceAt
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.viewport
-import com.madsonnoir.tokipona.resources.Res
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -208,28 +207,6 @@ object SitelenSitelen {
     }
 }
 
-/** Loads the glyph sprite once (off the main thread). Null while loading or if missing. */
-@OptIn(ExperimentalResourceApi::class)
-@Composable
-fun rememberSsGlyphs(): SsGlyphs? {
-    val glyphs by produceState<SsGlyphs?>(null) {
-        value = withContext(Dispatchers.Default) {
-            runCatching { SsGlyphs.parse(Res.readBytes("files/sitelen_sitelen.txt").decodeToString()) }.getOrNull()
-        }
-    }
-    return glyphs
-}
-
-/** Parses [tokiPona] and works out every sentence's layout variants, off the main thread. */
-@Composable
-fun rememberSsDocument(tokiPona: String, glyphs: SsGlyphs?, minGlyph: Double = MIN_GLYPH): SsDocument? {
-    val doc by produceState<SsDocument?>(null, tokiPona, glyphs, minGlyph) {
-        value = if (glyphs == null || tokiPona.isBlank()) null
-        else withContext(Dispatchers.Default) { runCatching { glyphs.document(tokiPona, minGlyph) }.getOrNull() }
-    }
-    return doc
-}
-
 /** Pages for [doc] with the reader's chosen variants (drawings rendered off the main thread) and [captions]. */
 @Composable
 fun rememberSsPages(
@@ -273,15 +250,15 @@ fun SitelenSitelenView(
             doc == null || pages.isEmpty() -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(frame == SsFrame.FIT, { onFrameChange(SsFrame.FIT) }, { Text("Fit to message") })
-                    FilterChip(frame == SsFrame.FULL_PAGE, { onFrameChange(SsFrame.FULL_PAGE) }, { Text("Full page") })
+                    FilterChip(frame == SsFrame.FIT, { onFrameChange(SsFrame.FIT) }, { Text("Fit to message") }, Modifier.testTag(UiTags.FRAME_FIT))
+                    FilterChip(frame == SsFrame.FULL_PAGE, { onFrameChange(SsFrame.FULL_PAGE) }, { Text("Full page") }, Modifier.testTag(UiTags.FRAME_FULL))
                 }
                 val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
                 Text("Under each sentence:", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(latin, { onCaptionsChange(!latin, pona, english) }, { Text("Latin") })
-                    FilterChip(pona, { onCaptionsChange(latin, !pona, english) }, { Text("sitelen pona") })
-                    FilterChip(english, { onCaptionsChange(latin, pona, !english) }, { Text("English") })
+                    FilterChip(latin, { onCaptionsChange(!latin, pona, english) }, { Text("Latin") }, Modifier.testTag(UiTags.CAPTION_LATIN))
+                    FilterChip(pona, { onCaptionsChange(latin, !pona, english) }, { Text("sitelen pona") }, Modifier.testTag(UiTags.CAPTION_PONA))
+                    FilterChip(english, { onCaptionsChange(latin, pona, !english) }, { Text("English") }, Modifier.testTag(UiTags.CAPTION_ENGLISH))
                 }
                 if (pages.any { p -> p.placements.any { it.variantCount > 1 } }) {
                     Text(
@@ -292,7 +269,7 @@ fun SitelenSitelenView(
                 pages.forEachIndexed { i, page ->
                     val view = page.viewport(frame)
                     Canvas(
-                        Modifier.fillMaxWidth().aspectRatio((view.w / view.h).toFloat())
+                        Modifier.testTag(UiTags.ssPage(i)).fillMaxWidth().aspectRatio((view.w / view.h).toFloat())
                             .background(Color.White, RoundedCornerShape(4.dp))
                             .pointerInput(page, view) {
                                 fun hit(o: Offset): PagePlacement? {

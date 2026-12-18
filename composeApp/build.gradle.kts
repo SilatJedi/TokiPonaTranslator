@@ -38,6 +38,8 @@ kotlin {
             implementation(compose.materialIconsExtended)
             implementation(compose.ui)
             implementation(compose.components.resources)
+            implementation(libs.androidx.lifecycle.viewmodel.compose)
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -48,6 +50,13 @@ kotlin {
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
+        }
+        // UI tests: ./gradlew :composeApp:desktopTest (headless, on the JVM)
+        val desktopTest by getting {
+            dependencies {
+                implementation(compose.desktop.uiTestJUnit4)
+                implementation(compose.desktop.currentOs)
+            }
         }
     }
 }
@@ -82,4 +91,18 @@ compose.desktop {
             packageVersion = "1.0.0"
         }
     }
+}
+
+// Witness Tests: the real app driven at human speed for visual QA.
+//   ./gradlew :composeApp:witness              all cases
+//   ./gradlew :composeApp:witness -Pcase=typing one case (ids: typing, debounce, swap, detect, layouts, options, export, gallery)
+tasks.register<JavaExec>("witness") {
+    group = "verification"
+    description = "Runs the app under scripted automation for visual QA (Witness Tests)."
+    val test = kotlin.jvm("desktop").compilations.getByName("test")
+    dependsOn(test.compileAllTaskName)
+    classpath(test.output.allOutputs, test.runtimeDependencyFiles)
+    mainClass.set("com.madsonnoir.tokipona.witness.WitnessKt")
+    args(providers.gradleProperty("case").getOrElse(""))
+    systemProperty("witness.report", layout.buildDirectory.file("witness-report.md").get().asFile.absolutePath)
 }

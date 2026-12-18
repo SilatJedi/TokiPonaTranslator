@@ -30,40 +30,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.dp
-import com.madsonnoir.tokipona.core.EnglishToTokiPona
-import com.madsonnoir.tokipona.core.LanguageGuess
-import com.madsonnoir.tokipona.core.TokiPonaToEnglish
-import com.madsonnoir.tokipona.core.Translation
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.GlyphText
-import com.madsonnoir.tokipona.glyphs.SitelenPona
 import com.madsonnoir.tokipona.glyphs.SitelenPonaImage
 import com.madsonnoir.tokipona.glyphs.SitelenSitelen
 import com.madsonnoir.tokipona.glyphs.SsCaptions
 import com.madsonnoir.tokipona.glyphs.rememberSitelenPonaFont
-import com.madsonnoir.tokipona.glyphs.rememberSsDocument
-import com.madsonnoir.tokipona.glyphs.rememberSsGlyphs
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.ssLayout
-
-
-enum class Direction(val from: String, val to: String) {
-    EN_TO_TP("English", "toki pona"),
-    TP_TO_EN("toki pona", "English"),
-}
 
 private val Scheme = darkColorScheme(
     primary = Color(0xFFE8B4FF),
@@ -72,134 +62,74 @@ private val Scheme = darkColorScheme(
     surface = Color(0xFF1C1922),
 )
 
+/** The translator screen. All state and work live in [TranslatorViewModel]; this only draws it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App() {
+fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }) {
     MaterialTheme(colorScheme = Scheme) {
-        val tpToEn = remember { TokiPonaToEnglish() }
-        val enToTp = remember { EnglishToTokiPona() }
+        val s by vm.state.collectAsState()
         val font = rememberSitelenPonaFont()
-        val ssGlyphs = rememberSsGlyphs()
         val clipboard = LocalClipboardManager.current
         val textMeasurer = rememberTextMeasurer()
-
-        var direction by remember { mutableStateOf(Direction.EN_TO_TP) }
-        var input by remember { mutableStateOf("") }
-        var glyphStyle by remember { mutableStateOf(GlyphStyle.SITELEN_PONA) }
-        var includeLatin by remember { mutableStateOf(false) }
-        var status by remember { mutableStateOf("") }
-
-        // A pasted glyph message is always toki pona, whatever the toggle says.
-        val hasGlyphs = SitelenPona.containsGlyphs(input)
-        // Translate in the direction the text is actually written in, whatever the toggle says.
-        val autoSwitched = !hasGlyphs && input.isNotBlank() && when (direction) {
-            Direction.TP_TO_EN -> LanguageGuess.looksLikeEnglish(input)
-            Direction.EN_TO_TP -> LanguageGuess.looksLikeTokiPona(input) && input.trim().contains(' ')
-        }
-        val effective = when {
-            hasGlyphs -> Direction.TP_TO_EN
-            autoSwitched -> if (direction == Direction.EN_TO_TP) Direction.TP_TO_EN else Direction.EN_TO_TP
-            else -> direction
-        }
-        val sourceText = if (hasGlyphs) SitelenPona.decode(input) else input
-
-        val result: Translation? = remember(sourceText, effective) {
-            if (sourceText.isBlank()) null
-            // a translation bug must never take the app down: show what failed instead
-            else runCatching {
-                if (effective == Direction.TP_TO_EN) tpToEn.translate(sourceText) else enToTp.translate(sourceText)
-            }.getOrElse { Translation("Couldn't translate this text (${it::class.simpleName}).") }
-        }
-        val tokiPona = if (effective == Direction.TP_TO_EN) sourceText.trim() else result?.output.orEmpty()
-        // sitelen sitelen: layout variants per sentence, and the reader's tapped choices (reset when the text changes)
-        val ssDoc = rememberSsDocument(if (glyphStyle == GlyphStyle.SITELEN_SITELEN) tokiPona else "", ssGlyphs)
-        val ssChoices = remember(tokiPona) { mutableStateMapOf<Pair<Int, Int>, Int>() }
-        // remembered between launches
-        var capLatin by remember { mutableStateOf(loadSetting("capLatin") == "true") }
-        var capPona by remember { mutableStateOf(loadSetting("capPona") == "true") }
-        var capEnglish by remember { mutableStateOf(loadSetting("capEnglish") == "true") }
-        // English captions: the user's own English when they wrote English, else translate the toki pona back
-        val originalEnglish = remember(result, effective) {
-            if (effective == Direction.TP_TO_EN) emptyMap()
-            else englishBySentence(result?.sources.orEmpty())
-        }
-        val ssCaptions = remember(textMeasurer, font, capLatin, capPona, capEnglish, originalEnglish) {
-            SsCaptions(textMeasurer, font, capLatin, capPona, capEnglish) { tp ->
-                originalEnglish[captionKey(tp)] ?: tpToEn.translate(tp).output
-            }
-        }
-        var ssFrame by remember {
-            mutableStateOf(SsFrame.entries.firstOrNull { it.name == loadSetting("ssFrame") } ?: SsFrame.FIT)
+        val captions = remember(textMeasurer, font, s.captionLatin, s.captionPona, s.captionEnglish, s.result) {
+            SsCaptions(textMeasurer, font, s.captionLatin, s.captionPona, s.captionEnglish, vm::englishCaption)
         }
 
-        /** The glyph view as a picture (both scripts), or null for the Latin view / before fonts load. */
-        fun pictureToSend(): ByteArray? {
-            val ss = ssGlyphs
-            val pona = font
-            return when {
-                glyphStyle == GlyphStyle.SITELEN_SITELEN && ss != null ->
-                    (ssDoc ?: ss.document(tokiPona)).let { doc -> ssLayout(doc.paragraphs(ssChoices.toMap()), PaperSize.LETTER, ssCaptions) }
-                        .takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, ss, ssFrame, ssCaptions)) }
-                glyphStyle == GlyphStyle.SITELEN_PONA && pona != null ->
-                    encodePng(SitelenPonaImage.render(tokiPona, pona, textMeasurer))
-                else -> null
+        /** Captures everything the picture needs now, so it can be built on a background thread. */
+        fun pictureBuilder(): () -> ByteArray? = pictureBuilder(s, vm.ssChoices.toMap(), font, textMeasurer, captions)
+        // Send / Copy requests (from the buttons or an automated run) are answered with the current builder.
+        val currentBuilder by rememberUpdatedState<() -> (() -> ByteArray?)>({ pictureBuilder() })
+        LaunchedEffect(vm) {
+            vm.exportRequests.collect { copy ->
+                vm.export(copy, currentBuilder()) { clipboard.setText(AnnotatedString(it)) }
             }
         }
 
-        fun messageToSend(): String {
-            // Latin view: copy/send exactly what's shown
-            if (glyphStyle == GlyphStyle.LATIN) return tokiPona
-            val glyphs = SitelenPona.encode(tokiPona)
-            return if (includeLatin) "$glyphs\n\n$tokiPona" else glyphs
-        }
-
-        Scaffold(
-            topBar = { TopAppBar(title = { Text("toki pona translator") }) },
-        ) { padding ->
+        Scaffold(topBar = { TopAppBar(title = { Text("toki pona translator") }) }) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 // direction
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(effective.from, style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClick = {
-                        direction = if (direction == Direction.EN_TO_TP) Direction.TP_TO_EN else Direction.EN_TO_TP
-                        if (!hasGlyphs && result != null) input = result.output
-                    }) { Icon(Icons.Default.SwapHoriz, contentDescription = "Swap direction") }
-                    Text(effective.to, style = MaterialTheme.typography.titleMedium)
+                    Text(s.effective.from, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = vm::onSwapDirection, modifier = Modifier.testTag(UiTags.SWAP)) { Icon(Icons.Default.SwapHoriz, contentDescription = "Swap direction") }
+                    Text(s.effective.to, style = MaterialTheme.typography.titleMedium)
                 }
 
                 OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    value = s.input,
+                    onValueChange = vm::onInputChange,
+                    modifier = Modifier.fillMaxWidth().testTag(UiTags.INPUT),
                     minLines = 3,
                     label = {
-                        Text(if (effective == Direction.EN_TO_TP) "Type English" else "Type or paste toki pona (Latin or glyphs)")
+                        Text(if (s.effective == Direction.EN_TO_TP) "Type English" else "Type or paste toki pona (Latin or glyphs)")
                     },
                 )
-                if (autoSwitched) {
+                if (s.autoSwitched) {
                     Text(
-                        "Looks like ${effective.from}, so translating to ${effective.to}",
+                        "Looks like ${s.effective.from}, so translating to ${s.effective.to}",
+                        modifier = Modifier.testTag(UiTags.AUTO_NOTE),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
-                if (hasGlyphs) {
+                if (s.hasGlyphs) {
                     Text(
-                        "Glyph message detected, read as: $sourceText",
+                        "Glyph message detected, read as: ${s.sourceText}",
+                        modifier = Modifier.testTag(UiTags.GLYPH_NOTE),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
 
                 // translation
+                val result = s.result
                 if (result != null) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(effective.to, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            Text(result.output, style = MaterialTheme.typography.titleLarge)
+                            Text(s.effective.to, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(result.output, Modifier.testTag(UiTags.OUTPUT), style = MaterialTheme.typography.titleLarge)
                             if (result.gloss.isNotBlank()) {
                                 Text("word by word: ${result.gloss}", style = MaterialTheme.typography.bodySmall)
                             }
@@ -215,61 +145,57 @@ fun App() {
                 }
 
                 // glyph view of the toki pona side
-                if (tokiPona.isNotBlank()) {
+                if (s.tokiPona.isNotBlank()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlyphStyle.entries.forEach { s ->
+                        GlyphStyle.entries.forEach { style ->
                             FilterChip(
-                                selected = glyphStyle == s,
-                                onClick = { glyphStyle = s },
-                                enabled = s.available,
-                                label = { Text(if (s.available) s.label else "${s.label} (soon)") },
+                                selected = s.glyphStyle == style,
+                                onClick = { vm.onGlyphStyleChange(style) },
+                                modifier = Modifier.testTag(UiTags.style(style)),
+                                enabled = style.available,
+                                label = { Text(if (style.available) style.label else "${style.label} (soon)") },
                             )
                         }
                     }
                     Card {
                         Column(Modifier.padding(16.dp).fillMaxWidth()) {
-                            GlyphText(tokiPona, glyphStyle, font, ssGlyphs, ssDoc, ssChoices, ssFrame, { ssFrame = it; saveSetting("ssFrame", it.name) },
-                                ssCaptions, { l, p, e ->
-                                    capLatin = l; capPona = p; capEnglish = e
-                                    saveSetting("capLatin", "$l"); saveSetting("capPona", "$p"); saveSetting("capEnglish", "$e")
-                                })
+                            GlyphText(
+                                s.tokiPona, s.glyphStyle, font, s.ssGlyphs, s.ssDoc, vm.ssChoices,
+                                s.frame, vm::onFrameChange, captions, vm::onCaptionsChange,
+                            )
                         }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalButton(onClick = {
-                            // the picture can't be pasted back into the app, so the sitelen pona text rides along
-                            val png = pictureToSend()
-                            status = if (png != null) shareImage(png, messageToSend()) else shareText(messageToSend())
-                        }) {
+                        FilledTonalButton(
+                            modifier = Modifier.testTag(UiTags.SEND),
+                            enabled = !s.exporting,
+                            onClick = { vm.requestExport(copy = false) },
+                        ) {
                             Icon(Icons.Default.Share, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (glyphStyle == GlyphStyle.LATIN) "Send text" else "Send picture")
+                            Text(if (s.glyphStyle == GlyphStyle.LATIN) "Send text" else "Send picture")
                         }
                         Spacer(Modifier.width(8.dp))
-                        OutlinedButton(onClick = {
-                            val png = pictureToSend()
-                            status = if (png != null) {
-                                copyImage(png, messageToSend())
-                            } else {
-                                clipboard.setText(AnnotatedString(messageToSend()))
-                                "Copied"
-                            }
-                        }) {
+                        OutlinedButton(
+                            modifier = Modifier.testTag(UiTags.COPY),
+                            enabled = !s.exporting,
+                            onClick = { vm.requestExport(copy = true) },
+                        ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text("Copy")
                         }
                     }
-                    if (glyphStyle != GlyphStyle.LATIN) {
+                    if (s.glyphStyle != GlyphStyle.LATIN) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = includeLatin, onCheckedChange = { includeLatin = it })
+                            Switch(checked = s.includeLatin, onCheckedChange = vm::onIncludeLatinChange)
                             Spacer(Modifier.width(8.dp))
                             Text("Also include Latin toki pona", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-                    if (glyphStyle != GlyphStyle.LATIN) {
+                    if (s.status.isNotBlank()) Text(s.status, Modifier.testTag(UiTags.STATUS), style = MaterialTheme.typography.bodySmall)
+                    if (s.glyphStyle != GlyphStyle.LATIN) {
                         Text(
                             "Glyphs are sent as a picture, with the sitelen pona text as its caption. " +
                                 "Paste the caption into this app to read and translate it.",
@@ -282,22 +208,50 @@ fun App() {
     }
 }
 
-/** Normalizes a toki pona sentence for matching captions to the sentences they came from. */
-private fun captionKey(tp: String) = tp.lowercase().replace(NON_LETTERS_RE, " ").trim()
-
 /**
- * Maps each toki pona sentence to the English sentence the user wrote. When one English sentence became
- * several toki pona sentences, the English goes under the first and the rest get none (empty caption).
+ * Returns a function that builds the glyph view as a PNG (null for the Latin view or before the fonts
+ * load). Everything it needs is captured here, on the main thread, so the returned function can run on a
+ * background thread without reading UI state.
  */
-private fun englishBySentence(sources: List<Pair<String, String>>): Map<String, String> {
-    val map = HashMap<String, String>()
-    for ((tp, en) in sources) {
-        val parts = SENTENCE_PART_RE.findAll(tp).map { it.value.trim() }.filter { it.isNotEmpty() }.toList()
-        parts.forEachIndexed { i, part -> map.getOrPut(captionKey(part)) { if (i == 0) en else "" } }
+private fun pictureBuilder(
+    s: UiState,
+    choices: Map<Pair<Int, Int>, Int>,
+    font: FontFamily?,
+    textMeasurer: TextMeasurer,
+    captions: SsCaptions,
+): () -> ByteArray? {
+    val glyphs = s.ssGlyphs
+    val doc = s.ssDoc
+    val tokiPona = s.tokiPona
+    return when {
+        s.glyphStyle == GlyphStyle.SITELEN_SITELEN && glyphs != null -> {
+            {
+                val pages = ssLayout((doc ?: glyphs.document(tokiPona)).paragraphs(choices), PaperSize.LETTER, captions)
+                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, s.frame, captions)) }
+            }
+        }
+        s.glyphStyle == GlyphStyle.SITELEN_PONA && font != null -> {
+            { encodePng(SitelenPonaImage.render(tokiPona, font, textMeasurer)) }
+        }
+        else -> { { null } }
     }
-    return map
 }
 
-// Patterns compiled once, not on every call.
-private val NON_LETTERS_RE = Regex("[^a-z]+")
-private val SENTENCE_PART_RE = Regex("[^.!?#]+[.!?#]*")
+/** Test tags for UI tests (Modifier.testTag); stable names so tests don't depend on wording. */
+object UiTags {
+    const val INPUT = "input"
+    const val OUTPUT = "output"
+    const val SWAP = "swap"
+    const val AUTO_NOTE = "autoNote"
+    const val GLYPH_NOTE = "glyphNote"
+    const val SEND = "send"
+    const val COPY = "copy"
+    const val STATUS = "status"
+    const val FRAME_FIT = "frameFit"
+    const val FRAME_FULL = "frameFull"
+    const val CAPTION_LATIN = "captionLatin"
+    const val CAPTION_PONA = "captionPona"
+    const val CAPTION_ENGLISH = "captionEnglish"
+    fun style(style: GlyphStyle) = "style_${style.name}"
+    fun ssPage(index: Int) = "ssPage$index"
+}

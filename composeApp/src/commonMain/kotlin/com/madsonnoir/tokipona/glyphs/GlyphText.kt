@@ -62,7 +62,7 @@ fun GlyphText(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        style == GlyphStyle.SITELEN_SITELEN -> SitelenSitelenView(tokiPona, ssGlyphs, ssDoc ?: rememberSsDocument(tokiPona, ssGlyphs), ssChoices, ssFrame, onSsFrameChange, ssCaptions, onSsCaptionsChange)
+        style == GlyphStyle.SITELEN_SITELEN -> SitelenSitelenView(tokiPona, ssGlyphs, ssDoc, ssChoices, ssFrame, onSsFrameChange, ssCaptions, onSsCaptionsChange)
         else -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
     }
 }
