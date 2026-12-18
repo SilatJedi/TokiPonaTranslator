@@ -1,5 +1,6 @@
 package com.madsonnoir.tokipona.snapshot
 
+import com.madsonnoir.tokipona.TestDictionary
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.Affine
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
@@ -16,6 +17,8 @@ import kotlin.test.Test
  * `build/snapshots/sitelen-sitelen.svg` shows the same drawings to look at.
  */
 class SitelenSitelenSnapshotTest {
+    init { TestDictionary.install() }
+
     private val glyphs by lazy { SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText()) }
 
     @Test

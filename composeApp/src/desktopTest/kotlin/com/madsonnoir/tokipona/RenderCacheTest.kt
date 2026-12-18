@@ -11,6 +11,8 @@ import kotlin.test.assertTrue
 
 /** Sentence drawings are cached per layout and safe to render from several threads (desktop JVM). */
 class RenderCacheTest {
+    init { TestDictionary.install() }
+
     private val glyphs: SsGlyphs by lazy {
         // Gradle runs tests from the module folder
         SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText())

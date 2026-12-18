@@ -7,6 +7,8 @@ import kotlin.test.assertEquals
 
 /** One translator instance is reused for every call, so nothing may carry over from one call to the next. */
 class StatelessTranslatorTest {
+    init { TestDictionary.install() }
+
 
     @Test
     fun aLooksSentenceDoesNotAddLukinToTheNextOne() {

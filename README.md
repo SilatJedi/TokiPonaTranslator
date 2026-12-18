@@ -68,7 +68,7 @@ On the web, clipboard access needs HTTPS (or localhost), and some browsers ask p
 - `glyphs/SitelenSitelen.kt`: Compose drawing, page view, tap handling; `glyphs/SsCaptions.kt`: captions
 - `Platform.kt`: `expect` functions for fonts, PNG encoding, share/copy and settings, with actuals in
   `androidMain`, `iosMain`, `desktopMain` and `wasmJsMain`
-- `commonTest/`: `TranslatorTest.kt` and `SitelenSitelenTest.kt` regression tests
+- `desktopTest/`: `TranslatorTest.kt`, `SitelenSitelenTest.kt` and the other regression, UI and snapshot tests
 
 ## Testing
 
@@ -84,8 +84,16 @@ On the web, clipboard access needs HTTPS (or localhost), and some browsers ask p
   on every push to `main` and on pull requests. On failure, test reports and snapshot output are attached to the run.
 
 ## Customizing
-`EnglishToTokiPona(customNames = mapOf("sarah" to "Sala"))` pins name spellings. Add words to the
-`verbs`/`nouns`/`adjectives` maps and to `Lexicon.COMPOUNDS`; add a test line for each fix.
+`EnglishToTokiPona(customNames = mapOf("sarah" to "Sala"))` pins name spellings.
+
+The word data is plain text in `composeApp/src/commonMain/composeResources/files/dictionary/` (no code changes needed):
+- `english-words.txt`: English -> toki pona, in `[sections]` (`[verbs]`, `[nouns]`, `[adjectives]`, `[sentence-idioms]`, ...)
+- `toki-pona-words.txt`: each toki pona word's English, as `word|noun|modifier|verb|intransitive`
+- `compound-overrides.txt`: hand-picked glosses for multi-word phrases (`jan pona=friend`); these beat the tokipona.org lists
+- `tokipona-org-*.txt`: generated from tokipona.org; regenerate rather than hand-edit
+
+After an edit, run the tests: `DictionaryTest` catches malformed lines, and the snapshot diff shows every
+translation the edit changed (accept with `-PupdateSnapshots=true`). Add a test line for each fix.
 `SsPageLayout` holds the page margins, column count and gaps; `PaperSize` has Letter and A4.
 
 ## Credits

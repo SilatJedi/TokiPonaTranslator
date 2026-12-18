@@ -1,5 +1,6 @@
 package com.madsonnoir.tokipona.core
 
+import com.madsonnoir.tokipona.TestDictionary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -7,6 +8,8 @@ import kotlin.test.assertTrue
 
 /** Each stage of [EnglishToTokiPona] on its own. */
 class EnglishStagesTest {
+    init { TestDictionary.install() }
+
 
     @Test
     fun normalizerExpandsContractionsAndMarksPossessives() {

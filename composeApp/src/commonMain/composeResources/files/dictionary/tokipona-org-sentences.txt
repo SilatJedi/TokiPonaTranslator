@@ -1,0 +1,6 @@
+# whole sentence=English, from tokipona.org
+mi pakala=I'm sorry.
+mi tawa=Bye!
+o kama pona=Welcome!
+pona a=Fantastic!
+tawa pona=Bye!

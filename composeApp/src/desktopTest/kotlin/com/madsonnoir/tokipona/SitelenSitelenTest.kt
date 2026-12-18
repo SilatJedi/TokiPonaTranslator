@@ -11,6 +11,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SitelenSitelenTest {
+    init { TestDictionary.install() }
+
     private val words = com.madsonnoir.tokipona.core.Lexicon.PU_ORDER.toSet()
 
     @Test fun parsesContainers() {

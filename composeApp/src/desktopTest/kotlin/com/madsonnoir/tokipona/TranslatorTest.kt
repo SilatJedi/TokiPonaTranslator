@@ -8,6 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TranslatorTest {
+    init { TestDictionary.install() }
+
     private val tp = TokiPonaToEnglish()
     private val en = EnglishToTokiPona()
 

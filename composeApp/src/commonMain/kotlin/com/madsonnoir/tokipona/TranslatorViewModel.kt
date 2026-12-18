@@ -3,6 +3,7 @@ package com.madsonnoir.tokipona
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.madsonnoir.tokipona.core.Dictionary
 import com.madsonnoir.tokipona.core.EnglishToTokiPona
 import com.madsonnoir.tokipona.core.LanguageGuess
 import com.madsonnoir.tokipona.core.TokiPonaToEnglish
@@ -13,7 +14,9 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import com.madsonnoir.tokipona.resources.Res
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,6 +71,9 @@ data class UiState(
 class TranslatorViewModel : ViewModel() {
     private val tpToEn = TokiPonaToEnglish()
     private val enToTp = EnglishToTokiPona()
+
+    /** The word data (see [Dictionary]): loaded once at start-up; translation waits for it. */
+    private val dictionary: Deferred<Boolean> = viewModelScope.async(Dispatchers.Default) { loadDictionary() }
 
     private val _state = MutableStateFlow(
         UiState(
@@ -198,6 +204,10 @@ class TranslatorViewModel : ViewModel() {
         val direction = _state.value.direction
         translateJob = viewModelScope.launch {
             if (delayMs > 0) delay(delayMs)
+            if (!dictionary.await()) {
+                _state.update { it.copy(status = "Couldn't load the dictionary") }
+                return@launch
+            }
             val t = withContext(Dispatchers.Default) { translate(input, direction) }
             val previousTokiPona = _state.value.tokiPona
             originalEnglish = t.originalEnglish
@@ -256,6 +266,10 @@ class TranslatorViewModel : ViewModel() {
             _state.update { if (it.tokiPona == text) it.copy(ssDoc = doc) else it }
         }
     }
+
+    @OptIn(ExperimentalResourceApi::class)
+    private suspend fun loadDictionary(): Boolean =
+        runCatching { Dictionary.load { Res.readBytes(it) } }.isSuccess
 
     @OptIn(ExperimentalResourceApi::class)
     private suspend fun loadGlyphs(): SsGlyphs? =

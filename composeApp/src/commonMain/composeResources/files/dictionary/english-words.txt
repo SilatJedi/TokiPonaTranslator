@@ -1,0 +1,778 @@
+# English -> toki pona word lists used by EnglishToTokiPona.
+# [section] headers; "english=toki pona" pairs, or one word per line for word sets. # starts a comment.
+
+[sentence-idioms]
+hello=toki!
+hi=toki!
+hey=toki!
+good morning=suno pona!
+sounds good=pona!
+that sounds good=pona!
+sounds great=pona a!
+that sounds great=pona a!
+that sounds fun=musi a!
+sounds like a plan=pona!
+that sounds bad=ike a!
+sorry=mi pakala.
+i am sorry=mi pakala.
+i am so sorry=mi pakala mute.
+happy birthday=tenpo suno mama pona!
+happy anniversary=tenpo sike olin pona!
+merry christmas=tenpo musi pona!
+good night=lape pona!
+goodnight=lape pona!
+goodbye=tawa pona!
+bye=tawa pona!
+see you=tawa pona!
+see you later=mi lukin e sina lon tenpo kama!
+thank you=sina pona!
+thanks=sina pona!
+thank you so much=sina pona mute!
+how are you=sina pilin seme?
+how are you doing=sina pilin seme?
+how was your day=tenpo suno sina li seme?
+i love you=mi olin e sina.
+i love you too=mi kin li olin e sina.
+i love you so much=mi olin mute e sina.
+love you=mi olin e sina.
+i miss you=mi wile lukin e sina.
+yes=lon.
+yeah=lon.
+no=ala.
+ok=pona.
+okay=pona.
+welcome=kama pona!
+i do not know=mi sona ala.
+what=seme?
+good job=pali pona!
+cool=pona!
+i am home=mi kama lon tomo.
+sleep well=lape pona!
+enjoy your meal=moku pona!
+congratulations=pona a!
+wow=a!
+haha=a a a!
+lol=a a a!
+me too=mi kin.
+good=pona.
+great=pona mute!
+awesome=epiku!
+
+[greetings]
+hello=toki!
+hi=toki!
+hey=toki!
+hiya=toki!
+good morning=suno pona!
+good night=lape pona!
+goodnight=lape pona!
+good evening=toki!
+goodbye=tawa pona!
+bye=tawa pona!
+thank you=sina pona!
+thanks=sina pona!
+
+[pronouns]
+i=mi
+me=mi
+myself=mi
+you=sina
+yourself=sina
+ya=sina
+he=ona
+him=ona
+she=ona
+her=ona
+it=ona
+they=ona
+them=ona
+we=mi mute
+us=mi mute
+yall=sina mute
+this=ni
+that=ni
+these=ni
+those=ni
+everyone=jan ale
+everybody=jan ale
+someone=jan
+somebody=jan
+everything=ijo ale
+something=ijo
+nothing=ijo ala
+anything=ijo
+
+[possessives]
+my=mi
+your=sina
+his=ona
+her=ona
+its=ona
+their=ona
+our=mi mute
+
+[wh]
+what=seme
+who=jan seme
+where=lon seme
+why=tan seme
+when=tenpo seme
+how=nasin seme
+which=seme
+
+[time-words]
+today=tenpo suno ni
+tonight=tenpo pimeja ni
+tomorrow=tenpo suno kama
+yesterday=tenpo suno pini
+now=tenpo ni
+later=tenpo kama
+soon=tenpo kama lili
+always=tenpo ale
+sometimes=tenpo ante
+often=tenpo mute
+never=tenpo ala
+before=tenpo pini
+ago=tenpo pini
+tomorrow's=tenpo suno kama
+
+[verbs]
+wake=pini lape
+woke=pini lape
+nap=lape
+smell=kon
+sniff=kon
+love=olin
+adore=olin
+want=wile
+need=wile
+eat=moku
+drink=moku
+go=tawa
+walk=tawa
+come=kama
+arrive=kama
+see=lukin
+look=lukin
+watch=lukin
+read=lukin
+know=sona
+think=pilin
+feel=pilin
+say=toki
+speak=toki
+talk=toki
+tell=toki
+chat=toki
+text=toki
+make=pali
+do=pali
+work=pali
+build=pali
+create=pali
+give=pana
+send=pana
+have=jo
+own=jo
+hold=jo
+sleep=lape
+rest=lape
+write=sitelen
+draw=sitelen
+hear=kute
+listen=kute
+play=musi
+fight=utala
+die=moli
+kill=moli
+live=awen
+stay=awen
+wait=awen
+keep=awen
+help=pona
+fix=pona
+break=pakala
+open=open
+start=open
+begin=open
+finish=pini
+stop=pini
+end=pini
+close=pini
+buy=esun
+sell=esun
+shop=esun
+use=kepeken
+hug=luka
+touch=luka
+kiss=uta
+cook=seli
+hunt=alasa
+search=alasa
+learn=kama sona
+teach=pana e sona tawa
+miss=wile lukin
+sing=kalama musi
+dance=tawa musi
+run=tawa wawa
+drive=tawa
+fly=tawa kon
+swim=tawa lon telo
+cry=pana e telo oko
+laugh=kalama musi
+smile=pilin pona
+call=toki tawa
+find=kama jo
+get=kama jo
+take=kama jo
+bring=kama e
+leave=weka
+understand=sona
+remember=sona
+forget=weka e sona
+meet=kama lukin
+show=pana lukin
+wash=telo
+clean=weka e jaki
+change=ante
+grow=kama suli
+become=kama
+try=lukin
+hate=ike tawa
+worry=pilin ike
+move=tawa
+return=kama sin
+count=nanpa
+paint=kule
+lead=lawa
+hurt=pakala
+win=anpa
+lose=weka
+pay=pana e mani
+feed=pana e moku tawa
+breathe=kon
+visit=kama lukin
+enjoy=pilin pona
+
+[feeling-adjectives]
+happy=pilin pona
+glad=pilin pona
+sad=pilin ike
+upset=pilin ike
+angry=pilin ike
+mad=pilin ike
+tired=wile lape
+sleepy=wile lape
+hungry=wile moku
+thirsty=wile moku e telo
+scared=pilin monsuta
+afraid=pilin monsuta
+excited=pilin wawa
+lonely=pilin ike tan jan ala
+bored=pilin musi ala
+sick=pilin ike
+busy=pali mute
+late=kama monsi
+ready=pona
+fine=pona
+okay=pona
+ok=pona
+in love=olin
+sorry=pilin ike
+nervous=pilin monsuta
+anxious=pilin monsuta
+proud=pilin suli
+jealous=pilin wile jo
+calm=pilin awen
+confused=pilin nasa
+grateful=pilin pona
+
+[adjectives]
+messy=jaki
+easy=pona
+yummy=pona moku
+tasty=pona moku
+sexy=pona lukin mute
+good=pona
+nice=pona
+great=pona
+kind=pona
+well=pona
+bad=ike
+evil=ike
+mean=ike
+big=suli
+large=suli
+huge=suli
+important=suli
+tall=suli
+small=lili
+little=lili
+tiny=lili
+short=lili
+young=lili
+beautiful=pona lukin
+pretty=pona lukin
+gorgeous=pona lukin
+handsome=pona lukin
+ugly=ike lukin
+cute=suwi
+sweet=suwi
+adorable=suwi
+delicious=pona moku
+hot=seli
+warm=seli
+cold=lete
+cool=lete
+new=sin
+old=sin ala
+strong=wawa
+powerful=wawa
+weird=nasa
+strange=nasa
+crazy=nasa
+funny=musi
+fun=musi
+red=loje
+blue=laso
+green=laso
+yellow=jelo
+white=walo
+black=pimeja
+dark=pimeja
+bright=suno
+colorful=kule
+same=sama
+different=ante
+other=ante
+another=ante
+all=ale
+every=ale
+many=mute
+much=mute
+few=lili
+some=
+done=pini
+finished=pini
+broken=pakala
+dead=moli
+awesome=epiku
+amazing=epiku
+first=nanpa wan
+second=nanpa tu
+last=pini
+dirty=jaki
+gross=jaki
+real=lon
+true=lon
+here=lon ni
+there=lon ni
+away=weka
+only=taso
+also=kin
+too=kin
+again=sin
+spicy=namako
+scary=monsuta
+full=pona
+soft=ko
+hard=kiwen
+long=linja
+round=sike
+loud=kalama
+quiet=kalama ala
+free=mani ala
+safe=pona
+wrong=ike
+right=pona
+correct=lon
+best=pona nanpa wan
+favorite=pona nanpa wan
+fast=tawa wawa
+slow=tawa lili
+far=weka
+near=poka
+close=poka
+
+[nouns]
+smell=kon
+scent=kon
+odor=kon
+odour=kon
+aroma=kon
+stench=kon
+taste=pilin uta
+flavor=pilin uta
+flavour=pilin uta
+perfume=telo kon
+cologne=telo kon
+soap=ko pi weka jaki
+shampoo=ko pi linja lawa
+toothbrush=ilo pi kiwen uta
+blanket=len lape
+pillow=supa lawa
+sofa=supa monsi
+fridge=poki lete
+refrigerator=poki lete
+stove=ilo seli
+microwave=ilo seli
+dishes=supa moku
+cheese=ko jelo
+pasta=pan linja
+salad=kasi moku
+sandwich=pan
+burger=pan soweli
+beef=moku soweli
+pork=moku soweli
+bacon=moku soweli
+icecream=ko lete suwi
+ice=telo kiwen
+banana=kili jelo
+orange=kili jelo loje
+laptop=ilo sona
+tablet=ilo sona lili
+email=lipu ilo
+train=tomo tawa linja
+bike=ilo tawa noka
+bicycle=ilo tawa noka
+mall=tomo esun suli
+nurse=jan pi pona sijelo
+grandpa=mama mama mije
+grandfather=mama mama mije
+aunt=meli pi kulupu mama
+uncle=mije pi kulupu mama
+cousin=jan pi kulupu mama
+neighbor=jan poka
+neighbour=jan poka
+afternoon=tenpo suno monsi
+weekend=tenpo pi pali ala
+birthday=tenpo suno mama
+anniversary=tenpo sike olin
+holiday=tenpo musi
+christmas=tenpo musi pi tenpo lete
+headache=pilin ike lawa
+cough=kalama kon
+fever=seli sijelo
+pills=misikeke
+pill=misikeke
+dentist=jan pi kiwen uta
+haircut=kipisi linja
+bill=lipu mani
+budget=nasin mani
+people=jan
+person=jan
+human=jan
+guy=jan
+girl=meli
+boy=mije
+lady=meli
+woman=meli
+man=mije
+wife=meli olin
+husband=mije olin
+partner=jan olin
+girlfriend=meli olin
+boyfriend=mije olin
+love=olin
+friend=jan pona
+buddy=jan pona
+child=jan lili
+kid=jan lili
+baby=jan lili
+son=mije lili
+daughter=meli lili
+mom=mama meli
+mother=mama meli
+mum=mama meli
+dad=mama mije
+father=mama mije
+parent=mama
+family=kulupu mama
+dog=soweli
+cat=soweli
+animal=soweli
+pet=soweli
+bird=waso
+fish=kala
+bug=pipi
+home=tomo
+house=tomo
+room=tomo
+building=tomo
+car=tomo tawa
+bus=tomo tawa
+plane=tomo tawa kon
+boat=tomo tawa telo
+phone=ilo toki
+computer=ilo nanpa
+tv=ilo lukin
+music=kalama musi
+song=kalama musi
+movie=sitelen tawa
+film=sitelen tawa
+picture=sitelen
+photo=sitelen
+book=lipu
+letter=lipu
+paper=lipu
+message=toki
+word=nimi
+name=nimi
+day=tenpo suno
+night=tenpo pimeja
+morning=tenpo suno open
+evening=tenpo pimeja open
+time=tenpo
+year=sike suno
+week=tenpo suno luka tu
+world=ma
+country=ma
+land=ma
+city=ma tomo
+town=ma tomo
+outside=ma
+heart=pilin
+feeling=pilin
+coffee=telo wawa
+tea=telo kasi
+beer=telo nasa
+wine=telo nasa
+alcohol=telo nasa
+water=telo
+juice=telo kili
+milk=telo walo
+food=moku
+dinner=moku
+lunch=moku
+breakfast=moku open
+meal=moku
+pizza=pan
+bread=pan
+rice=pan
+fruit=kili
+apple=kili loje
+vegetable=kili
+candy=moku suwi
+dessert=moku suwi
+money=mani
+job=pali
+work=pali
+game=musi
+god=jan sewi
+sky=sewi
+sun=suno
+moon=mun
+star=mun
+tree=kasi
+flower=kasi
+plant=kasi
+thing=ijo
+stuff=ijo
+way=nasin
+road=nasin
+street=nasin
+idea=sona
+knowledge=sona
+language=toki
+body=sijelo
+head=lawa
+face=sinpin
+eye=oko
+hand=luka
+leg=noka
+foot=noka
+mouth=uta
+lips=uta
+skin=selo
+clothes=len
+shirt=len
+bed=supa lape
+table=supa
+chair=supa monsi
+door=lupa
+window=lupa
+fire=seli
+air=kon
+spirit=kon
+soul=kon
+color=kule
+group=kulupu
+team=kulupu
+store=esun
+shop=esun
+market=esun
+number=nanpa
+line=linja
+hair=linja lawa
+ball=sike
+circle=sike
+box=poki
+cup=poki
+bag=poki
+tool=ilo
+mountain=nena
+hill=nena
+nose=nena
+ocean=telo suli
+sea=telo suli
+lake=telo
+river=telo
+rain=telo sewi
+snow=ko lete
+mushroom=soko
+raccoon=kijetesantakalu
+medicine=misikeke
+problem=pakala
+mistake=pakala
+dream=lape
+story=toki
+joke=toki musi
+fun=musi
+party=musi
+gift=pana
+present=pana
+kiss=uta
+hug=luka
+life=lon
+death=moli
+war=utala
+peace=utala ala
+school=tomo sona
+teacher=jan sona
+doctor=jan misikeke
+boss=jan lawa
+stage=supa
+show=musi
+band=kulupu kalama
+guitar=ilo kalama
+drum=ilo kalama
+app=ilo
+cake=pan suwi
+cookie=pan suwi
+chocolate=moku suwi
+sugar=suwi
+meat=moku soweli
+egg=sike mama
+kitchen=tomo moku
+bathroom=tomo telo
+bedroom=tomo lape
+office=tomo pali
+restaurant=tomo moku
+hospital=tomo misikeke
+church=tomo sewi
+hope=wile
+wish=wile
+art=sitelen
+secret=sona len
+
+[prepositions]
+in=lon
+at=lon
+on=lon
+inside=insa
+into=insa
+to=tawa
+toward=tawa
+towards=tawa
+for=tawa
+from=tan
+because=tan
+with=kepeken
+by=kepeken
+like=sama
+as=sama
+near=poka
+beside=poka
+under=anpa
+below=anpa
+above=sewi
+over=sewi
+behind=monsi
+about=
+
+[modals]
+can=ken
+could=ken
+may=ken
+might=ken
+must=wile
+
+[vocatives]
+honey
+babe
+baby
+darling
+sweetheart
+dear
+love
+sweetie
+hun
+my love
+beautiful
+gorgeous
+handsome
+sweetpea
+boo
+
+[drop-words]
+the
+a
+an
+please
+just
+really
+actually
+so
+very
+then
+well
+
+[auxiliaries]
+do
+does
+did
+will
+would
+shall
+should
+gonna
+been
+being
+
+[copulas]
+am
+is
+are
+was
+were
+be
+
+[place-hints]
+america
+usa
+canada
+mexico
+utah
+ogden
+england
+france
+spain
+japan
+china
+germany
+italy
+brazil
+europe
+africa
+asia
+california
+texas
+london
+paris
+tokyo
+york
+vegas
+colorado
+idaho
+nevada
+arizona

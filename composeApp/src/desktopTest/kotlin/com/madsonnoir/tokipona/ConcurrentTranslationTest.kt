@@ -9,6 +9,8 @@ import kotlin.test.assertEquals
 
 /** The ViewModel no longer serialises translations, so one instance must be safe to use from several threads. */
 class ConcurrentTranslationTest {
+    init { TestDictionary.install() }
+
 
     @Test
     fun oneInstanceGivesTheSameResultsFromManyThreads() {

@@ -10,6 +10,8 @@ import kotlin.test.assertTrue
 
 /** Per-glyph gap closing: only a glyph with a gap grows, and never through a container's edge. */
 class GapClosingTest {
+    init { TestDictionary.install() }
+
     private val glyphs: SsGlyphs by lazy {
         SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText())
     }

@@ -1,0 +1,16 @@
+# "X la" context phrase=English, from tokipona.org
+ale=Overall
+ante=Otherwise
+ike=Unfortunately
+ken=Perhaps
+kin=Moreover
+lon=Actually
+mi=Personally
+ni=Thus
+pini=Finally
+pona=Fortunately
+suli=Especially
+tenpo mute=Typically
+tenpo ni=Currently
+tenpo pini=Previously
+tenpo sama=Meanwhile
