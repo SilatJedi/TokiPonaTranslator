@@ -80,7 +80,7 @@ On the web, clipboard access needs HTTPS (or localhost), and some browsers ask p
   `./gradlew :composeApp:desktopTest -PupdateSnapshots=true`, then commit the updated goldens.
 - **Witness Tests**: `./gradlew :composeApp:witness` drives the real app for visual QA (see `composeApp/build.gradle.kts`).
 - **Unused imports**: `python3 tools/check_unused_imports.py --check $(git ls-files '*.kt')`. Drop `--check` to remove them.
-- **CI** (`.github/workflows/ci.yml`) runs all of the above except Witness Tests, plus the Android, web and iOS builds,
+- **CI** (`.github/workflows/ci.yml`) runs all of the above except Witness Tests, plus the desktop, Android, web and iOS builds,
   on every push to `main` and on pull requests. On failure, test reports and snapshot output are attached to the run.
 
 ## Customizing

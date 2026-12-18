@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Imports, tests, Android and web builds
+    name: Imports, tests, desktop, Android and web builds
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -29,6 +29,9 @@ jobs:
       # common + desktop unit, UI and snapshot tests (Compose UI tests need a display: xvfb)
       - name: Tests
         run: xvfb-run --auto-servernum ./gradlew :composeApp:desktopTest --continue
+
+      - name: Desktop build
+        run: ./gradlew :composeApp:createDistributable
 
       - name: Android build
         run: ./gradlew :composeApp:assembleDebug
