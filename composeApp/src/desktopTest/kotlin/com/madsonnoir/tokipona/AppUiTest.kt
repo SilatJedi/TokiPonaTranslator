@@ -1,0 +1,160 @@
+package com.madsonnoir.tokipona
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runComposeUiTest
+import com.madsonnoir.tokipona.glyphs.GlyphStyle
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * End-to-end checks of the translator screen, driven through the real UI and [TranslatorViewModel].
+ * Run with `./gradlew :composeApp:desktopTest`.
+ *
+ * Not covered here (by nature): how smooth typing feels, Android rotation (needs an instrumented test on a
+ * device), and whether the OS share sheet really opens.
+ */
+@OptIn(ExperimentalTestApi::class)
+class AppUiTest {
+    /** Background work (translation, layout, export) runs on real threads, so wait in real time. */
+    private val timeoutMs = 10_000L
+
+    // The app saves settings for real; keep the developer's own settings intact.
+    private val keys = listOf("ssFrame", "capLatin", "capPona", "capEnglish")
+    private var saved: Map<String, String?> = emptyMap()
+
+    @BeforeTest fun saveSettings() {
+        saved = keys.associateWith { loadSetting(it) }
+        keys.forEach { saveSetting(it, "") }
+    }
+
+    @AfterTest fun restoreSettings() = saved.forEach { (k, v) -> saveSetting(k, v ?: "") }
+
+    private fun ComposeUiTest.launch(): TranslatorViewModel {
+        val vm = TranslatorViewModel()
+        setContent { App(vm) }
+        return vm
+    }
+
+    private fun ComposeUiTest.type(text: String) = onNodeWithTag(UiTags.INPUT).performTextReplacement(text)
+
+    private fun ComposeUiTest.awaitOutput(expected: String) =
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.OUTPUT) and hasText(expected)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun ComposeUiTest.awaitTag(tag: String) =
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun typingTranslatesAfterAPause() = runComposeUiTest {
+        launch()
+        onNodeWithTag(UiTags.INPUT).performTextInput("You smell bad.")
+        awaitOutput("kon sina li ike.")
+        onNodeWithTag(UiTags.OUTPUT).assertTextEquals("kon sina li ike.")
+    }
+
+    @Test
+    fun onlyTheLastEditIsTranslated() = runComposeUiTest {
+        val vm = launch()
+        // several quick edits inside the debounce window: only the final text is translated
+        type("I"); type("I love"); type("I love you.")
+        awaitOutput("mi olin e sina.")
+        assertEquals("mi olin e sina.", vm.state.value.result?.output)
+    }
+
+    @Test
+    fun swapTurnsTheTranslationIntoTheInput() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.SWAP).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.input == "mi olin e sina." && vm.state.value.result?.output == "I love you." }
+        assertEquals(Direction.TP_TO_EN, vm.state.value.effective)
+        // swapping straight back restores the original English, not a translation of the translation
+        onNodeWithTag(UiTags.SWAP).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.input == "I love you." && vm.state.value.result?.output == "mi olin e sina." }
+    }
+
+    @Test
+    fun tokiPonaTypedOnTheEnglishSideIsDetected() = runComposeUiTest {
+        launch()
+        type("mi olin e sina")
+        awaitTag(UiTags.AUTO_NOTE)
+        onNodeWithTag(UiTags.AUTO_NOTE).assertTextContains("Looks like toki pona", substring = true)
+        awaitOutput("I love you.")
+    }
+
+    @Test
+    fun pastedGlyphsAreDecodedAndTranslated() = runComposeUiTest {
+        launch()
+        // "mi olin e sina" in UCSUR sitelen pona
+        type("\uDB86\uDD34 \uDB86\uDD45 \uDB86\uDD09 \uDB86\uDD5E")
+        awaitTag(UiTags.GLYPH_NOTE)
+        onNodeWithTag(UiTags.GLYPH_NOTE).assertTextContains("mi olin e sina", substring = true)
+        awaitOutput("I love you.")
+    }
+
+    @Test
+    fun tappingASentenceChangesItsLayoutAndEditingResetsIt() = runComposeUiTest {
+        val vm = launch()
+        type("jan Jame li olin e jan Anjela.")
+        awaitOutput("jan Jame li olin e jan Anjela.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        // Fit to message crops the page to the drawing, so the middle of the page is the sentence
+        onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        waitUntil(timeoutMillis = timeoutMs) { vm.ssChoices.isNotEmpty() }
+        assertEquals(1, vm.ssChoices[0 to 0])
+
+        type("mi moku.")
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona.isNotBlank() && vm.state.value.tokiPona != "jan Jame li olin e jan Anjela." }
+        assertTrue(vm.ssChoices.isEmpty(), "choices reset when the text changes")
+    }
+
+    @Test
+    fun copyPreparesThePictureOffTheMainThreadThenFinishes() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.COPY).performScrollTo().assertIsEnabled().performClick()
+        // while the picture is built, both buttons are disabled
+        if (vm.state.value.exporting) onNodeWithTag(UiTags.SEND).assertIsNotEnabled()
+        waitUntil(timeoutMillis = timeoutMs) { !vm.state.value.exporting }
+        onNodeWithTag(UiTags.COPY).assertIsEnabled()
+        // headless test machines have no clipboard: either it copied or the failure was reported, never a crash
+        val status = vm.state.value.status
+        assertTrue(status.isNotBlank() && status != "Preparing…", "status after export: '$status'")
+    }
+
+    @Test
+    fun frameAndCaptionChoicesSurviveARestart() = runComposeUiTest {
+        launch()
+        type("mi moku.")
+        awaitOutput("mi moku.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.FRAME_FULL)
+        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
+        onNodeWithTag(UiTags.CAPTION_ENGLISH).performScrollTo().performClick()
+
+        // a fresh ViewModel is what the app gets on its next launch
+        val next = TranslatorViewModel().state.value
+        assertEquals(SsFrame.FULL_PAGE, next.frame)
+        assertTrue(next.captionEnglish)
+    }
+}
