@@ -1,0 +1,134 @@
+package com.madsonnoir.tokipona.glyphs.sitelensitelen
+
+/**
+ * The sitelen sitelen sprite: every word glyph, syllable glyph, container and punctuation mark
+ * as path data. Loaded from composeResources/files/sitelen_sitelen.txt.
+ *
+ * Glyph art: vectorized by jan Same (2015) from Jonathan Gabel's sitelen sitelen; cleaned in
+ * sitelen-sitelen-renderer by Olaf Janssen (MIT).
+ */
+class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
+
+    /** [roundCap]/[roundJoin]: the art's own line ends and corners (SVG default is flat ends, mitred corners). */
+    data class Element(
+        val fillWhite: Boolean, val fillBlack: Boolean, val stroke: Boolean, val d: String,
+        val roundCap: Boolean = false, val roundJoin: Boolean = false,
+    )
+    data class Symbol(val vbX: Double, val vbY: Double, val vbW: Double, val vbH: Double, val elements: List<Element>)
+
+    /** Overlap control: see [SsOcclusion]. Adjust [SsOcclusion.defaultLimit] or per-word [SsOcclusion.limits]. */
+    val occlusion: SsOcclusion by lazy { SsOcclusion(this) }
+
+    /** Words that have a glyph (the parser drops anything else and reports it). */
+    val words: Set<String> = symbols.keys.filter { it.startsWith("tp-wg-") }.map { it.removePrefix("tp-wg-") }.toSet()
+
+    companion object {
+        fun parse(text: String): SsGlyphs {
+            val map = HashMap<String, Symbol>()
+            for (line in text.lineSequence()) {
+                if (line.isBlank() || line.startsWith("#")) continue
+                val parts = line.split('|')
+                val vb = parts[1].split(' ').map { it.toDouble() }
+                val els = parts.drop(2).filter { ':' in it }.map { p ->
+                    val kind = p.substringBefore(':')
+                    Element('W' in kind, 'F' in kind, 'S' in kind, p.substringAfter(':'), 'r' in kind, 'j' in kind)
+                }
+                map[parts[0]] = Symbol(vb[0], vb[1], vb[2], vb[3], els)
+            }
+            return SsGlyphs(map)
+        }
+    }
+
+    /** Full pipeline: toki pona text -> picture. Unknown words are listed in the second value. */
+    /** [minGlyph]: smallest allowed word glyph height as a fraction of the largest (see [layoutSentence]). */
+    fun picture(tokiPona: String, minGlyph: Double = MIN_GLYPH): Pair<SsPicture?, List<String>> {
+        val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
+        val engine = SsLayoutEngine()
+        val sentences = parser.parse(tokiPona)
+        val compounds = sentences.flatMap { layoutSentence(engine, it, minGlyph = minGlyph) }
+        if (compounds.isEmpty()) return null to parser.warnings.toList()
+        // shrink any glyph whose line work is more than its allowed share hidden by what's drawn over it
+        return occlusion.fit(SsRenderer().render(compounds)) to parser.warnings.toList()
+    }
+
+    /**
+     * Each line of [tokiPona] becomes a paragraph and each sentence keeps all its layout variants, so the
+     * reader can tap through them. Parse once per text; render with [SsDocument.paragraphs].
+     */
+    fun document(tokiPona: String, minGlyph: Double = MIN_GLYPH): SsDocument {
+        val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
+        val engine = SsLayoutEngine()
+        val warnings = mutableListOf<String>()
+        val paras = tokiPona.lines().filter { it.isNotBlank() }.map { line ->
+            val sentences = parser.parse(line)
+            warnings += parser.warnings
+            val texts = sentenceTexts(line)
+            val captions = if (texts.size == sentences.size) texts
+            // quoted speech folds sentences together: put the whole line under its last drawing
+            else List(sentences.size) { i -> if (i == sentences.lastIndex) texts.joinToString(" ") else "" }
+            sentences.mapIndexed { i, s -> layoutSentenceVariants(engine, s, minGlyph = minGlyph) to captions[i] }
+                .filter { it.first.isNotEmpty() }
+        }.filter { it.isNotEmpty() }
+        val keyed = paras.mapIndexed { p, para -> para.mapIndexed { i, (c, text) -> SsSentenceVariants(p to i, c, text) } }
+        return SsDocument(this, keyed, warnings)
+    }
+
+    /** Default layout of every sentence, one list of pictures per line of [tokiPona]. */
+    fun paragraphs(tokiPona: String, minGlyph: Double = MIN_GLYPH): Pair<List<List<SsSentencePic>>, List<String>> {
+        val doc = document(tokiPona, minGlyph)
+        return doc.paragraphs(emptyMap()) to doc.warnings
+    }
+
+    /** The sentences of [line] as written, split the same way the parser splits them. */
+    private fun sentenceTexts(line: String): List<String> {
+        val cleaned = line.filter { it !in "\"'`{}[]" }.replace("  ", " ")
+        val matches = Regex("[^.!?#]+[.!?#]+").findAll(cleaned).toList()
+        val chunks = if (matches.isEmpty()) listOf(cleaned) else buildList {
+            matches.forEach { add(it.value) }
+            val rest = cleaned.substring(matches.last().range.last + 1).trim()
+            if (rest.isNotEmpty()) add(rest)
+        }
+        return chunks.map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    fun render(compounds: List<LOption>): SsPicture = occlusion.fit(SsRenderer().render(compounds))
+}
+
+/** All layout choices for one sentence; [key] is (paragraph index, sentence index). */
+class SsSentenceVariants(val key: Pair<Int, Int>, val compounds: List<List<LOption>>, val text: String = "") {
+    /** Number of different pictures: every combination of the compounds' options, capped. */
+    val count: Int = compounds.fold(1) { acc, c -> (acc * c.size).coerceAtMost(MAX_VARIANTS) }
+
+    /** The compounds for variant [v] (wraps around); variant 0 is the engine's own pick. */
+    fun pick(v: Int): List<LOption> {
+        var r = v.mod(count)
+        return compounds.map { c -> c[r % c.size].also { r /= c.size } }
+    }
+
+    companion object { const val MAX_VARIANTS = 64 }
+}
+
+/** A rendered sentence plus what's needed to switch it to another variant. */
+data class SsSentencePic(
+    val pic: SsPicture, val key: Pair<Int, Int>, val variant: Int, val variantCount: Int,
+    /** The sentence in Latin letters, for captions. */
+    val text: String = "",
+)
+
+class SsDocument(
+    val glyphs: SsGlyphs,
+    val sentences: List<List<SsSentenceVariants>>,
+    val warnings: List<String>,
+) {
+    val isEmpty get() = sentences.isEmpty()
+
+    /** Renders every sentence with the variant in [choices] (missing key = default layout). */
+    fun paragraphs(choices: Map<Pair<Int, Int>, Int>): List<List<SsSentencePic>> = sentences.map { para ->
+        para.map { s ->
+            val v = (choices[s.key] ?: 0).mod(s.count)
+            SsSentencePic(glyphs.render(s.pick(v)), s.key, v, s.count, s.text)
+        }
+    }
+
+    fun variantCount(key: Pair<Int, Int>): Int = sentences.getOrNull(key.first)?.getOrNull(key.second)?.count ?: 1
+}

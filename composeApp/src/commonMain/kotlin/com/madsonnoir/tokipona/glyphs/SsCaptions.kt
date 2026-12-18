@@ -1,0 +1,89 @@
+package com.madsonnoir.tokipona.glyphs
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PagePlacement
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsSentencePic
+
+/**
+ * Captions under each sitelen sitelen sentence: the Latin text, the sitelen pona text, or both
+ * and/or an English translation (top to bottom: sitelen pona, Latin, English). Sizes are in inches of paper, so captions scale with the page.
+ */
+class SsCaptions(
+    private val measurer: TextMeasurer,
+    private val ponaFont: FontFamily?,
+    val latin: Boolean,
+    val pona: Boolean,
+    val english: Boolean = false,
+    /** toki pona sentence -> English, used when [english] is on. */
+    private val translate: (String) -> String = { it },
+) {
+    val enabled get() = latin || english || (pona && ponaFont != null)
+
+    private val translations = HashMap<String, String>()
+    private fun englishOf(text: String) = translations.getOrPut(text) { runCatching { translate(text) }.getOrDefault("") }
+
+    private fun lines(text: String): List<Pair<String, TextStyle>> = buildList {
+        if (text.isBlank()) return@buildList
+        if (pona && ponaFont != null) add(SitelenPona.encode(text) to TextStyle(fontFamily = ponaFont, fontSize = PONA_IN.sp, lineHeight = (PONA_IN * 1.25).sp))
+        if (latin) add(text to TextStyle(fontSize = LATIN_IN.sp, lineHeight = (LATIN_IN * 1.3).sp, color = Color(0xFF444444)))
+        if (english) englishOf(text).takeIf { it.isNotBlank() }?.let {
+            add(it to TextStyle(fontSize = LATIN_IN.sp, lineHeight = (LATIN_IN * 1.3).sp, color = Color(0xFF1F4E8C), fontStyle = FontStyle.Italic))
+        }
+    }
+
+    /** Lays [text] out with [style] scaled so 1 inch = [pxPerIn] px, wrapped to [widthPx]. */
+    private fun measure(text: String, style: TextStyle, pxPerIn: Float, widthPx: Float): TextLayoutResult {
+        val scaled = style.copy(
+            fontSize = (style.fontSize.value * pxPerIn).sp,
+            lineHeight = (style.lineHeight.value * pxPerIn).sp,
+            textAlign = TextAlign.Center,
+            // no extra leading above the first line or below the last: the caption hugs its drawing
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+        )
+        return measurer.measure(
+            text, scaled,
+            // fixed width so TextAlign.Center centers in the column, not within the text's own width
+            constraints = Constraints.fixedWidth(widthPx.toInt().coerceAtLeast(1)),
+            density = Density(1f),
+        )
+    }
+
+    /** Caption height in inches for [sp] set in a column [colW] inches wide (0 when captions are off). */
+    fun height(sp: SsSentencePic, colW: Double): Double {
+        val parts = lines(sp.text)
+        if (parts.isEmpty()) return 0.0
+        return parts.sumOf { (t, st) -> measure(t, st, REF, (colW * REF).toFloat()).size.height.toDouble() / REF } +
+            (parts.size - 1) * LINE_GAP_IN
+    }
+
+    /** Draws [p]'s caption; [k] is px per inch and ([ox], [oy]) the page origin in px. */
+    fun DrawScope.draw(p: PagePlacement, k: Float, ox: Float, oy: Float) {
+        if (p.capH <= 0) return
+        var y = oy + (p.capY * k).toFloat()
+        for ((t, st) in lines(p.text)) {
+            val r = measure(t, st, k, (p.capW * k).toFloat())
+            drawText(r, topLeft = Offset(ox + (p.capX * k).toFloat(), y))
+            y += r.size.height + (LINE_GAP_IN * k).toFloat()
+        }
+    }
+
+    companion object {
+        private const val REF = 100f
+        const val LATIN_IN = 0.12f
+        const val PONA_IN = 0.2f
+        const val LINE_GAP_IN = 0.02
+    }
+}

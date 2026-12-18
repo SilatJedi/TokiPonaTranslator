@@ -1,0 +1,315 @@
+package com.madsonnoir.tokipona.glyphs.sitelensitelen
+
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+
+/*
+ * Kotlin port of the layout engine in sitelen-sitelen-renderer by Olaf Janssen (MIT License).
+ * Every part becomes a block; blocks are packed by trying every way of stacking runs of them
+ * down or across, scaling each run to fit, and keeping the options with the smallest area.
+ */
+
+data class SSize(val width: Double, val height: Double) {
+    val ratio get() = if (height > 0) width / height else 0.0
+    val surface get() = width * height
+}
+
+data class SPos(val x: Double, val y: Double)
+
+enum class LayoutType { CONTAINER, PUNCTUATION }
+
+sealed class LUnit {
+    abstract val size: SSize
+    data class Word(val token: String, override val size: SSize) : LUnit()
+    data class Syllable(val token: String, override val size: SSize) : LUnit()
+    data class Container(
+        val units: List<Placed>,
+        override val size: SSize,
+        val separator: String?,
+        val type: LayoutType,
+        /** Decorated container art (see [ContainerArt]); [size] then includes room for the decoration. */
+        val art: String? = null,
+        /** Size of the content alone, when [art] adds decoration room around it. */
+        val contentSize: SSize? = null,
+    ) : LUnit()
+}
+
+data class Placed(val unit: LUnit, val size: SSize, val position: SPos)
+
+data class LState(val units: List<Placed>, val size: SSize, val forbidden: List<SPos>)
+
+data class LOption(
+    val type: LayoutType,
+    val separator: String?,
+    val state: LState,
+    val size: SSize,
+    val art: String? = null,
+) {
+    val ratio get() = size.ratio
+    val surface get() = size.surface
+}
+
+class SsLayoutEngine {
+    private val eps = 1e-6
+    private val maxSurfaceRatio = 2.0
+
+    private data class Entry(val type: LayoutType, val separator: String?, val options: List<LOption>)
+
+    fun layoutCompound(sentence: SsSentence): List<LOption> {
+        val entries = sentence.parts.map { part ->
+            when (part.kind) {
+                PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE, PartKind.ADDRESS -> {
+                    val opts = when {
+                        part.parts != null -> layoutCompound(SsSentence(part.parts))
+                        part.separator == "cartouche" || part.separator == "cloud" -> convertCartouche(part.tokens)
+                        else -> convertNounPhrase(part.tokens)
+                    }
+                    Entry(LayoutType.CONTAINER, part.separator, opts)
+                }
+                PartKind.PUNCTUATION -> Entry(LayoutType.PUNCTUATION, null, convertNounPhrase(part.tokens))
+                PartKind.INTERJECTION -> Entry(LayoutType.CONTAINER, null, convertNounPhrase(part.tokens))
+            }
+        }
+        val out = mutableListOf<LOption>()
+        if (entries.isNotEmpty()) combine(0, entries, emptyList(), out)
+        return out
+    }
+
+    private fun combine(index: Int, entries: List<Entry>, units: List<LUnit>, out: MutableList<LOption>) {
+        val entry = entries[index]
+        for (option in entry.options) {
+            val sep = entry.separator
+            val art = if (sep != null && entry.type == LayoutType.CONTAINER && sep in ContainerArt.DECORATED) {
+                ContainerArt.idFor(sep, option.size).takeIf { ContainerArt.body(it) != null }
+            } else null
+            val outer = if (art != null) ContainerArt.outerSize(art, option.size) else option.size
+            val next = units + LUnit.Container(option.state.units, outer, sep, entry.type, art, option.size)
+            if (index + 1 < entries.size) {
+                combine(index + 1, entries, next, out)
+            } else {
+                for (opt in layoutContainer(next)) out += opt.copy(separator = null, type = entry.type)
+            }
+        }
+    }
+
+    private class Search {
+        val options = mutableListOf<LOption>()
+        val seen = HashSet<String>()
+        var minSurface = 1_000_000.0
+    }
+
+    fun layoutContainer(units: List<LUnit>): List<LOption> {
+        if (units.isEmpty()) return emptyList()
+        val s = Search()
+        val first = units[0].size
+        val state = LState(listOf(Placed(units[0], first, SPos(0.0, 0.0))), first, listOf(SPos(first.width, first.height)))
+        if (units.size == 1) {
+            s.options += LOption(LayoutType.CONTAINER, null, state, state.size)
+            return s.options
+        }
+        for (j in 1 until units.size) {
+            if (!isPunctuation(units[1])) place(units, state, 1, j, false, s)
+            place(units, state, 1, j, true, s)
+        }
+        return s.options
+    }
+
+    private fun place(units: List<LUnit>, state: LState, index: Int, length: Int, goesDown: Boolean, s: Search) {
+        if (index + length > units.size) return
+        val prevSize = units[index].size
+        val start = if (goesDown) SPos(0.0, state.size.height) else SPos(state.size.width, 0.0)
+
+        var sumW = 0.0; var sumH = 0.0
+        for (i in index until index + length) {
+            val a = units[i].size
+            if ((goesDown && abs(a.height - prevSize.height) > eps) || (!goesDown && abs(a.width - prevSize.width) > eps)) return
+            sumW += a.width; sumH += a.height
+        }
+
+        val placed = state.units.toMutableList()
+        val forbidden = state.forbidden.toMutableList()
+        var size = state.size
+        var cur = start
+        for (i in index until index + length) {
+            val a = units[i].size
+            val add = if (goesDown) a.height * size.width / sumW else a.width * size.height / sumH
+            val g = if (goesDown) SSize(a.width * add / a.height, add) else SSize(add, a.height * add / a.width)
+            if (i == index) {
+                size = if (goesDown) SSize(size.width, size.height + g.height) else SSize(size.width + g.width, size.height)
+            }
+            if (goesDown && forbidden.any { abs(it.x - cur.x) < eps && abs(it.y - cur.y) < eps }) return
+            placed += Placed(units[i], g, cur)
+            cur = if (goesDown) SPos(cur.x + g.width, cur.y) else SPos(cur.x, cur.y + g.height)
+            forbidden += if (goesDown) SPos(cur.x + g.width, cur.y) else SPos(cur.x, cur.y + g.height)
+        }
+        val newState = LState(placed, size, forbidden)
+
+        if (index + length == units.size) {
+            finalize(newState, s); return
+        }
+        val next = index + length
+        for (j in 1 until units.size - next + 1) {
+            if (!isPunctuation(units[next])) place(units, newState, next, j, false, s)
+            place(units, newState, next, j, true, s)
+        }
+    }
+
+    private fun finalize(state: LState, s: Search) {
+        // normalize so the smallest glyph is unit size
+        var minSize = 1.0
+        for (g in state.units) if (g.size.width < minSize) minSize = max(g.size.width, g.size.height)
+        val units = state.units.map {
+            it.copy(
+                size = SSize(it.size.width / minSize, it.size.height / minSize),
+                position = SPos(it.position.x / minSize, it.position.y / minSize),
+            )
+        }
+        val size = SSize(state.size.width / minSize, state.size.height / minSize)
+        val opt = LOption(LayoutType.CONTAINER, null, LState(units, size, state.forbidden), size)
+
+        s.minSurface = min(s.minSurface, opt.surface)
+        if (opt.surface / s.minSurface < maxSurfaceRatio) {
+            val key = key(opt)
+            if (s.seen.add(key)) s.options += opt
+        }
+    }
+
+    private fun f4(d: Double): String = ((d * 10000).toLong()).toString()
+
+    private fun key(o: LOption): String = buildString {
+        append(o.type).append(':').append(f4(o.size.width)).append(':').append(f4(o.size.height))
+        for (p in o.state.units) {
+            append('|')
+            when (val u = p.unit) {
+                is LUnit.Word -> append("w:").append(u.token)
+                is LUnit.Syllable -> append("s:").append(u.token)
+                is LUnit.Container -> append("c:").append(u.type).append(u.separator)
+            }
+            append(f4(p.position.x)).append(',').append(f4(p.position.y)).append(',')
+                .append(f4(p.size.width)).append(',').append(f4(p.size.height))
+        }
+    }
+
+    private fun isPunctuation(u: LUnit) = u is LUnit.Container && u.type == LayoutType.PUNCTUATION
+
+    private fun convertNounPhrase(tokens: List<String>): List<LOption> {
+        val small = setOf("kon", "lili", "mute", "sin")
+        val narrow = setOf("wan", "tu", "anu", "en", "kin")
+        val punct = setOf("period", "exclamation", "question")
+        val single = setOf("comma", "colon")
+        val large = setOf("la", "banner")
+        fun sizeOf(t: String) = when (t) {
+            in single -> SSize(4.0, 0.5)
+            in punct -> SSize(4.0, 0.75)
+            in large -> SSize(4.0, 1.0)
+            in small -> SSize(1.0, 0.5)
+            in narrow -> SSize(0.5, 1.0)
+            else -> SSize(1.0, 1.0)
+        }
+        return layoutContainer(tokens.map { LUnit.Word(it, sizeOf(it)) })
+    }
+
+    private fun convertCartouche(tokens: List<String>): List<LOption> {
+        val narrow = setOf(
+            "li", "ni", "si", "lin", "nin", "sin", "le", "ne", "se", "len", "nen", "sen", "lo", "no", "so",
+            "lon", "non", "son", "la", "na", "sa", "lan", "nan", "san", "lu", "nu", "su", "lun", "nun", "sun",
+        )
+        return layoutContainer(tokens.map { LUnit.Syllable(it, if (it in narrow) SSize(0.5, 1.0) else SSize(1.0, 1.0)) })
+    }
+}
+
+private val PUNCTUATION_TOKENS = setOf("period", "question", "exclamation", "comma", "colon", "la", "banner")
+
+/**
+ * Smallest word glyph height divided by the largest, across every nesting level of [option]
+ * (1.0 = all words the same size). Small-modifier glyphs (lili, mute...) are measured against their
+ * own half-height cell, so they don't count as "too small".
+ */
+fun glyphSpread(option: LOption): Double {
+    val heights = glyphHeights(option)
+    if (heights.isEmpty()) return 1.0
+    return heights.min() / heights.max()
+}
+
+/** Final height of every word glyph in [option], in the option's own units. */
+fun glyphHeights(option: LOption): List<Double> {
+    val heights = ArrayList<Double>()
+    fun walk(units: List<Placed>, scale: Double) {
+        for (p in units) when (val u = p.unit) {
+            is LUnit.Container -> if (u.type == LayoutType.CONTAINER) {
+                // the renderer insets container content: decorated art by its glyph margin, plain
+                // containers (li, e...) by their content scale, bare groups barely at all
+                val inset = when {
+                    u.art != null -> 1.2
+                    u.separator != null -> 1.32
+                    else -> 1.02
+                }
+                walk(u.units, scale * p.size.width / u.size.width / inset)
+            }
+            is LUnit.Word -> if (u.token !in PUNCTUATION_TOKENS) heights += p.size.height * scale / u.size.height
+            is LUnit.Syllable -> heights += p.size.height * scale / u.size.height
+        }
+    }
+    walk(option.state.units, 1.0)
+    return heights
+}
+
+/**
+ * Splits a sentence at punctuation into compounds and picks a layout for each.
+ *
+ * Among all arrangements the engine finds, it keeps those where no word glyph is smaller than
+ * [minGlyph] of the largest one (so nested containers don't shrink words into unreadable specks),
+ * then takes the one whose shape is closest to [optimalRatio]. If no arrangement reaches [minGlyph],
+ * it takes the best compromise between glyph size and shape.
+ */
+fun layoutSentence(
+    engine: SsLayoutEngine,
+    sentence: SsSentence,
+    optimalRatio: Double = 0.75,
+    minGlyph: Double = MIN_GLYPH,
+): List<LOption> = layoutSentenceVariants(engine, sentence, optimalRatio, minGlyph).map { it.first() }
+
+/**
+ * Every distinct layout worth offering for each compound of [sentence], best first (the first entry is the
+ * one [layoutSentence] picks). When some layouts keep every glyph at least [minGlyph] tall, only those are
+ * offered; otherwise the best-scoring ones are. At most [maxPerCompound] per compound.
+ */
+fun layoutSentenceVariants(
+    engine: SsLayoutEngine,
+    sentence: SsSentence,
+    optimalRatio: Double = 0.75,
+    minGlyph: Double = MIN_GLYPH,
+    maxPerCompound: Int = 12,
+): List<List<LOption>> {
+    val compounds = mutableListOf<List<LOption>>()
+    val buffer = mutableListOf<SentencePart>()
+    fun flush() {
+        if (buffer.isEmpty()) return
+        val options = engine.layoutCompound(SsSentence(buffer.toList()))
+        val scored = options.map { it to glyphSpread(it) }
+        val legible = scored.filter { it.second >= minGlyph }
+        val ranked = if (legible.isNotEmpty()) {
+            legible.sortedBy { abs(it.first.ratio - optimalRatio) }
+        } else {
+            // nothing reaches the minimum: trade a little shape for the biggest smallest-glyph
+            scored.sortedByDescending { (o, spread) -> spread - 0.15 * abs(ln(o.ratio / optimalRatio)) }
+        }
+        // many options are the same picture reached different ways: keep one per shape
+        val distinct = ranked.map { it.first }
+            .distinctBy { o -> "${(o.ratio * 1000).toInt()}|${(glyphSpread(o) * 1000).toInt()}|${o.type}" }
+            .take(maxPerCompound)
+        if (distinct.isNotEmpty()) compounds += distinct
+        buffer.clear()
+    }
+    for (p in sentence.parts) {
+        buffer += p
+        if (p.kind == PartKind.PUNCTUATION) flush()
+    }
+    flush()
+    return compounds
+}
+
+/** Default minimum word glyph height, as a fraction of the largest word glyph in the compound. */
+const val MIN_GLYPH = 0.35

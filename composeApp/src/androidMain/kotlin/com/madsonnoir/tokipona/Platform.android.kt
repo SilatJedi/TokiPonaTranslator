@@ -1,0 +1,65 @@
+package com.madsonnoir.tokipona
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import java.io.File
+
+@SuppressLint("StaticFieldLeak")
+internal lateinit var appContext: Context
+
+actual fun fontFamilyFromBytes(bytes: ByteArray): FontFamily {
+    val file = File(appContext.cacheDir, "sitelen_pona.otf")
+    if (!file.exists() || file.length() != bytes.size.toLong()) file.writeBytes(bytes)
+    return FontFamily(Font(file))
+}
+
+actual fun shareText(text: String): String {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(send, "Send toki pona").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    appContext.startActivity(chooser)
+    return ""
+}
+
+actual fun encodePng(image: androidx.compose.ui.graphics.ImageBitmap): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+    return out.toByteArray()
+}
+
+actual fun shareImage(png: ByteArray, caption: String): String {
+    val dir = File(appContext.cacheDir, "shared").apply { mkdirs() }
+    val file = File(dir, "sitelen-sitelen.png").apply { writeBytes(png) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TEXT, caption)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = Intent.createChooser(send, "Send sitelen sitelen")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    appContext.startActivity(chooser)
+    return ""
+}
+
+actual fun copyImage(png: ByteArray, caption: String): String {
+    val dir = File(appContext.cacheDir, "shared").apply { mkdirs() }
+    val file = File(dir, "sitelen-sitelen-copy.png").apply { writeBytes(png) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", file)
+    val clip = android.content.ClipData.newUri(appContext.contentResolver, "sitelen sitelen", uri)
+    clip.addItem(android.content.ClipData.Item(caption))
+    val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(clip)
+    return "Picture copied (some apps only accept pictures through Send)"
+}
+
+private val prefs get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
+actual fun loadSetting(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
+actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit().putString(key, value).apply() } }
