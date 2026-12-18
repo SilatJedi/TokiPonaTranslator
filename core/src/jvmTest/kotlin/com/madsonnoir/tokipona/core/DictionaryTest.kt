@@ -45,6 +45,19 @@ class DictionaryTest {
         assertEquals((PAIR_SECTIONS + WORD_SECTIONS).sorted(), sections.sorted())
     }
 
+    @Test
+    fun translatorsCanBeCreatedBeforeTheDictionaryLoads() {
+        // the app creates its translators at start-up and loads the dictionary in the background
+        Dictionary.unloadForTests()
+        try {
+            TokiPonaToEnglish()
+            EnglishToTokiPona()
+        } finally {
+            TestDictionary.install()
+        }
+        assertEquals("I love you.", TokiPonaToEnglish().translate("mi olin e sina").output)
+    }
+
     private fun checkPairs(where: String, lines: List<String>) {
         assertTrue(lines.isNotEmpty(), "$where is empty")
         val notPairs = lines.filter { '=' !in it || it.startsWith("=") }

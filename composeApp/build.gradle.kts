@@ -16,13 +16,13 @@ kotlin {
     jvm("desktop")
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
-        moduleName = "composeApp"
+        outputModuleName.set("composeApp")
         browser {
             commonWebpackConfig { outputFileName = "composeApp.js" }
         }
         binaries.executable()
     }
-    listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
@@ -34,12 +34,12 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":core"))
             implementation(project(":sitelen"))
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.materialIconsExtended)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.material.icons.extended)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
             implementation(libs.androidx.lifecycle.viewmodel.compose)
             implementation(libs.kotlinx.coroutines.core)
         }
@@ -56,7 +56,7 @@ kotlin {
         // UI tests: ./gradlew :composeApp:desktopTest (headless, on the JVM)
         getByName("desktopTest") {
             dependencies {
-                implementation(compose.desktop.uiTestJUnit4)
+                implementation(libs.compose.ui.test.junit4)
                 implementation(compose.desktop.currentOs)
             }
         }
@@ -70,7 +70,7 @@ compose.resources {
 
 android {
     namespace = "com.madsonnoir.tokipona"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.madsonnoir.tokipona"
         minSdk = 26

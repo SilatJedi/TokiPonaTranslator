@@ -40,6 +40,11 @@ object Dictionary {
         files = texts
     }
 
+    /** Tests only: forget the loaded files, to check what happens before the app has loaded them. */
+    internal fun unloadForTests() {
+        files = null
+    }
+
     /** The data lines of [file] (or of one [section] of it): comments and blank lines removed. */
     internal fun lines(file: String, section: String? = null): List<String> {
         val all = text(file).lines().map { it.trimEnd('\r') }.filter { it.isNotBlank() && !it.startsWith("#") }

@@ -14,7 +14,6 @@ kotlin {
     jvm()
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs { browser() }
-    iosX64()
     iosArm64()
     iosSimulatorArm64()
 
@@ -30,7 +29,7 @@ kotlin {
 
 android {
     namespace = "com.madsonnoir.tokipona.core"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

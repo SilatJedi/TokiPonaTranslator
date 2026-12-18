@@ -38,7 +38,9 @@ class TokiPonaToEnglish {
         val yesNo: Boolean,
     )
 
-    private val sentenceIdioms = TokiPonaOrg.SENTENCES + mapOf(
+    // lazy: the dictionary loads after the translator is created
+    private val sentenceIdioms: Map<String, String> by lazy {
+        TokiPonaOrg.SENTENCES + mapOf(
         "toki" to "Hello!", "toki a" to "Hello!", "mi olin e sina" to "I love you.",
         "mi olin mute e sina" to "I love you so much.", "mi olin e sina mute" to "I love you all.",
         "sina pilin seme" to "How are you feeling?", "sina pona ala pona" to "Are you okay?",
@@ -52,8 +54,11 @@ class TokiPonaToEnglish {
         "omekapo" to "Goodbye!", "kulijo" to "Cool!", "nja" to "Meow!", "mi wekama" to "Be right back.",
         "mi tawa" to "I'm leaving.", "mi lape" to "I'm going to sleep.", "pakala" to "Damn!", "mi pakala" to "I'm sorry. (literally: I messed up)",
     )
+    }
 
-    private val laIdioms = TokiPonaOrg.LA_PHRASES + mapOf(
+    // lazy: the dictionary loads after the translator is created
+    private val laIdioms: Map<String, String> by lazy {
+        TokiPonaOrg.LA_PHRASES + mapOf(
         "tenpo pini" to "In the past", "tenpo ni" to "Now", "tenpo kama" to "In the future",
         "tenpo suno ni" to "Today", "tenpo pimeja ni" to "Tonight", "tenpo suno kama" to "Tomorrow",
         "tenpo suno pini" to "Yesterday", "tenpo pimeja" to "At night", "tenpo suno" to "During the day",
@@ -61,6 +66,7 @@ class TokiPonaToEnglish {
         "taso" to "But", "kin" to "Also", "mi" to "For me", "sina" to "For you",
         "tenpo kama lili" to "Soon", "tenpo lili" to "Soon", "ni" to "So", "tenpo mute" to "Often",
     )
+    }
 
     /** Words that read as adjectives when they are the whole predicate ("ona li pona"). */
     private val adjectiveFirst = setOf(
