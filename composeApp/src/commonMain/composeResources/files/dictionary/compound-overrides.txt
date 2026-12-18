@@ -63,3 +63,4 @@ kili loje=apple
 telo wawa=coffee
 telo kili=juice
 misa suli=capybara
+soweli suli=big animal
