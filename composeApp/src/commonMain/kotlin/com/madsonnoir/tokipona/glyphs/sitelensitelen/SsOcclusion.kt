@@ -16,9 +16,11 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
 
     private class Shape(val strokePoints: List<DoubleArray>, val fills: List<List<DoubleArray>>)
 
-    private val shapes = HashMap<String, Shape>()
+    private val shapes = SharedCache<String, Shape?>()
 
-    private fun shape(id: String): Shape? = shapes.getOrPut(id) {
+    private fun shape(id: String): Shape? = shapes.getOrPut(id) { computeShape(id) }
+
+    private fun computeShape(id: String): Shape? {
         val sym = glyphs.symbols[id] ?: return null
         val strokes = ArrayList<DoubleArray>()
         val fills = ArrayList<List<DoubleArray>>()
@@ -28,17 +30,18 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
             if (e.stroke) for (p in polys) strokes += resample(p, spacing)
             if (e.fillWhite || e.fillBlack) fills += polys.filter { it.size >= 3 }
         }
-        Shape(strokes, fills)
+        return Shape(strokes, fills)
     }
 
-    private val bounds = HashMap<String, DoubleArray?>()
+    private val bounds = SharedCache<String, DoubleArray?>()
 
     /**
      * Where symbol [id]'s line work reaches, as fractions of its viewBox (left, top, right, bottom); null
      * if it has none. The renderer uses it to size each glyph by its ink, not by its artwork box.
      */
-    fun inkBounds(id: String): DoubleArray? {
-        if (id in bounds) return bounds[id]
+    fun inkBounds(id: String): DoubleArray? = bounds.getOrPut(id) { computeInkBounds(id) }
+
+    private fun computeInkBounds(id: String): DoubleArray? {
         val sym = glyphs.symbols[id]
         val s = shape(id)
         val pts = s?.let { it.strokePoints + it.fills.flatten() }.orEmpty()
@@ -46,7 +49,6 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
             (pts.minOf { it[0] } - sym.vbX) / sym.vbW, (pts.minOf { it[1] } - sym.vbY) / sym.vbH,
             (pts.maxOf { it[0] } - sym.vbX) / sym.vbW, (pts.maxOf { it[1] } - sym.vbY) / sym.vbH,
         ).takeIf { it[2] - it[0] > 1e-6 && it[3] - it[1] > 1e-6 }
-        bounds[id] = b
         return b
     }
 
@@ -63,9 +65,24 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         fun pts(i: Int): List<DoubleArray> = points[i] ?: inkPoints(ops[i]).also { points[i] = it }
         fun box(p: List<DoubleArray>) = doubleArrayOf(p.minOf { it[0] }, p.minOf { it[1] }, p.maxOf { it[0] }, p.maxOf { it[1] })
 
+        // Which containers hold each drawing, judged by its centre (a glyph inside a box is drawn a little
+        // larger than its space and can poke past the outline, so plain bounding-box containment misses it)
+        val startBoxes = ops.indices.map { pts(it).takeIf { p -> p.isNotEmpty() }?.let(::box) }
+        fun isContainer(op: DrawOp) = op is DrawOp.RoundRect || op is DrawOp.Cloud || (op is DrawOp.Symbol && op.id.startsWith("tp-c-"))
+        val holders = ops.indices.map { j ->
+            val bj = startBoxes[j] ?: return@map emptySet<Int>()
+            val cx = (bj[0] + bj[2]) / 2; val cy = (bj[1] + bj[3]) / 2
+            ops.indices.filter { k ->
+                val bk = startBoxes[k]
+                k != j && bk != null && isContainer(ops[k]) && cx in bk[0]..bk[2] && cy in bk[1]..bk[3] &&
+                    (bk[2] - bk[0]) * (bk[3] - bk[1]) > (bj[2] - bj[0]) * (bj[3] - bj[1]) * 1.3
+            }.toSet()
+        }
+
         for (i in ops.indices) {
             val op = ops[i] as? DrawOp.Symbol ?: continue
             if (word(op) == null || pts(i).isEmpty()) continue
+            val own = holders[i]
             var growX = 1.0; var growY = 1.0
             for (dir in Dir.entries) {
                 val b = box(pts(i))
@@ -74,11 +91,14 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
                 // A glyph never grows through its own container's wall (a drawing that encloses it): that
                 // side is padding to keep, whatever lies beyond (a period bar can overlap the wall). Otherwise
                 // grow toward the nearest ink of any other drawing.
+                // Something inside another container counts only through that container's outline: grow
+                // to the box's edge, not to the glyph inside it. Siblings in our own container still count.
                 var gap: Double? = null; var walled = false
                 for (j in ops.indices) {
                     if (j == i || pts(j).isEmpty()) continue
+                    if ((holders[j] - own).isNotEmpty()) continue
                     val g = nearestGap(dir, b, pts(j).asSequence()) ?: continue
-                    if (encloses(box(pts(j)), b)) { walled = true; break }
+                    if (j in own) { walled = true; break }
                     if (gap == null || g < gap) gap = g
                 }
                 if (gap == null || walled) continue
@@ -109,18 +129,15 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         // only ink facing the glyph's middle counts: a neighbour's corner diagonal to it isn't blocking
         val x0 = b[0] + w * 0.2; val x1 = b[2] - w * 0.2
         val y0 = b[1] + h * 0.2; val y1 = b[3] - h * 0.2
-        val slack = (if (dir.vertical) h else w) * 0.02
+        // Anything past the glyph's centre on that side counts; ink already inside the glyph's own edge
+        // (a neighbour it overlaps) gives a gap of 0, so it doesn't grow through it to the far side.
+        val cx = (b[0] + b[2]) / 2; val cy = (b[1] + b[3]) / 2
         return when (dir) {
-            Dir.DOWN -> ink.filter { it[0] in x0..x1 && it[1] > b[3] - slack }.minOfOrNull { it[1] - b[3] }
-            Dir.UP -> ink.filter { it[0] in x0..x1 && it[1] < b[1] + slack }.minOfOrNull { b[1] - it[1] }
-            Dir.RIGHT -> ink.filter { it[1] in y0..y1 && it[0] > b[2] - slack }.minOfOrNull { it[0] - b[2] }
-            Dir.LEFT -> ink.filter { it[1] in y0..y1 && it[0] < b[0] + slack }.minOfOrNull { b[0] - it[0] }
+            Dir.DOWN -> ink.filter { it[0] in x0..x1 && it[1] > cy }.minOfOrNull { it[1] - b[3] }
+            Dir.UP -> ink.filter { it[0] in x0..x1 && it[1] < cy }.minOfOrNull { b[1] - it[1] }
+            Dir.RIGHT -> ink.filter { it[1] in y0..y1 && it[0] > cx }.minOfOrNull { it[0] - b[2] }
+            Dir.LEFT -> ink.filter { it[1] in y0..y1 && it[0] < cx }.minOfOrNull { b[0] - it[0] }
         }?.coerceAtLeast(0.0)
-    }
-
-    private fun encloses(outer: DoubleArray, inner: DoubleArray): Boolean {
-        val tol = (inner[2] - inner[0] + inner[3] - inner[1]) * 0.02
-        return outer[0] <= inner[0] + tol && outer[1] <= inner[1] + tol && outer[2] >= inner[2] - tol && outer[3] >= inner[3] - tol
     }
 
     /** Ink of a drawing in picture coordinates: line samples and fill outlines; container boxes as their edges. */
