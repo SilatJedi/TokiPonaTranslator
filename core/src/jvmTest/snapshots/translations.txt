@@ -459,7 +459,7 @@
   en: Sweetheart, talk!
 > jan pi kama sona li lukin e sitelen tawa. mi pilin pona tan sina. tenpo suno kama la mi kama.
   tp: tawa sitelen [e] lukin [li] sona kama [pi] jan. sina tan pona pilin mi. kama mi [la] kama suno tenpo.
-  en: Learner sees video. I am happiness from you. Tomorrow, I'm coming.
+  en: Learner sees video. I feel good from you. Tomorrow, I'm coming.
 > jan pona li pona.
   tp: pona [li] pona jan.
   en: Friend is good.
@@ -468,7 +468,7 @@
   en: My friend is very good.
 > kalama musi li pona tawa mi.
   tp: mi tawa pona [li] musi kalama.
-  en: Music is my suit.
+  en: I like music.
 > kon ona li ike ala
   tp: ala ike [li] ona kon.
   en: They don't smell bad.
@@ -558,7 +558,7 @@
   en: They are at home.
 > ona li pilin pona ala.
   tp: ala pona pilin [li] ona.
-  en: They are no happiness.
+  en: They do not feel good.
 > ona li toki e ni: mi pona.
   tp: pona mi ni [e] toki [li] ona.
   en: They say this. I am good.
