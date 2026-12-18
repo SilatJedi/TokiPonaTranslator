@@ -12,7 +12,7 @@ import com.madsonnoir.tokipona.core.SentenceRewrites.senseRewrite
  *
  * Handles simple sentences well (subject, verb, objects, prepositions, adjectives, possessives,
  * negation, yes/no and wh- questions, imperatives, time words, names) and falls back to
- * [bracketed] English for words it can't place. Over-literal output is expected for complex
+ * bracketed English for words it can't place. Over-literal output is expected for complex
  * English; that's the nature of toki pona's 120-ish word vocabulary.
  *
  * Edge cases handled:
@@ -30,7 +30,7 @@ import com.madsonnoir.tokipona.core.SentenceRewrites.senseRewrite
  * The work runs in stages: [EnglishNormalizer] -> [SentenceRewrites] -> [EnglishTagger] -> [ClauseBuilder],
  * with the word lists in [EnglishVocabulary]. Every stage is stateless, so one instance can be shared.
  */
-class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap()) {
+class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
     private val tagger = EnglishTagger(customNames)
 
     /** Line breaks are kept: each line is translated on its own (they become column breaks in sitelen sitelen). */
@@ -116,12 +116,6 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
         val end = when { question -> "?"; exclaim -> "!"; else -> "." }
         return clause(items, question) + end
     }
-
-    /** toki pona number words for [n] (nasin nanpa pona). */
-    fun number(n: Int): String = EnglishVocabulary.number(n)
-
-    /** A toki pona name for an English name. */
-    fun tokiponize(name: String): String = tagger.tokiponize(name)
 }
 
 private val SENTENCE_RE = Regex("[^.!?\\n]+[.!?]*")

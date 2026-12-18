@@ -54,7 +54,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
         }
         // UI tests: ./gradlew :composeApp:desktopTest (headless, on the JVM)
-        val desktopTest by getting {
+        getByName("desktopTest") {
             dependencies {
                 implementation(compose.desktop.uiTestJUnit4)
                 implementation(compose.desktop.currentOs)

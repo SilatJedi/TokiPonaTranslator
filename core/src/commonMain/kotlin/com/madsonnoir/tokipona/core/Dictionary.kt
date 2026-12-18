@@ -8,7 +8,7 @@ import kotlin.concurrent.Volatile
  *
  * Load it once before translating: the app calls [load] at start-up, tests call [install] with the files
  * read from disk. File format: one entry per line, `#` starts a comment, blank lines are ignored;
- * `english-words.txt` is split into `[section]`s.
+ * `english-words.txt` is split into sections, each headed by its name in square brackets.
  */
 object Dictionary {
     const val DIR = "files/dictionary/"

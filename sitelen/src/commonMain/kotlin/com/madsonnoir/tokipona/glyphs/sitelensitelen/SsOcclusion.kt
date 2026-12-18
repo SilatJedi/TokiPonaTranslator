@@ -223,8 +223,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
     /**
      * Shrinks over-occluded glyphs toward their own cell (down to [minScale] of their drawn size, i.e.
      * from 1.2x back to 1.0x), then shrinks whatever covers them if that isn't enough.
-     */
-    /**
+     *
      * [defaultLimit]: allowed occlusion for a glyph with no entry in [limits] (per-word overrides, e.g.
      * "sina" to 0.25: its legs can be covered without losing the word).
      */

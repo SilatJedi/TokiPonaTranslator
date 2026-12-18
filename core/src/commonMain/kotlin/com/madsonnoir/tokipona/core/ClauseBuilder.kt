@@ -67,7 +67,7 @@ internal object ClauseBuilder {
                 }
             }
         }
-        var rest = items.drop(idx).toMutableList()
+        val rest = items.drop(idx).toMutableList()
 
         // inverted question: "are you happy" -> subject already consumed, copula flag set
         // statement copula: "I am happy"

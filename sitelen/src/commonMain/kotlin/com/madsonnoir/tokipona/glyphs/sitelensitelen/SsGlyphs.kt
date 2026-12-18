@@ -73,12 +73,6 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         return SsDocument(this, keyed, warnings, config)
     }
 
-    /** Default layout of every sentence, one list of pictures per line of [tokiPona]. */
-    fun paragraphs(tokiPona: String, minGlyph: Double = MIN_GLYPH): Pair<List<List<SsSentencePic>>, List<ParseNote>> {
-        val doc = document(tokiPona, minGlyph)
-        return doc.paragraphs(emptyMap()) to doc.warnings
-    }
-
     /** The sentences of [line] as written, split the same way the parser splits them. */
     private fun sentenceTexts(line: String): List<String> {
         val cleaned = line.filter { it !in "\"'`{}[]" }.replace("  ", " ")

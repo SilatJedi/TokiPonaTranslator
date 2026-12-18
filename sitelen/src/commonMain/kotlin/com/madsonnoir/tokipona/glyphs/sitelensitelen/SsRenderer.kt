@@ -12,13 +12,11 @@ import kotlin.math.max
 /** x' = sx * x + tx, y' = sy * y + ty */
 data class Affine(val sx: Double, val sy: Double, val tx: Double, val ty: Double) {
     /** this ∘ other: apply [other] first, then this. */
-    operator fun times(o: Affine) = Affine(sx * o.sx, sy * o.sy, sx * o.tx + tx, sy * o.ty + ty)
+    operator fun times(other: Affine) = Affine(sx * other.sx, sy * other.sy, sx * other.tx + tx, sy * other.ty + ty)
     fun x(v: Double) = sx * v + tx
     fun y(v: Double) = sy * v + ty
 
     companion object {
-        val IDENTITY = Affine(1.0, 1.0, 0.0, 0.0)
-
         /** Maps viewBox (vx, vy, vw, vh) onto the rect (x, y, w, h), preserveAspectRatio="none". */
         fun viewport(vx: Double, vy: Double, vw: Double, vh: Double, x: Double, y: Double, w: Double, h: Double) =
             Affine(w / vw, h / vh, x - vx * w / vw, y - vy * h / vh)

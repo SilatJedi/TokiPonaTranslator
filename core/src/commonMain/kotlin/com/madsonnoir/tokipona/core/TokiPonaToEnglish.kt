@@ -7,7 +7,7 @@ data class Translation(
     val output: String,
     /** Word-by-word gloss, so the reader can see where the meaning came from. */
     val gloss: String = "",
-    /** Words the dictionary didn't know (shown in [brackets] in the output). */
+    /** Words the dictionary didn't know (shown in square brackets in the output). */
     val unknown: List<String> = emptyList(),
     /** For English -> toki pona: each toki pona sentence produced, paired with the English it came from. */
     val sources: List<Pair<String, String>> = emptyList(),

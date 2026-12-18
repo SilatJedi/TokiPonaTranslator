@@ -5,6 +5,9 @@ import kotlin.math.min
 /** Standard printer paper, in inches. Pages are portrait. */
 enum class PaperSize(val widthIn: Double, val heightIn: Double) {
     LETTER(8.5, 11.0),
+
+    /** Not offered in the app yet (everything prints on Letter); kept for a future paper-size choice. */
+    @Suppress("unused")
     A4(8.27, 11.69),
 }
 
@@ -44,8 +47,10 @@ object SsPageLayout {
         columns: Int = COLUMNS,
     ): List<SsPage> = layoutSentences(paragraphs.map { p -> p.map { SsSentencePic(it, -1 to -1, 0, 1) } }, paper, columns)
 
-    /** [paragraphs]: one list of sentence pictures per line of text. */
-    /** [captionHeight]: height in inches of the caption for a sentence set in a column this wide (0 = none). */
+    /**
+     * [paragraphs]: one list of sentence pictures per line of text.
+     * [captionHeight]: height in inches of the caption for a sentence set in a column this wide (0 = none).
+     */
     fun layoutSentences(
         paragraphs: List<List<SsSentencePic>>,
         paper: PaperSize = PaperSize.LETTER,

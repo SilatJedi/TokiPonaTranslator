@@ -77,7 +77,7 @@ class SitelenSitelenTest {
         val s = SsParser(words).parse("ona li toki e ni: mi pona.").single()
         val e = s.parts.single { it.separator == "e" }
         assertEquals(listOf("ni"), e.parts!!.first().tokens)
-        assertTrue(e.parts!!.any { it.tokens == listOf("mi", "pona") })
+        assertTrue(e.parts.any { it.tokens == listOf("mi", "pona") })
     }
 
     @Test fun forbiddenNameSyllablesAreReplaced() {
@@ -92,6 +92,6 @@ class SitelenSitelenTest {
         val e = s.parts.single { it.separator == "e" }
         // one e around the whole phrase; the pieces inside carry no separator of their own
         assertTrue(e.parts!!.none { it.separator == "e" })
-        assertEquals(listOf("an", "je", "la"), e.parts!!.single { it.separator == "cartouche" }.tokens)
+        assertEquals(listOf("an", "je", "la"), e.parts.single { it.separator == "cartouche" }.tokens)
     }
 }
