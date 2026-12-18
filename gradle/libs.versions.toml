@@ -1,6 +1,6 @@
 [versions]
 agp = "8.13.2"
-kotlin = "2.5.0"
+kotlin = "2.4.21"
 compose-multiplatform = "1.13.0"
 # material-icons-extended stopped being published with Compose; 1.7.3 is the last release and still works
 compose-material-icons = "1.7.3"
