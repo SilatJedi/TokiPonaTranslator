@@ -108,3 +108,10 @@ tasks.register<JavaExec>("witness") {
     systemProperty("witness.ledger", layout.projectDirectory.file("witness-ledger.txt").asFile.absolutePath)
     systemProperty("witness.report", layout.buildDirectory.file("witness-report.md").get().asFile.absolutePath)
 }
+
+// Snapshot tests (src/desktopTest/snapshots): accept intended changes with
+//   ./gradlew :composeApp:desktopTest -PupdateSnapshots=true
+tasks.named<Test>("desktopTest") {
+    systemProperty("snapshots.update", providers.gradleProperty("updateSnapshots").getOrElse("false"))
+    inputs.dir("src/desktopTest/snapshots")
+}

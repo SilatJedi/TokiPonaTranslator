@@ -70,6 +70,19 @@ On the web, clipboard access needs HTTPS (or localhost), and some browsers ask p
   `androidMain`, `iosMain`, `desktopMain` and `wasmJsMain`
 - `commonTest/`: `TranslatorTest.kt` and `SitelenSitelenTest.kt` regression tests
 
+## Testing
+
+- `./gradlew :composeApp:desktopTest` runs the common unit tests, the desktop Compose UI tests and the snapshot tests.
+- **Snapshots** (`composeApp/src/desktopTest/snapshots/`): `translations.txt` holds every line of `translation-corpus.txt`
+  translated both ways, and `sitelen-sitelen.txt` holds the drawing (one line per shape) for a set of sentences that
+  cover each container rule. A change shows up as a failing test; the new output goes to `composeApp/build/snapshots/`,
+  along with `sitelen-sitelen.svg` to look at. To accept an intended change:
+  `./gradlew :composeApp:desktopTest -PupdateSnapshots=true`, then commit the updated goldens.
+- **Witness Tests**: `./gradlew :composeApp:witness` drives the real app for visual QA (see `composeApp/build.gradle.kts`).
+- **Unused imports**: `python3 tools/check_unused_imports.py --check $(git ls-files '*.kt')`. Drop `--check` to remove them.
+- **CI** (`.github/workflows/ci.yml`) runs all of the above except Witness Tests, plus the Android, web and iOS builds,
+  on every push to `main` and on pull requests. On failure, test reports and snapshot output are attached to the run.
+
 ## Customizing
 `EnglishToTokiPona(customNames = mapOf("sarah" to "Sala"))` pins name spellings. Add words to the
 `verbs`/`nouns`/`adjectives` maps and to `Lexicon.COMPOUNDS`; add a test line for each fix.

@@ -1,0 +1,233 @@
+ !in tp.translate(
+ + if (skipped > 0) 
+ and greys out both buttons.
+ and our cat
+ and translates to English.
+ else 
+ sina pona.
+ tonight.
+# Witness Tests that have passed, as id=version. Delete a line (or bump the case's version)\n
+# to watch it again. Updated automatically by ./gradlew :composeApp:witness\n
+), e.parts!!.single { it.separator == 
+), s.parts.first().parts!!.single { it.separator == 
+).replace(
+); type(
++ English captions
++ sitelen pona captions
+. We eat fish
+; Verdict.FAIL -> 
+; Verdict.SKIPPED -> 
+A final status appears (copied, or a reported failure) and the buttons come back.
+About 150 ms after each pause, the translation catches up.
+After swapping, the toki pona moves into the text box and English appears below.
+Ana, you are good.
+Call me this afternoon.
+Captions appear and disappear under each sentence, centered, without overlapping the drawing.
+Captions off
+Containers that touch meet cleanly, with no double gaps.
+Do you smell that?
+Do you want to eat?
+Done typing. The translation should settle within a moment.
+Each layout change redraws only the sentence, without flicker or a blank frame.
+Editing the text resets every sentence to its default layout.
+Editing the text: layouts should reset
+English captions show the original English you typed.
+Every layout change appears the instant it happens, even late in a long text.
+Every typed letter appears right away; the text box never lags behind.
+Every witness case has passed; nothing new to watch. Use -Pall=true to run them all again.
+Finished. Your verdict?
+Fit to message
+Fit to message crops tightly; Full page shows the whole Letter sheet.
+Frame and caption toggles
+Full page
+Good morning, my love
+Hi, how are you?
+I do not eat fruit.
+I have 3 dogs
+I like music
+I love xylophones
+I love you
+I love you.
+I love you. You smell bad.
+I smell coffee.
+I want ice cream.
+I will see you this week.
+I will see you tomorrow
+I'm sorry.
+If this bar stutters or stops, the UI thread froze.
+It smells like fish.
+Language auto-detect and glyph paste
+Latin captions
+Let's go home
+Looks like toki pona
+My friend is very good.
+My love, I made you a new app. It turns English into toki pona and draws it as pictures. 
+My wife is beautiful.
+Names sit in cartouches, filled to the border with even padding.
+Next week we will go to the mountain. I miss you when you are at work. You look beautiful today.
+Next year we will travel.
+Notes (optional)
+OBJECT_MARKER:o:[lape]
+Only the changed sentence redraws; the rest of the page holds still.
+PREP_PHRASE:tan:[ma]
+PUNCTUATION:null:[la]
+PUNCTUATION:null:[period]
+Pasting a long text
+Pasting a sitelen pona glyph message
+Pasting sitelen pona glyphs shows \
+Preparing…
+Pressing Copy (the picture is built in the background)
+Pressing Copy shows \
+Pressing Copy: drawings are reused, so this should be quick
+Read the criteria above, then press Start.
+Rendering gallery
+Replay
+SUBJECT:null:[mi, lon, tomo]
+SUBJECT:null:[mi, moku]
+SUBJECT:null:[mi, mute]
+SUBJECT:null:[mi, tawa, tomo]
+Sarah is my friend
+Sending a long text stays responsive
+She is not happy
+Swap round trip
+Swapping back
+Swapping back returns to English → toki pona without odd intermediate states.
+Swapping direction
+Switching to sitelen sitelen
+Tapping layouts on a long text
+That sounds good.
+The animated bar keeps moving the whole time: the window never freezes.
+The animated bar never stutters, and Copy afterwards finishes quickly.
+The animated bar on the left never stutters or stops.
+The dog stinks.
+The page reflows smoothly; other sentences don't jump around unexpectedly.
+The translation updates only in pauses between bursts, not on every letter.
+They are at home.
+They don't smell bad.
+This tastes sweet.
+Translation waits for a pause
+Typing \
+Typing a long paragraph at a fast, steady speed…
+Typing an English sentence
+Typing stays smooth
+Typing toki pona on the English side shows \
+Typing toki pona while the toggle says English
+Typing two sentences
+Watch for
+We can send little glyph messages to each other. Tonight I will cook dinner for you. 
+What is this?
+Where are you?
+While a word is being typed, the translation doesn't change.
+Witness Tests
+Witness Tests: toki pona translator
+Words with no glyph are spelled in a cloud with a 20% heavier outline.
+You look beautiful.
+You look tired.
+You smell bad.
+Your perfume smells sweet.
+\uDB86\uDD34 \uDB86\uDD45 \uDB86\uDD09 \uDB86\uDD5E
+build/witness-report.md
+capEnglish
+capLatin
+capPona
+cartouche
+choices reset when the text changes
+debounce
+detect
+export
+gallery
+hello honey
+hello, I love you
+hi Sarah
+jan Ana o, sina pona
+jan Jame li olin e jan Anjela.
+jan Jame li olin e jan Anjela. mi wile moku e mulapisu.
+jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.
+jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.\n
+jan Sala li jan pona mi.
+jan Sala o, sina pona
+jan Sala o, sina pona!
+jan Sala o, toki!
+jan Tina li pona.
+jan olin o, suno pona!
+jan olin o, toki!
+jan pi kama sona li lukin e sitelen tawa. mi pilin pona tan sina. tenpo suno kama la mi kama.
+jan pona li pona.
+jan pona mi li pona mute
+kalama musi li pona tawa mi.
+kon ona li ike ala
+kon ona li sama kala.
+kon pi telo kon sina li suwi.
+kon sina li ike
+kon sina li ike.
+kon soweli li ike.
+layouts
+longtap
+meli olin mi li pona lukin
+mi jo e soweli tu wan.
+mi lon tomo.
+mi moku ala e kili
+mi moku.
+mi mute li moku.
+mi mute o tawa tomo.
+mi olin
+mi olin e sina
+mi olin e sina, jan Sala.
+mi olin e sina.
+mi olin e xyz.
+mi pakala.
+mi pilin e kon pi telo wawa.
+mi tawa tomo tan ma.
+mi wile e ko lete suwi.
+mi wile moku e mulapisu.
+ni li seme?
+o lape.
+o pana e tenpo lili mi mute luka luka.
+ona li lon tomo
+ona li pilin pona ala.
+ona li toki e ni: mi pona.
+options
+pilin uta ni li suwi.
+sina kon ala kon e ni?
+sina lon seme?
+sina moku kepeken ilo lon tomo.
+sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi.
+sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi. mi tawa tomo mani.
+sina pona lukin.
+sina wile ala wile moku?
+sina wile lape lukin.
+sitelen sitelen: cycling layouts
+soweli
+soweli lili li lape lon tomo mi.
+soweli mi li pona
+src/commonMain/composeResources/files/sitelen_sitelen.txt
+ssFrame
+tenpo esun ni la mi lukin e sina.
+tenpo pini la mi lape la mi pilin pona.
+tenpo pini la mi moku e kili lon tomo. jan pona mi li pona mute. kon sina li ike.
+tenpo pini la mi moku e kili.
+tenpo sike kama la mi mute li tawa.
+tenpo suno kama la mi lukin e sina.
+tenpo suno monsi ni la o toki tawa mi.
+the smell of X is ...
+the tapped sentence gets its new layout
+toki! mi olin e sina.
+toki! sina pilin seme?
+tp-wg-
+tp-wg-jan
+typing
+witness-ledger.txt
+witness.ledger
+witness.report
+xylophones
+yyyy-MM-dd_HHmm
+| Case | Verdict | Notes |
+|---|---|---|
+… then pausing
+you look tired
+you smell bad. you are nice
+she looks happy today
+jan Sonja li pona. sina pona
+mi lukin e jan Lisa. ona li pona
+the food tastes good
+I feel the sound of rain

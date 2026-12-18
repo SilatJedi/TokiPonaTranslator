@@ -1,0 +1,699 @@
+>  !in tp.translate(
+  tp: ! lon [tp]. [translate].
+  en: [tp] [in]. [translate].
+>  + if (skipped > 0) 
+  tp: [skipped] [if] ala.
+  en: [skipped] [if].
+>  and greys out both buttons.
+  tp: [buttons] tu weka [greys].
+  en: [buttons] [both] [out] [greys] [and].
+>  and our cat
+  tp: soweli mi mute.
+  en: [cat] [our] [and].
+>  and translates to English.
+  tp: [translates] li tawa toki Inli.
+  en: [to] [translates] [and] English.
+>  else 
+  tp: ante.
+  en: [else].
+>  sina pona.
+  tp: pona sina.
+  en: Thank you! (literally: you are good)
+>  tonight.
+  tp: tenpo pimeja ni la tenpo pimeja ni.
+  en: [tonight].
+> # Witness Tests that have passed, as id=version. Delete a line (or bump the case's version)\n
+  tp: ni Te pi jan lukin li jo e tawa sama [version] [id]. linja weka anu n [version] pi poki [bump].
+  en: Witness Tests that have passed as idversion. Delete a line or bump the cases version n.
+> # to watch it again. Updated automatically by ./gradlew :composeApp:witness\n
+  tp: tawa ona sin lukin. [automatically] Utate li kepeken. n [composeapp] [gradlew] pi jan lukin.
+  en: [again] [it] [watch] [to]. Updated automatically by. [gradlew]. [composeapp]. [witnessn].
+> ), e.parts!!.single { it.separator == 
+  tp: [e]. [parts]. ona wan. [separator].
+  en: [e]. [parts]! [it] [single]. [separator].
+> ), s.parts.first().parts!!.single { it.separator == 
+  tp: [s]. [parts]. nanpa wan. [parts]. ona wan. [separator].
+  en: [s]. [parts]. [first]. [parts]! [it] [single]. [separator].
+> ).replace(
+  tp: . ante.
+  en: [replace].
+> ); type(
+  tp: [type].
+  en: [type].
+> + English captions
+  tp: [captions] pi toki Inli.
+  en: English captions.
+> + sitelen pona captions
+  tp: [captions] pona sitelen.
+  en: [captions] good picture.
+> . We eat fish
+  tp: mi mute li moku e kala.
+  en: We eat fish.
+> ; Verdict.FAIL -> 
+  tp: jan Wesi. pakala.
+  en: Verdict. FAIL -.
+> ; Verdict.SKIPPED -> 
+  tp: jan Wesi. jan Kipe.
+  en: Verdict. SKIPPED -.
+> A final status appears (copied, or a reported failure) and the buttons come back.
+  tp: [copied] [appears] [status] pini anu pakala toki en [buttons] li kama tawa [back].
+  en: [back] [come] [buttons] [the] [and] [failure] [reported] ah [or] [copied] [appears] [status] [final]!
+> About 150 ms after each pause, the translation catches up.
+  tp: [up] [catches] [translation] [pause] [each] [after] [ms] ale mute mute luka luka.
+  en: About ms after each pause the translation catches up.
+> After swapping, the toki pona moves into the text box and English appears below.
+  tp: pona toki [swapping] Ate li tawa insa poki toki en [appears] pi toki Inli anpa .
+  en: After swapping the toki pona moves into the text box and English appears below.
+> Ana, you are good.
+  tp: jan Ana o, sina pona.
+  en: Ana you are good.
+> Call me this afternoon.
+  tp: tenpo suno monsi ni la o toki tawa mi.
+  en: Call me this afternoon.
+> Captions appear and disappear under each sentence, centered, without overlapping the drawing.
+  tp: [appear] Kasin en weka li anpa sitelen [overlapping] [without] [centered] [sentence] [each].
+  en: Captions appear and disappear under each sentence centered without overlapping the drawing.
+> Captions off
+  tp: pini Kasin.
+  en: Captions off.
+> Containers that touch meet cleanly, with no double gaps.
+  tp: ni poki li luka ala e kama lukin e weka e jaki kepeken [gaps] tu.
+  en: Containers that touch meet cleanly with no double gaps.
+> Do you smell that?
+  tp: sina kon ala kon e ni?
+  en: Do you smell that?
+> Do you want to eat?
+  tp: sina wile ala wile moku?
+  en: Do you want to eat?
+> Done typing. The translation should settle within a moment.
+  tp: [typing] pini. [translation] li tenpo [within] [settle].
+  en: Done typing. The translation should settle within a moment.
+> Each layout change redraws only the sentence, without flicker or a blank frame.
+  tp: nasin I li ante e [flicker] taso [without] [sentence] [redraws] anu [frame] [blank].
+  en: Each layout change redraws only the sentence without flicker or a blank frame.
+> Editing the text resets every sentence to its default layout.
+  tp: ante li toki e [sentence] ale [resets] tawa nasin [default] ona.
+  en: Editing the text resets every sentence to its default layout.
+> Editing the text: layouts should reset
+  tp: ante li toki e [reset] nasin.
+  en: Editing the text. [reset] [should] [layouts].
+> English captions show the original English you typed.
+  tp: [captions] pi toki Inli li pana lukin e [typed] sina nanpa wan pi toki Inli.
+  en: English captions show the original English you typed.
+> Every layout change appears the instant it happens, even late in a long text.
+  tp: nasin ale li ante e [even] kama ona [instant] [appears] pi kama monsi lon toki linja.
+  en: Every layout change appears the instant it happens even late in a long text.
+> Every typed letter appears right away; the text box never lags behind.
+  tp: [appears] weka pona ale lipu [typed] li toki ala e [lags] poki monsi .
+  en: Every typed letter appears right away. [behind] [lags] [never] [box] [text] [the].
+> Every witness case has passed; nothing new to watch. Use -Pall=true to run them all again.
+  tp: poki ale pi jan lukin li jo e ijo ala sin tawa tawa lukin. o kepeken jan Pa lon tawa ona sin ale pi tawa wawa.
+  en: Every witness case has passed. [watch] [to] [new] [nothing]. Use -palltrue to run them all again.
+> Finished. Your verdict?
+  tp: pini. [verdict] sina?
+  en: Finished. Your verdict?
+> Fit to message
+  tp: jan Pi li tawa toki.
+  en: Fit to message.
+> Fit to message crops tightly; Full page shows the whole Letter sheet.
+  tp: jan Pi li tawa lipu pona lipu [whole] lipu [tightly] [crops] toki pi pana lukin.
+  en: Fit to message crops tightly. Full page shows the whole Letter sheet.
+> Frame and caption toggles
+  tp: jan Lame en [toggles] [caption].
+  en: Frame and caption toggles.
+> Full page
+  tp: lipu pona.
+  en: Full page.
+> Good morning, my love
+  tp: jan olin o, suno pona!
+  en: Good morning my love.
+> Hi, how are you?
+  tp: toki! sina pilin seme?
+  en: Hi how are you?
+> I do not eat fruit.
+  tp: mi moku ala e kili.
+  en: I do not eat fruit.
+> I have 3 dogs
+  tp: mi jo e soweli tu wan.
+  en: I have dogs.
+> I like music
+  tp: kalama musi li pona tawa mi.
+  en: I like music.
+> I love xylophones
+  tp: mi olin e [xylophones].
+  en: I love xylophones.
+> I love you
+  tp: mi olin e sina.
+  en: I love you.
+> I love you.
+  tp: mi olin e sina.
+  en: I love you.
+> I love you. You smell bad.
+  tp: mi olin e sina. kon sina li ike.
+  en: I love you. You smell bad.
+> I smell coffee.
+  tp: mi pilin e kon pi telo wawa.
+  en: I smell coffee.
+> I want ice cream.
+  tp: mi wile e ko lete suwi.
+  en: I want ice cream.
+> I will see you this week.
+  tp: tenpo esun ni la mi lukin e sina.
+  en: I will see you this week.
+> I will see you tomorrow
+  tp: tenpo suno kama la mi lukin e sina.
+  en: I will see you tomorrow.
+> I'm sorry.
+  tp: mi pakala.
+  en: Im sorry.
+> If this bar stutters or stops, the UI thread froze.
+  tp: [stutters] [bar] ni I anu  li pini e [froze] linja U.
+  en: If this bar stutters or stops the UI thread froze.
+> It smells like fish.
+  tp: kon ona li sama kala.
+  en: It smells like fish.
+> Language auto-detect and glyph paste
+  tp: lukin [auto] toki en ko [glyph].
+  en: Language auto-detect and glyph paste.
+> Latin captions
+  tp: [captions] pi toki Lasina.
+  en: Latin captions.
+> Let's go home
+  tp: mi mute o tawa tomo.
+  en: Lets go home.
+> Looks like toki pona
+  tp: o lukin sama pona toki.
+  en: Looks like toki pona.
+> My friend is very good.
+  tp: jan pona mi li pona.
+  en: My friend is very good.
+> My love, I made you a new app. It turns English into toki pona and draws it as pictures. 
+  tp: jan olin o, mi pali e ilo sin sina. toki Inli [turns] ona li insa pona toki en ona sitelen sama sitelen.
+  en: My love I made you a new app. It turns English into toki pona and draws it as pictures.
+> My wife is beautiful.
+  tp: meli olin mi li pona lukin.
+  en: My wife is beautiful.
+> Names sit in cartouches, filled to the border with even padding.
+  tp: [sit] nimi li lon [filled] [cartouches] tawa [border] kepeken [padding] [even].
+  en: Names sit in cartouches filled to the border with even padding.
+> Next week we will go to the mountain. I miss you when you are at work. You look beautiful today.
+  tp: tenpo esun kama la mi mute li tawa nena. mi wile lukin e sina e sina pi tenpo seme lon pali. tenpo suno ni la sina pona lukin.
+  en: Next week we will go to the mountain. I miss you when you are at work. You look beautiful today.
+> Next year we will travel.
+  tp: tenpo sike kama la mi mute li tawa.
+  en: Next year we will travel.
+> Notes (optional)
+  tp: [optional] Note.
+  en: Notes optional.
+> OBJECT_MARKER:o:[lape]
+  tp: lape [o] ijo Make.
+  en: OBJECTMARKER. . Sleep.
+> Only the changed sentence redraws; the rest of the page holds still.
+  tp: taso li ante e [redraws] [sentence] e lape lipu e awen jo.
+  en: Only the changed sentence redraws. [still] [holds] [page] [the] [of] [rest] [the].
+> PREP_PHRASE:tan:[ma]
+  tp: ma tan toki Le.
+  en: PREPPHRASE. Cause. Land.
+> PUNCTUATION:null:[la]
+  tp: [la] [null] Puntusin.
+  en: PUNCTUATION. [null]. [la].
+> PUNCTUATION:null:[period]
+  tp: [period] [null] Puntusin.
+  en: PUNCTUATION. [null]. [period].
+> Pasting a long text
+  tp: tenpo pini linja li toki.
+  en: Pasting a long text.
+> Pasting a sitelen pona glyph message
+  tp: toki [glyph] pona sitelen pi tenpo pini.
+  en: Pasting a sitelen pona glyph message.
+> Pasting sitelen pona glyphs shows \
+  tp: [glyphs] pona sitelen pi tenpo pini li pana lukin.
+  en: Pasting sitelen pona glyphs shows.
+> Preparing…
+  tp: jan Lepalin.
+  en: Preparing.
+> Pressing Copy (the picture is built in the background)
+  tp: sitelen Lesin Kopi li [built] lon [background].
+  en: Pressing Copy the picture is built in the background.
+> Pressing Copy shows \
+  tp: jan Lesin Kopi li pana lukin.
+  en: Pressing Copy shows.
+> Pressing Copy: drawings are reused, so this should be quick
+  tp: sitelen Lesin Kopi li [quick] ni [reused].
+  en: Pressing Copy. [quick] [be] [should] [this] [so] [reused] [are] [drawings].
+> Read the criteria above, then press Start.
+  tp: o lukin e [criteria] sewi open [press].
+  en: Read the criteria above then press Start.
+> Rendering gallery
+  tp: [gallery] Lentelin.
+  en: Rendering gallery.
+> Replay
+  tp: jan Lele.
+  en: Replay.
+> SUBJECT:null:[mi, lon, tomo]
+  tp: tomo lon mi [null] Suje.
+  en: SUBJECT. [null]. I am at home.
+> SUBJECT:null:[mi, moku]
+  tp: moku mi [null] Suje.
+  en: SUBJECT. [null]. I eat.
+> SUBJECT:null:[mi, mute]
+  tp: mute mi [null] Suje.
+  en: SUBJECT. [null]. I am many.
+> SUBJECT:null:[mi, tawa, tomo]
+  tp: tomo tawa mi [null] Suje.
+  en: SUBJECT. [null]. I go home.
+> Sarah is my friend
+  tp: jan Sala li jan pona mi.
+  en: Sarah is my friend.
+> Sending a long text stays responsive
+  tp: o pana e linja e toki e [responsive] awen.
+  en: Sending a long text stays responsive.
+> She is not happy
+  tp: ona li pilin pona ala.
+  en: She is not happy.
+> Swap round trip
+  tp: tawa sike Wa.
+  en: Swap round trip.
+> Swapping back
+  tp: [back] Wapin.
+  en: Swapping back.
+> Swapping back returns to English → toki pona without odd intermediate states.
+  tp: [back] Wapin li kama sin tawa [states] [intermediate] nasa [without] pona toki pi toki Inli.
+  en: Swapping back returns to English toki pona without odd intermediate states.
+> Swapping direction
+  tp: nasin Wapin.
+  en: Swapping direction.
+> Switching to sitelen sitelen
+  tp: ante li tawa sitelen sitelen.
+  en: Switching to sitelen sitelen.
+> Tapping layouts on a long text
+  tp: nasin Tapin li lon toki linja.
+  en: Tapping layouts on a long text.
+> That sounds good.
+  tp: pona!
+  en: That sounds good.
+> The animated bar keeps moving the whole time: the window never freezes.
+  tp: [bar] [animated] li awen ala tawa [freezes] lupa tenpo [whole].
+  en: The animated bar keeps moving the whole time. [freezes] [never] [window] [the].
+> The animated bar never stutters, and Copy afterwards finishes quickly.
+  tp: [bar] [animated] li [stutters] ala. [afterwards] Kopi li pini e [quickly].
+  en: The animated bar never stutters and Copy afterwards finishes quickly.
+> The animated bar on the left never stutters or stops.
+  tp: [bar] [animated] li lon [stutters] weka anu pini ala.
+  en: The animated bar on the left never stutters or stops.
+> The dog stinks.
+  tp: kon soweli li ike.
+  en: The dog stinks.
+> The page reflows smoothly; other sentences don't jump around unexpectedly.
+  tp: [sentences] ante [smoothly] [reflows] lipu li [unexpectedly] [around] pi tawa sewi ala.
+  en: The page reflows smoothly. [unexpectedly] [around] [jump] [dont] [sentences] [other].
+> The translation updates only in pauses between bursts, not on every letter.
+  tp: [updates] taso [translation] li lon pakala [between] [pauses] ala lon lipu ale.
+  en: The translation updates only in pauses between bursts not on every letter.
+> They are at home.
+  tp: ona li lon tomo.
+  en: They are at home.
+> They don't smell bad.
+  tp: kon ona li ike ala.
+  en: They dont smell bad.
+> This tastes sweet.
+  tp: pilin uta ni li suwi.
+  en: This tastes sweet.
+> Translation waits for a pause
+  tp: jan Lanlasin li awen tawa [pause].
+  en: Translation waits for a pause.
+> Typing \
+  tp: jan Sipin.
+  en: Typing.
+> Typing a long paragraph at a fast, steady speed…
+  tp: [paragraph] linja Sipin li lon [speed] [steady] pi tawa wawa.
+  en: Typing a long paragraph at a fast steady speed.
+> Typing an English sentence
+  tp: [sentence] Sipin pi toki Inli.
+  en: Typing an English sentence.
+> Typing stays smooth
+  tp: jan Sipin li awen e [smooth].
+  en: Typing stays smooth.
+> Typing toki pona on the English side shows \
+  tp: pona toki Sipin li lon pana lukin poka pi toki Inli.
+  en: Typing toki pona on the English side shows.
+> Typing toki pona while the toggle says English
+  tp: [toggle] [while] pona toki Sipin li toki e toki Inli.
+  en: Typing toki pona while the toggle says English.
+> Typing two sentences
+  tp: [sentences] tu Sipin.
+  en: Typing two sentences.
+> Watch for
+  tp: o lukin tawa .
+  en: Watch for.
+> We can send little glyph messages to each other. Tonight I will cook dinner for you. 
+  tp: mi mute li ken pana e toki lili [glyph] tawa ona. tenpo pimeja ni la mi seli e moku tawa sina.
+  en: We can send little glyph messages to each other. Tonight I will cook dinner for you.
+> What is this?
+  tp: ni li seme?
+  en: What is this?
+> Where are you?
+  tp: sina lon seme?
+  en: Where are you?
+> While a word is being typed, the translation doesn't change.
+  tp: nimi Wile li [translation] [typed] ala e ante.
+  en: While a word is being typed the translation doesnt change.
+> Witness Tests
+  tp: jan lukin Te.
+  en: Witness Tests.
+> Witness Tests: toki pona translator
+  tp: [translator] pona toki Te pi jan lukin.
+  en: Witness Tests. [translator] toki pona.
+> Words with no glyph are spelled in a cloud with a 20% heavier outline.
+  tp: nimi li kepeken [spelled] [glyph] ala lon [cloud] kepeken selo [heavier] mute.
+  en: Words with no glyph are spelled in a cloud with a heavier outline.
+> You look beautiful.
+  tp: sina pona lukin.
+  en: You look beautiful.
+> You look tired.
+  tp: sina wile lape lukin.
+  en: You look tired.
+> You smell bad.
+  tp: kon sina li ike.
+  en: You smell bad.
+> Your perfume smells sweet.
+  tp: kon pi telo kon sina li suwi.
+  en: Your perfume smells sweet.
+> \uDB86\uDD34 \uDB86\uDD45 \uDB86\uDD09 \uDB86\uDD5E
+  tp: [udd5e] [udb86] [udd09] [udb86] [udd45] [udb86] [udd34] [udb86].
+  en: [udbudde] [udbudd] [udbudd] [udbudd].
+> build/witness-report.md
+  tp: o pali e toki pi jan lukin. [md].
+  en: [buildwitness-report]. [md].
+> capEnglish
+  tp: [capenglish].
+  en: [capenglish].
+> capLatin
+  tp: [caplatin].
+  en: [caplatin].
+> capPona
+  tp: [cappona].
+  en: [cappona].
+> cartouche
+  tp: [cartouche].
+  en: [cartouche].
+> choices reset when the text changes
+  tp: [reset] anu li tenpo seme e toki e ante.
+  en: [changes] [text] [the] [when] [reset] [choices].
+> debounce
+  tp: [debounce].
+  en: [debounce].
+> detect
+  tp: lukin.
+  en: [detect].
+> export
+  tp: [export].
+  en: [export].
+> gallery
+  tp: [gallery].
+  en: [gallery].
+> hello honey
+  tp: jan olin o, toki!
+  en: [honey] [hello].
+> hello, I love you
+  tp: toki! mi olin e sina.
+  en: [you] [love] [hello] I.
+> hi Sarah
+  tp: jan Sala o, toki!
+  en: [hi] Sarah.
+> jan Ana o, sina pona
+  tp: pona sina [o] jan Ana.
+  en: Ana, you are good.
+> jan Jame li olin e jan Anjela.
+  tp: jan [e] olin [li] jan Jame Anjela.
+  en: Jame loves Anjela.
+> jan Jame li olin e jan Anjela. mi wile moku e mulapisu.
+  tp: jan [e] olin [li] jan Jame Anjela. [mulapisu] [e] moku wile mi.
+  en: Jame loves Anjela. I want to eat pizza.
+> jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.
+  tp: jan [e] olin [li] jan Jame Anjela. [mulapisu] [e] moku wile mi. luka luka mute mi lili tenpo [e] pana [o].
+  en: Jame loves Anjela. I want to eat pizza. Give our five five a moment!
+> jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.\n
+  tp: jan [e] olin [li] jan Jame Anjela. [mulapisu] [e] moku wile mi. luka luka mute mi lili tenpo [e] pana [o]. n.
+  en: Jame loves Anjela. I want to eat pizza. Give our five five a moment! Hmm.
+> jan Sala li jan pona mi.
+  tp: mi pona jan [li] jan Sala.
+  en: Sala is my friend.
+> jan Sala o, sina pona
+  tp: pona sina [o] jan Sala.
+  en: Sala, you are good.
+> jan Sala o, sina pona!
+  tp: pona sina [o] jan Sala!
+  en: Sala, you are good!
+> jan Sala o, toki!
+  tp: toki [o] jan Sala!
+  en: Sala, talk!
+> jan Tina li pona.
+  tp: pona [li] jan Sina.
+  en: Tina is good.
+> jan olin o, suno pona!
+  tp: pona suno [o] olin jan!
+  en: Sweetheart, be bright well!
+> jan olin o, toki!
+  tp: toki [o] olin jan!
+  en: Sweetheart, talk!
+> jan pi kama sona li lukin e sitelen tawa. mi pilin pona tan sina. tenpo suno kama la mi kama.
+  tp: tawa sitelen [e] lukin [li] sona kama [pi] jan. sina tan pona pilin mi. kama mi [la] kama suno tenpo.
+  en: Learner sees video. I am happiness from you. Tomorrow, I'm coming.
+> jan pona li pona.
+  tp: pona [li] pona jan.
+  en: Friend is good.
+> jan pona mi li pona mute
+  tp: mute pona [li] mi pona jan.
+  en: My friend is very good.
+> kalama musi li pona tawa mi.
+  tp: mi tawa pona [li] musi kalama.
+  en: Music is my suit.
+> kon ona li ike ala
+  tp: ala ike [li] ona kon.
+  en: They don't smell bad.
+> kon ona li sama kala.
+  tp: kala sama [li] ona kon.
+  en: Their air is like the fish.
+> kon pi telo kon sina li suwi.
+  tp: suwi [li] sina kon telo [pi] kon.
+  en: Air of your spiritual water is sweet.
+> kon sina li ike
+  tp: ike [li] sina kon.
+  en: You smell bad.
+> kon sina li ike.
+  tp: ike [li] sina kon.
+  en: You smell bad.
+> kon soweli li ike.
+  tp: ike [li] soweli kon.
+  en: Animal smells bad.
+> layouts
+  tp: nasin.
+  en: [layouts].
+> longtap
+  tp: [longtap].
+  en: [longtap].
+> meli olin mi li pona lukin
+  tp: lukin pona [li] mi olin meli.
+  en: My wife is beautiful.
+> mi jo e soweli tu wan.
+  tp: wan tu soweli [e] jo mi.
+  en: I have three animal.
+> mi lon tomo.
+  tp: tomo lon mi.
+  en: I am at home.
+> mi moku ala e kili
+  tp: kili [e] ala moku mi.
+  en: I do not eat fruit.
+> mi moku.
+  tp: moku mi.
+  en: I eat.
+> mi mute li moku.
+  tp: moku [li] mute mi.
+  en: We eat.
+> mi mute o tawa tomo.
+  tp: tomo tawa [o] mute mi.
+  en: We, go home!
+> mi olin
+  tp: olin mi.
+  en: I love.
+> mi olin e sina
+  tp: sina [e] olin mi.
+  en: I love you.
+> mi olin e sina, jan Sala.
+  tp: jan sina [e] olin mi Sala.
+  en: I love you (human [Sala]).
+> mi olin e sina.
+  tp: sina [e] olin mi.
+  en: I love you.
+> mi olin e xyz.
+  tp: [xyz] [e] olin mi.
+  en: I love [xyz].
+> mi pakala.
+  tp: pakala mi.
+  en: I'm sorry. (literally: I messed up)
+> mi pilin e kon pi telo wawa.
+  tp: wawa telo [pi] kon [e] pilin mi.
+  en: I feel air of the coffee.
+> mi tawa tomo tan ma.
+  tp: ma tan tomo tawa mi.
+  en: I go home from the land.
+> mi wile e ko lete suwi.
+  tp: suwi lete ko [e] wile mi.
+  en: I want sweet cold paste.
+> mi wile moku e mulapisu.
+  tp: [mulapisu] [e] moku wile mi.
+  en: I want to eat pizza.
+> ni li seme?
+  tp: seme [li] ni?
+  en: What is this?
+> o lape.
+  tp: lape [o].
+  en: Sleep!
+> o pana e tenpo lili mi mute luka luka.
+  tp: luka luka mute mi lili tenpo [e] pana [o].
+  en: Give our five five a moment!
+> ona li lon tomo
+  tp: tomo lon [li] ona.
+  en: They are at home.
+> ona li pilin pona ala.
+  tp: ala pona pilin [li] ona.
+  en: They are no happiness.
+> ona li toki e ni: mi pona.
+  tp: pona mi ni [e] toki [li] ona.
+  en: They say this. I am good.
+> options
+  tp: [options].
+  en: [options].
+> pilin uta ni li suwi.
+  tp: suwi [li] ni uta pilin.
+  en: This flavour is sweet.
+> sina kon ala kon e ni?
+  tp: ni [e] kon ala kon sina?
+  en: Do you breathe this?
+> sina lon seme?
+  tp: seme lon sina?
+  en: You are in what?
+> sina moku kepeken ilo lon tomo.
+  tp: tomo lon ilo kepeken moku sina.
+  en: You eat with the tool at home.
+> sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi.
+  tp: tomo lon ilo kepeken moku sina. mi tomo lon lape [li] lili soweli.
+  en: You eat with the tool at home. Pet sleeps at home.
+> sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi. mi tawa tomo mani.
+  tp: tomo lon ilo kepeken moku sina. mi tomo lon lape [li] lili soweli. mani tomo tawa mi.
+  en: You eat with the tool at home. Pet sleeps at home. I go to the bank.
+> sina pona lukin.
+  tp: lukin pona sina.
+  en: You are beautiful.
+> sina wile ala wile moku?
+  tp: moku wile ala wile sina?
+  en: Do you want to eat?
+> sina wile lape lukin.
+  tp: lukin lape wile sina.
+  en: You want to sleep visual.
+> sitelen sitelen: cycling layouts
+  tp: nasin sike sitelen sitelen.
+  en: Written picture. [layouts] [cycling].
+> soweli
+  tp: soweli.
+  en: Animal.
+> soweli lili li lape lon tomo mi.
+  tp: mi tomo lon lape [li] lili soweli.
+  en: Pet sleeps at home.
+> soweli mi li pona
+  tp: pona [li] mi soweli.
+  en: My animal is good.
+> src/commonMain/composeResources/files/sitelen_sitelen.txt
+  tp: sitelen sitelen lipu [composeresources] [commonmain] [src]. [txt].
+  en: [srccommonmaincomposeresourcesfilessitelensitelen]. [txt].
+> ssFrame
+  tp: [ssframe].
+  en: [ssframe].
+> tenpo esun ni la mi lukin e sina.
+  tp: sina [e] lukin mi [la] ni esun tenpo.
+  en: At the time of this week, I see you.
+> tenpo pini la mi lape la mi pilin pona.
+  tp: pona pilin mi [la] lape mi [la] pini tenpo.
+  en: In the past, if I sleep, I'm happy.
+> tenpo pini la mi moku e kili lon tomo. jan pona mi li pona mute. kon sina li ike.
+  tp: tomo lon kili [e] moku mi [la] pini tenpo. mute pona [li] mi pona jan. ike [li] sina kon.
+  en: In the past, I eat fruit at home. My friend is very good. You smell bad.
+> tenpo pini la mi moku e kili.
+  tp: kili [e] moku mi [la] pini tenpo.
+  en: In the past, I eat fruit.
+> tenpo sike kama la mi mute li tawa.
+  tp: tawa [li] mute mi [la] kama sike tenpo.
+  en: At the time of coming year, we go.
+> tenpo suno kama la mi lukin e sina.
+  tp: sina [e] lukin mi [la] kama suno tenpo.
+  en: Tomorrow, I see you.
+> tenpo suno monsi ni la o toki tawa mi.
+  tp: mi tawa toki [o] [la] ni monsi suno tenpo.
+  en: At the time of this rear day, talk to me.
+> the smell of X is ...
+  tp: o kon e jan A.
+  en: [is] [of] [smell] [the] X.
+> the tapped sentence gets its new layout
+  tp: [sentence] [tapped] li kama jo e nasin sin ona.
+  en: [layout] [new] [its] [gets] [sentence] [tapped] [the].
+> toki! mi olin e sina.
+  tp: toki! sina [e] olin mi.
+  en: Hello! I love you.
+> toki! sina pilin seme?
+  tp: toki! seme pilin sina?
+  en: Hello! How are you feeling?
+> tp-wg-
+  tp: [wg] [tp].
+  en: [tp-wg-].
+> tp-wg-jan
+  tp: jan [wg] [tp].
+  en: [tp-wg-jan].
+> typing
+  tp: [typing].
+  en: [typing].
+> witness-ledger.txt
+  tp: [ledger] pi jan lukin. [txt].
+  en: [witness-ledger]. [txt].
+> witness.ledger
+  tp: jan lukin. [ledger].
+  en: [witness]. [ledger].
+> witness.report
+  tp: jan lukin. toki.
+  en: [witness]. [report].
+> xylophones
+  tp: [xylophones].
+  en: [xylophones].
+> yyyy-MM-dd_HHmm
+  tp: [dd] [yyyy] A A.
+  en: [yyyy-mm-ddhhmm].
+> | Case | Verdict | Notes |
+  tp: poki Wesi Note.
+  en: Case Verdict Notes.
+> |---|---|---|
+  tp: .
+  en: [---------].
+> … then pausing
+  tp: [pausing].
+  en: [pausing] [then].
+> you look tired
+  tp: sina wile lape lukin.
+  en: [tired] [look] [you].
+> you smell bad. you are nice
+  tp: kon sina li ike. sina pona.
+  en: [bad] [smell] [you]. [nice] [are] [you].
+> she looks happy today
+  tp: tenpo suno ni la ona li pilin pona lukin.
+  en: [today] [happy] [looks] [she].
+> jan Sonja li pona. sina pona
+  tp: pona [li] jan Sonja. pona sina.
+  en: Sonja is good. Thank you! (literally: you are good)
+> mi lukin e jan Lisa. ona li pona
+  tp: jan [e] lukin mi Lisa. pona [li] ona.
+  en: I see Lisa. They are good.
+> the food tastes good
+  tp: pilin uta moku li pona.
+  en: [good] [tastes] [food] [the].
+> I feel the sound of rain
+  tp: mi pilin e kalama pi telo sewi.
+  en: I feel the sound of rain.
