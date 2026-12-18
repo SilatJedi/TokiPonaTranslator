@@ -157,4 +157,29 @@ class AppUiTest {
         assertEquals(SsFrame.FULL_PAGE, next.frame)
         assertTrue(next.captionEnglish)
     }
+
+    @Test
+    fun tappingThroughLayoutsOnALongTextStaysResponsive() = runComposeUiTest {
+        val vm = launch()
+        type(LONG_TOKI_PONA)
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona == LONG_TOKI_PONA }
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.ssDoc != null }
+        awaitTag(UiTags.ssPage(0))
+        // each tap redraws only the tapped sentence (cached drawings), so it must land quickly
+        repeat(3) { n ->
+            val before = vm.ssChoices.toMap()
+            onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.15f, height * 0.1f)) }
+            waitUntil("tap ${n + 1} registered within 1 s", timeoutMillis = 1_000) { vm.ssChoices.toMap() != before }
+        }
+    }
+
+    private companion object {
+        /** Several lines of toki pona: enough sentences for multiple columns. */
+        val LONG_TOKI_PONA = listOf(
+            "jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.",
+            "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi. mi tawa tomo mani.",
+            "tenpo pini la mi moku e kili lon tomo. jan pona mi li pona mute. kon sina li ike.",
+        ).joinToString("\n")
+    }
 }

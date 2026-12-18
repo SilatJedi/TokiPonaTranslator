@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PagePlacement
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SharedCache
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsSentencePic
 
 /**
@@ -32,7 +33,7 @@ class SsCaptions(
 ) {
     val enabled get() = latin || english || (pona && ponaFont != null)
 
-    private val translations = HashMap<String, String>()
+    private val translations = SharedCache<String, String>()
     private fun englishOf(text: String) = translations.getOrPut(text) { runCatching { translate(text) }.getOrDefault("") }
 
     private fun lines(text: String): List<Pair<String, TextStyle>> = buildList {

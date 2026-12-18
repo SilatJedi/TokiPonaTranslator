@@ -1,6 +1,7 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SharedCache
 import androidx.compose.ui.platform.testTag
 import com.madsonnoir.tokipona.UiTags
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
@@ -69,7 +70,7 @@ import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 object SitelenSitelen {
 
     /** Parsed path cache shared by all drawings; paths are immutable once parsed. */
-    private val pathCache = HashMap<String, Path>()
+    private val pathCache = SharedCache<String, Path>()
 
     private fun basePath(d: String): Path = pathCache.getOrPut(d) { PathParser().parsePathString(d).toPath() }
 

@@ -16,7 +16,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.madsonnoir.tokipona.fontFamilyFromBytes
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.MIN_GLYPH
 import com.madsonnoir.tokipona.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 

@@ -125,11 +125,18 @@ class SsDocument(
 ) {
     val isEmpty get() = sentences.isEmpty()
 
+    /**
+     * Each sentence's drawing per layout variant, once rendered. A tap changes one sentence, so only that
+     * one is drawn again; sending a picture reuses what's already on screen.
+     */
+    private val renders = SharedCache<Pair<Pair<Int, Int>, Int>, SsPicture>(maxSize = 2048)
+
     /** Renders every sentence with the variant in [choices] (missing key = default layout). */
     fun paragraphs(choices: Map<Pair<Int, Int>, Int>): List<List<SsSentencePic>> = sentences.map { para ->
         para.map { s ->
             val v = (choices[s.key] ?: 0).mod(s.count)
-            SsSentencePic(glyphs.render(s.pick(v), config), s.key, v, s.count, s.text)
+            val pic = renders.getOrPut(s.key to v) { glyphs.render(s.pick(v), config) }
+            SsSentencePic(pic, s.key, v, s.count, s.text)
         }
     }
 

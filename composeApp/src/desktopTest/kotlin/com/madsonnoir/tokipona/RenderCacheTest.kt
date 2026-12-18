@@ -1,0 +1,60 @@
+package com.madsonnoir.tokipona
+
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+/** Sentence drawings are cached per layout and safe to render from several threads (desktop JVM). */
+class RenderCacheTest {
+    private val glyphs: SsGlyphs by lazy {
+        // Gradle runs tests from the module folder
+        SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText())
+    }
+
+    private fun doc(): SsDocument = glyphs.document(
+        "jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.\n" +
+            "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi.",
+    )
+
+    @Test
+    fun theSameLayoutReusesItsDrawing() {
+        val d = doc()
+        val first = d.paragraphs(emptyMap())
+        val again = d.paragraphs(emptyMap())
+        first.flatten().zip(again.flatten()).forEach { (a, b) -> assertSame(a.pic, b.pic, "sentence ${a.key} was drawn twice") }
+    }
+
+    @Test
+    fun aTapRedrawsOnlyTheTappedSentence() {
+        val d = doc()
+        val before = d.paragraphs(emptyMap()).flatten()
+        val after = d.paragraphs(mapOf((0 to 0) to 1)).flatten()
+        assertNotSame(before.first().pic, after.first().pic, "the tapped sentence gets its new layout")
+        before.drop(1).zip(after.drop(1)).forEach { (a, b) -> assertSame(a.pic, b.pic, "untouched sentence ${a.key} was redrawn") }
+    }
+
+    @Test
+    fun renderingFromSeveralThreadsAtOnceIsSafe() {
+        val d = doc()
+        val expected = glyphs.document(
+            "jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.\n" +
+                "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi.",
+        ).paragraphs(mapOf((0 to 0) to 2)).flatten().map { it.pic }
+        val errors = mutableListOf<Throwable>()
+        val threads = (1..4).map { k ->
+            Thread {
+                runCatching { repeat(10) { r -> d.paragraphs(mapOf((0 to 0) to 2, (k % 2 to 1) to r)) } }
+                    .onFailure { synchronized(errors) { errors += it } }
+            }
+        }
+        threads.forEach { it.start() }; threads.forEach { it.join() }
+        assertTrue(errors.isEmpty(), "rendering failed on a thread: ${errors.firstOrNull()}")
+        // and the drawings match a single-threaded render
+        assertEquals(expected, d.paragraphs(mapOf((0 to 0) to 2)).flatten().map { it.pic })
+    }
+}
