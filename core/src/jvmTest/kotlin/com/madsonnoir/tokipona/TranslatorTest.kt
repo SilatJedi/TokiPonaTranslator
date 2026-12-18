@@ -2,7 +2,6 @@ package com.madsonnoir.tokipona
 
 import com.madsonnoir.tokipona.core.EnglishToTokiPona
 import com.madsonnoir.tokipona.core.TokiPonaToEnglish
-import com.madsonnoir.tokipona.glyphs.SitelenPona
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -44,13 +43,6 @@ class TranslatorTest {
     @Test fun unknownWordsAreReported() {
         val r = en.translate("I love xylophones")
         assertTrue("xylophones" in r.unknown)
-    }
-
-    @Test fun glyphsRoundTrip() {
-        val latin = "mi olin e sina, jan Sala."
-        val glyphs = SitelenPona.encode(latin)
-        assertTrue(SitelenPona.containsGlyphs(glyphs))
-        assertEquals(latin, SitelenPona.decode(glyphs))
     }
 
     @Test fun greetingsWithPetNamesAndSentences() {

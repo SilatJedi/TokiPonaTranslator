@@ -1,7 +1,7 @@
 package com.madsonnoir.tokipona.core
 
+import com.madsonnoir.tokipona.AppFiles
 import com.madsonnoir.tokipona.TestDictionary
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class DictionaryTest {
     init { TestDictionary.install() }
 
-    private val dir = File("src/commonMain/composeResources/files/dictionary")
+    private val dir = AppFiles.file("dictionary")
 
     @Test
     fun everyListedFileExistsAndNoOtherFilesAreIgnored() {

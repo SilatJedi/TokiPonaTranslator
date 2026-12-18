@@ -2,7 +2,6 @@ package com.madsonnoir.tokipona
 
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -15,7 +14,7 @@ class RenderCacheTest {
 
     private val glyphs: SsGlyphs by lazy {
         // Gradle runs tests from the module folder
-        SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText())
+        SsGlyphs.parse(AppFiles.file("sitelen_sitelen.txt").readText())
     }
 
     private fun doc(): SsDocument = glyphs.document(

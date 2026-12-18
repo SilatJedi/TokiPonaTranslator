@@ -4,15 +4,15 @@ import java.io.File
 import kotlin.test.fail
 
 /**
- * Golden-file checks. Goldens live in `src/desktopTest/snapshots/` and are committed.
+ * Golden-file checks. Goldens live in `src/jvmTest/snapshots/` and are committed.
  *
  * - A mismatch fails the test and writes the new output to `build/snapshots/` (plus any review files).
  * - A missing golden is written and the test fails once, so a new snapshot is always reviewed.
- * - When a change is intended, accept it: `./gradlew :composeApp:desktopTest -PupdateSnapshots=true`.
+ * - When a change is intended, accept it: `./gradlew jvmTest -PupdateSnapshots=true`.
  */
 object Snapshots {
     private val update = System.getProperty("snapshots.update") == "true"
-    private val goldens = File("src/desktopTest/snapshots")
+    private val goldens = File("src/jvmTest/snapshots")
     val output = File("build/snapshots")
 
     /** Compares [actual] with golden [name]; [review] files (name to content) are written to [output] for a look. */

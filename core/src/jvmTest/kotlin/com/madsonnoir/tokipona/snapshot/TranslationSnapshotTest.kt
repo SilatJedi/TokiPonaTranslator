@@ -14,7 +14,7 @@ class TranslationSnapshotTest {
     fun corpusTranslationsAreUnchanged() {
         val en = EnglishToTokiPona()
         val tp = TokiPonaToEnglish()
-        val text = File("src/desktopTest/snapshots/translation-corpus.txt").readLines().filter { it.isNotBlank() }
+        val text = File("src/jvmTest/snapshots/translation-corpus.txt").readLines().filter { it.isNotBlank() }
             .joinToString("\n") { line -> "> $line\n  tp: ${en.translate(line).output}\n  en: ${tp.translate(line).output}" }
         Snapshots.check("translations.txt", text + "\n")
     }

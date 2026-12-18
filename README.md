@@ -49,7 +49,16 @@ sitelen sitelen (with forbidden syllables like ti/ji/wo/wu swapped for the neare
 On the web, clipboard access needs HTTPS (or localhost), and some browsers ask permission the first time.
 
 ## Layout
-- `core/Lexicon.kt`: 120 pu words + ku suli, glosses by role, compounds ("jan pona" = friend)
+The project has four Gradle modules. Package names are the same as before the split, so imports didn't change.
+
+| Module | What it holds | Depends on |
+|---|---|---|
+| `core` | the translation engine (`com.madsonnoir.tokipona.core`): pure Kotlin | nothing |
+| `sitelen` | sitelen sitelen layout/rendering and sitelen pona encoding (`...glyphs`): pure Kotlin | `core` |
+| `composeApp` | the app: Compose UI, `TranslatorViewModel`, platform code, bundled data files | `core`, `sitelen` |
+| `testkit` | helpers for the modules' JVM tests (snapshots, test dictionary) | `core` |
+
+- `core/src/.../core/Lexicon.kt`: 120 pu words + ku suli, glosses by role, compounds ("jan pona" = friend)
 - `core/TokiPonaToEnglish.kt`: li/e/la/pi/o grammar, preverbs, X ala X questions, names
 - `core/EnglishToTokiPona.kt`: idioms, greetings, feelings, time-word "la", wh-questions, imperatives,
   numbers, name tokiponization, stemming, unknown-word reporting; keeps line breaks and records which
@@ -58,26 +67,27 @@ On the web, clipboard access needs HTTPS (or localhost), and some browsers ask p
 - `core/TokiPonaOrg.kt`: generated from the tokipona.org word lists - ~270 compounds ("tomo mani" = bank),
   "X la" openers, and an English -> toki pona index used when the hand-written maps don't know a word.
   Hand-written glosses always win.
-- `glyphs/SitelenPona.kt`, `glyphs/SitelenPonaImage.kt`: UCSUR encode/decode and the sitelen pona picture
-- `glyphs/sitelensitelen/`: the sitelen sitelen engine
+- `sitelen`: `glyphs/SitelenPona.kt` (UCSUR encode/decode) and `glyphs/sitelensitelen/`, the sitelen sitelen engine
   - `SsParser.kt` -> `SsLayout.kt` (tries every down/across packing; keeps layouts whose smallest word
     glyph is at least 35% of the largest, picks the shape closest to 0.75; all variants are kept for
     tapping) -> `SsRenderer.kt` (draw ops) -> `SsOcclusion.kt` (shrinks glyphs more than 20% hidden)
   - `ContainerArt.kt`: decorated containers (e, o, pi, kepeken, lon, tan, tawa, sama, poka)
   - `SsPage.kt`: paper sizes, column flow, line/column/page breaks, fit-to-message viewport
-- `glyphs/SitelenSitelen.kt`: Compose drawing, page view, tap handling; `glyphs/SsCaptions.kt`: captions
+- `composeApp`: `glyphs/SitelenPonaImage.kt` (the sitelen pona picture), `glyphs/SitelenSitelen.kt`: Compose drawing, page view, tap handling; `glyphs/SsCaptions.kt`: captions
 - `Platform.kt`: `expect` functions for fonts, PNG encoding, share/copy and settings, with actuals in
   `androidMain`, `iosMain`, `desktopMain` and `wasmJsMain`
-- `desktopTest/`: `TranslatorTest.kt`, `SitelenSitelenTest.kt` and the other regression, UI and snapshot tests
+- Tests: `core/src/jvmTest` (translator, dictionary and translation snapshot tests), `sitelen/src/jvmTest`
+  (layout, rendering and drawing snapshot tests), `composeApp/src/desktopTest` (UI tests, Witness Tests)
 
 ## Testing
 
-- `./gradlew :composeApp:desktopTest` runs the common unit tests, the desktop Compose UI tests and the snapshot tests.
-- **Snapshots** (`composeApp/src/desktopTest/snapshots/`): `translations.txt` holds every line of `translation-corpus.txt`
-  translated both ways, and `sitelen-sitelen.txt` holds the drawing (one line per shape) for a set of sentences that
-  cover each container rule. A change shows up as a failing test; the new output goes to `composeApp/build/snapshots/`,
+- `./gradlew :core:jvmTest :sitelen:jvmTest :composeApp:desktopTest` runs everything: the engine modules' unit and
+  snapshot tests, then the app's Compose UI tests.
+- **Snapshots** (each module's `src/jvmTest/snapshots/`): `core`'s `translations.txt` holds every line of `translation-corpus.txt`
+  translated both ways, and `sitelen`'s `sitelen-sitelen.txt` holds the drawing (one line per shape) for a set of sentences that
+  cover each container rule. A change shows up as a failing test; the new output goes to that module's `build/snapshots/`,
   along with `sitelen-sitelen.svg` to look at. To accept an intended change:
-  `./gradlew :composeApp:desktopTest -PupdateSnapshots=true`, then commit the updated goldens.
+  `./gradlew jvmTest -PupdateSnapshots=true`, then commit the updated goldens.
 - **Witness Tests**: `./gradlew :composeApp:witness` drives the real app for visual QA (see `composeApp/build.gradle.kts`).
 - **Unused imports**: `python3 tools/check_unused_imports.py --check $(git ls-files '*.kt')`. Drop `--check` to remove them.
 - **CI** (`.github/workflows/ci.yml`) runs all of the above except Witness Tests, plus the desktop, Android, web and iOS builds,

@@ -3,7 +3,6 @@ package com.madsonnoir.tokipona
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -13,7 +12,7 @@ class GapClosingTest {
     init { TestDictionary.install() }
 
     private val glyphs: SsGlyphs by lazy {
-        SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText())
+        SsGlyphs.parse(AppFiles.file("sitelen_sitelen.txt").readText())
     }
 
     /** Each glyph's transform with and without gap closing, for the default layout of [sentence]. */

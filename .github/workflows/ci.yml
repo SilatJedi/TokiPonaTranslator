@@ -26,9 +26,9 @@ jobs:
       - name: No unused imports
         run: python3 tools/check_unused_imports.py --check $(git ls-files '*.kt')
 
-      # common + desktop unit, UI and snapshot tests (Compose UI tests need a display: xvfb)
+      # engine modules' unit and snapshot tests, then the app's UI tests (Compose UI tests need a display: xvfb)
       - name: Tests
-        run: xvfb-run --auto-servernum ./gradlew :composeApp:desktopTest --continue
+        run: xvfb-run --auto-servernum ./gradlew :core:jvmTest :sitelen:jvmTest :composeApp:desktopTest --continue
 
       - name: Desktop build
         run: ./gradlew :composeApp:createDistributable
@@ -45,8 +45,8 @@ jobs:
         with:
           name: test-results
           path: |
-            composeApp/build/reports/tests/
-            composeApp/build/snapshots/
+            */build/reports/tests/
+            */build/snapshots/
           if-no-files-found: ignore
 
   ios:

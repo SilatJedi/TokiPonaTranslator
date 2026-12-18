@@ -1,5 +1,6 @@
 package com.madsonnoir.tokipona.snapshot
 
+import com.madsonnoir.tokipona.AppFiles
 import com.madsonnoir.tokipona.TestDictionary
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.Affine
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
@@ -7,7 +8,6 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPicture
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.cloudPuffs
-import java.io.File
 import java.util.Locale
 import kotlin.test.Test
 
@@ -19,7 +19,7 @@ import kotlin.test.Test
 class SitelenSitelenSnapshotTest {
     init { TestDictionary.install() }
 
-    private val glyphs by lazy { SsGlyphs.parse(File("src/commonMain/composeResources/files/sitelen_sitelen.txt").readText()) }
+    private val glyphs by lazy { SsGlyphs.parse(AppFiles.file("sitelen_sitelen.txt").readText()) }
 
     @Test
     fun drawingsAreUnchanged() {
