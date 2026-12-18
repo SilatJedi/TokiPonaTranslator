@@ -92,7 +92,8 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     }
 
     fun render(compounds: List<LOption>, config: RenderConfig = RenderConfig.DEFAULT): SsPicture =
-        occlusion.fit(SsRenderer(config).render(compounds), config.occlusionLimit, config.occlusionLimits)
+        occlusion.fit(SsRenderer(config, occlusion::inkBounds).render(compounds), config.occlusionLimit, config.occlusionLimits)
+            .let { if (config.closeGaps) occlusion.closeGaps(it, config.maxGapStretch) else it }
 }
 
 /** All layout choices for one sentence; [key] is (paragraph index, sentence index). */

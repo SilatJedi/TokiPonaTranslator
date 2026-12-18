@@ -45,6 +45,8 @@ data class SsPicture(
 
 class SsRenderer(
     private val config: RenderConfig = RenderConfig.DEFAULT,
+    /** Ink bounds of a symbol as viewBox fractions (see [SsOcclusion.inkBounds]); null = use the 1.2x allowance. */
+    private val inkBounds: (String) -> DoubleArray? = { null },
     private val scale: Double = 1.2,
     private val scaleSkew: Double = 1.3,
 ) {
@@ -97,8 +99,11 @@ class SsRenderer(
         sizeParent: SSize?,
         sizeParentNormed: SSize?,
         ops: MutableList<DrawOp>,
+        /** Inside a drawn container (li, e, lon, cartouche, cloud...): glyphs keep their original sizing. */
+        boxed: Boolean = false,
     ) {
         val glyphScale = scale
+        val childrenBoxed = boxed || option.separator != null
         val sepScale = separatorScale(option, glyphScale)
         val containerScale = containerScale(option, glyphScale)
         var inner = t
@@ -129,7 +134,7 @@ class SsRenderer(
                 ops += DrawOp.Symbol(art, dx, dy, dw, dh, t)
                 // The content is stretched to fill the clear area (each axis on its own). No extra padding:
                 // the clear area already stops short of the decoration.
-                val pad = (glyphScale - 1) / 2 * 100
+                val pad = overhang(glyphScale) * 100
                 val bw = (body[2] - body[0]) * dw; val bh = (body[3] - body[1]) * dh
                 val gx = 0.0; val gy = 0.0
                 inner = t * Affine.viewport(
@@ -181,7 +186,7 @@ class SsRenderer(
                             inL = cx + (body[0] - 0.5) * cw; inR = cx + (body[2] - 0.5) * cw
                             inT = cy + (body[1] - 0.5) * ch; inB = cy + (body[3] - 0.5) * ch
                         }
-                        val over = (scale - 1) / 2                         // glyphs draw this far past their cell
+                        val over = overhang(scale)                         // glyphs draw this far past their cell
                         val cellH = 100.0 / option.size.height; val cellW = 100.0 / option.size.width
                         val padY = (even.ty - over * cellH * even.sy - inT) * syp
                         val padX = (even.tx - over * cellW * even.sx - inL) * sxp
@@ -213,26 +218,45 @@ class SsRenderer(
                     LOption(u.type, u.separator, LState(u.units, u.contentSize ?: u.size, emptyList()), u.contentSize ?: u.size, u.art),
                     g.position, g.size,
                 )
-                else -> renderGlyph(g, inner, option.size, glyphScale, ops)
+                else -> renderGlyph(g, inner, option.size, glyphScale, ops, fill = config.fillCells && !childrenBoxed)
             }
         }
         for ((nested, pos, size) in containers.asReversed()) {
-            renderPart(nested, inner, pos, size, option.size, ops)
+            renderPart(nested, inner, pos, size, option.size, ops, childrenBoxed)
         }
     }
 
-    private fun renderGlyph(p: Placed, t: Affine, container: SSize, glyphScale: Double, ops: MutableList<DrawOp>) {
+    /**
+     * Room a container keeps between its edge and its glyph cells, per side, as a share of a cell. This is
+     * the 1.2x glyph allowance of the original renderer; it stays even when glyphs fill their cells
+     * ([RenderConfig.fillCells]), so words keep their padding inside containers.
+     */
+    private fun overhang(glyphScale: Double) = (glyphScale - 1) / 2
+
+    private fun renderGlyph(p: Placed, t: Affine, container: SSize, glyphScale: Double, ops: MutableList<DrawOp>, fill: Boolean) {
         val boxX = p.position.x * 100 / container.width
         val boxY = p.position.y * 100 / container.height
         val boxW = p.size.width * 100 / container.width
         val boxH = p.size.height * 100 / container.height
-        val m = t * Affine.scaleAbout(glyphScale, glyphScale, boxX + boxW / 2, boxY + boxH / 2)
-        val id = when (val u = p.unit) {
-            is LUnit.Word -> "tp-wg-${u.token}"
-            is LUnit.Syllable -> "tp-syl-${u.token}"
+        val (id, isWord) = when (val u = p.unit) {
+            is LUnit.Word -> "tp-wg-${u.token}" to (u.token !in PUNCTUATION_TOKENS)
+            is LUnit.Syllable -> "tp-syl-${u.token}" to true
             is LUnit.Container -> return
         }
-        ops += DrawOp.Symbol(id, boxX, boxY, boxW, boxH, m)
+        val ink = if (fill && isWord) inkBounds(id) else null
+        if (ink == null) {
+            ops += DrawOp.Symbol(id, boxX, boxY, boxW, boxH, t * Affine.scaleAbout(glyphScale, glyphScale, boxX + boxW / 2, boxY + boxH / 2))
+            return
+        }
+        // Stretch so the ink spans the cell; when ink and cell differ in shape, fill the tighter direction
+        // and stretch the other at most maxGlyphStretch past proportion. Centre the ink in the cell.
+        val fx = 1 / (ink[2] - ink[0]); val fy = 1 / (ink[3] - ink[1])
+        val even = minOf(fx, fy)
+        val sx = minOf(fx, even * config.maxGlyphStretch); val sy = minOf(fy, even * config.maxGlyphStretch)
+        val dw = boxW * sx; val dh = boxH * sy
+        val dx = boxX + boxW / 2 - (ink[0] + ink[2]) / 2 * dw
+        val dy = boxY + boxH / 2 - (ink[1] + ink[3]) / 2 * dh
+        ops += DrawOp.Symbol(id, dx, dy, dw, dh, t)
     }
 
     private fun near1(r: Double) = abs(r - 1.0) < 1e-6

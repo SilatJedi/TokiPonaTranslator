@@ -220,7 +220,7 @@ class SsLayoutEngine {
     }
 }
 
-private val PUNCTUATION_TOKENS = setOf("period", "question", "exclamation", "comma", "colon", "la", "banner")
+internal val PUNCTUATION_TOKENS = setOf("period", "question", "exclamation", "comma", "colon", "la", "banner")
 
 /**
  * Smallest word glyph height divided by the largest, across every nesting level of [option]

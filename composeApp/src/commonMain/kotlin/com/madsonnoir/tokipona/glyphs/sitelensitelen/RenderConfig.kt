@@ -23,6 +23,18 @@ data class RenderConfig(
     val minStrokePx: Float = 2.4f,
     /** Cloud outline weight relative to the glyph lines inside it. */
     val cloudStrokeFactor: Float = 1.2f,
+    /**
+     * Size each free-standing glyph by its measured ink so it fills its cell and touches its neighbours,
+     * instead of a fixed 1.2x allowance for the empty margins in its artwork. Glyphs inside a container
+     * (li, e, lon, cartouche, cloud...) keep the original sizing, so they keep their padding.
+     */
+    val fillCells: Boolean = true,
+    /** When filling, how far a glyph may be stretched out of proportion (1.3 = 30%). */
+    val maxGlyphStretch: Double = 1.3,
+    /** After layout, stretch individual glyphs that have a gap toward the neighbour across it. */
+    val closeGaps: Boolean = true,
+    /** Most a glyph may be stretched in one direction to close a gap (1.3 = 30%). */
+    val maxGapStretch: Double = 1.3,
 ) {
     companion object {
         val DEFAULT = RenderConfig()

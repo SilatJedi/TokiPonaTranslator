@@ -77,35 +77,35 @@ object ContainerArt {
     )
 
     /**
-     * The part of each artwork's box that actually has ink, as fractions (left, top, right, bottom). Most
-     * outlines stop ~3% short of their box; the art is drawn so the ink reaches the cell's edges instead,
-     * so stacked containers meet rather than leaving a double margin between them. Art that spills past
-     * its box (lon, pi and tawa decorations) counts as reaching the edge on that side.
+     * Where each artwork's outline paths reach, as fractions of its box (left, top, right, bottom), measured
+     * on the path geometry. The art is drawn so its outlines sit on the cell's edges, so stacked containers
+     * meet. Gaps left by decorations (a box whose bump, not its body, reaches the edge) are closed per glyph
+     * afterwards by [SsOcclusion.closeGaps].
      */
     private val INK: Map<String, DoubleArray> = mapOf(
-        "tp-c-e" to doubleArrayOf(0.031, 0.031, 0.996, 0.996),
-        "tp-c-e-tall" to doubleArrayOf(0.025, 0.017, 1.000, 0.998),
-        "tp-c-e-wide" to doubleArrayOf(0.015, 0.025, 1.000, 1.000),
-        "tp-c-kepeken" to doubleArrayOf(0.023, 0.018, 0.998, 0.997),
-        "tp-c-kepeken-tall" to doubleArrayOf(0.023, 0.014, 0.998, 0.998),
-        "tp-c-kepeken-wide" to doubleArrayOf(0.014, 0.023, 0.998, 0.998),
-        "tp-c-lon" to doubleArrayOf(0.029, 0.029, 0.996, 0.996),
-        "tp-c-lon-wide" to doubleArrayOf(0.015, 0.000, 1.000, 1.000),
-        "tp-c-o" to doubleArrayOf(0.004, 0.000, 1.000, 0.969),
-        "tp-c-o-tall" to doubleArrayOf(0.036, 0.000, 1.000, 1.000),
-        "tp-c-o-wide" to doubleArrayOf(0.010, 0.097, 1.000, 1.000),
-        "tp-c-poka" to doubleArrayOf(0.025, 0.020, 0.997, 0.997),
-        "tp-c-poka-tall" to doubleArrayOf(0.025, 0.012, 0.997, 0.998),
-        "tp-c-poka-wide" to doubleArrayOf(0.012, 0.025, 0.998, 0.997),
-        "tp-c-sama" to doubleArrayOf(0.029, 0.021, 0.996, 0.998),
-        "tp-c-sama-tall" to doubleArrayOf(0.025, 0.014, 1.000, 0.999),
-        "tp-c-sama-wide" to doubleArrayOf(0.014, 0.029, 0.999, 0.996),
-        "tp-c-tan" to doubleArrayOf(0.029, 0.018, 0.996, 0.999),
-        "tp-c-tan-tall" to doubleArrayOf(0.029, 0.012, 0.996, 0.998),
-        "tp-c-tan-wide" to doubleArrayOf(0.012, 0.029, 0.998, 0.996),
-        "tp-c-tawa" to doubleArrayOf(0.053, 0.000, 1.000, 1.000),
-        "tp-c-tawa-tall" to doubleArrayOf(0.029, 0.012, 0.996, 0.999),
-        "tp-c-tawa-wide" to doubleArrayOf(0.014, 0.000, 1.000, 1.000),
+        "tp-c-e" to doubleArrayOf(0.047, 0.047, 0.982, 0.982),
+        "tp-c-e-tall" to doubleArrayOf(0.038, 0.026, 0.987, 0.988),
+        "tp-c-e-wide" to doubleArrayOf(0.022, 0.038, 0.999, 1.000),
+        "tp-c-kepeken" to doubleArrayOf(0.040, 0.027, 0.984, 0.989),
+        "tp-c-kepeken-tall" to doubleArrayOf(0.040, 0.021, 0.984, 0.991),
+        "tp-c-kepeken-wide" to doubleArrayOf(0.020, 0.040, 0.992, 0.984),
+        "tp-c-lon" to doubleArrayOf(0.044, 0.044, 0.983, 0.983),
+        "tp-c-lon-wide" to doubleArrayOf(0.023, 0.000, 1.000, 0.992),
+        "tp-c-o" to doubleArrayOf(0.013, 0.000, 1.000, 0.961),
+        "tp-c-o-tall" to doubleArrayOf(0.055, 0.013, 1.000, 1.000),
+        "tp-c-o-wide" to doubleArrayOf(0.023, 0.113, 1.000, 1.000),
+        "tp-c-poka" to doubleArrayOf(0.043, 0.031, 0.983, 0.987),
+        "tp-c-poka-tall" to doubleArrayOf(0.043, 0.021, 0.983, 0.991),
+        "tp-c-poka-wide" to doubleArrayOf(0.021, 0.043, 0.991, 0.983),
+        "tp-c-sama" to doubleArrayOf(0.043, 0.036, 0.983, 0.984),
+        "tp-c-sama-tall" to doubleArrayOf(0.043, 0.024, 0.983, 0.990),
+        "tp-c-sama-wide" to doubleArrayOf(0.024, 0.043, 0.990, 0.983),
+        "tp-c-tan" to doubleArrayOf(0.043, 0.031, 0.983, 0.988),
+        "tp-c-tan-tall" to doubleArrayOf(0.043, 0.021, 0.983, 0.991),
+        "tp-c-tan-wide" to doubleArrayOf(0.021, 0.043, 0.991, 0.983),
+        "tp-c-tawa" to doubleArrayOf(0.066, 0.000, 1.000, 1.000),
+        "tp-c-tawa-tall" to doubleArrayOf(0.043, 0.021, 0.983, 0.991),
+        "tp-c-tawa-wide" to doubleArrayOf(0.022, 0.000, 1.000, 1.000),
     )
 
     fun ink(id: String): DoubleArray = INK[id] ?: doubleArrayOf(0.0, 0.0, 1.0, 1.0)

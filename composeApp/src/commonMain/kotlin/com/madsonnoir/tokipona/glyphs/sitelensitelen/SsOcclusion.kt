@@ -31,6 +31,118 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         Shape(strokes, fills)
     }
 
+    private val bounds = HashMap<String, DoubleArray?>()
+
+    /**
+     * Where symbol [id]'s line work reaches, as fractions of its viewBox (left, top, right, bottom); null
+     * if it has none. The renderer uses it to size each glyph by its ink, not by its artwork box.
+     */
+    fun inkBounds(id: String): DoubleArray? {
+        if (id in bounds) return bounds[id]
+        val sym = glyphs.symbols[id]
+        val s = shape(id)
+        val pts = s?.let { it.strokePoints + it.fills.flatten() }.orEmpty()
+        val b = if (sym == null || pts.isEmpty()) null else doubleArrayOf(
+            (pts.minOf { it[0] } - sym.vbX) / sym.vbW, (pts.minOf { it[1] } - sym.vbY) / sym.vbH,
+            (pts.maxOf { it[0] } - sym.vbX) / sym.vbW, (pts.maxOf { it[1] } - sym.vbY) / sym.vbH,
+        ).takeIf { it[2] - it[0] > 1e-6 && it[3] - it[1] > 1e-6 }
+        bounds[id] = b
+        return b
+    }
+
+    /**
+     * Grows individual glyphs to touch their neighbours. For each word glyph and each direction, finds the
+     * nearest ink of any other drawing in the glyph's own span (the real edge of the box below, not a bump
+     * off to the side) and, if there's a gap, stretches only that glyph toward it, keeping its opposite edge
+     * fixed. A glyph inside a container never grows toward that container's wall, so it keeps its padding.
+     * Each glyph stretches at most [maxStretch] per direction overall, so wide gaps narrow without warping.
+     */
+    fun closeGaps(pic: SsPicture, maxStretch: Double = 1.3): SsPicture {
+        val ops = pic.ops.toMutableList()
+        val points = arrayOfNulls<List<DoubleArray>>(ops.size)
+        fun pts(i: Int): List<DoubleArray> = points[i] ?: inkPoints(ops[i]).also { points[i] = it }
+        fun box(p: List<DoubleArray>) = doubleArrayOf(p.minOf { it[0] }, p.minOf { it[1] }, p.maxOf { it[0] }, p.maxOf { it[1] })
+
+        for (i in ops.indices) {
+            val op = ops[i] as? DrawOp.Symbol ?: continue
+            if (word(op) == null || pts(i).isEmpty()) continue
+            var growX = 1.0; var growY = 1.0
+            for (dir in Dir.entries) {
+                val b = box(pts(i))
+                val w = b[2] - b[0]; val h = b[3] - b[1]
+                if (w <= 0 || h <= 0) continue
+                // A glyph never grows through its own container's wall (a drawing that encloses it): that
+                // side is padding to keep, whatever lies beyond (a period bar can overlap the wall). Otherwise
+                // grow toward the nearest ink of any other drawing.
+                var gap: Double? = null; var walled = false
+                for (j in ops.indices) {
+                    if (j == i || pts(j).isEmpty()) continue
+                    val g = nearestGap(dir, b, pts(j).asSequence()) ?: continue
+                    if (encloses(box(pts(j)), b)) { walled = true; break }
+                    if (gap == null || g < gap) gap = g
+                }
+                if (gap == null || walled) continue
+                val size = if (dir.vertical) h else w
+                if (gap <= size * 0.01) continue // already touching
+                val room = maxStretch / (if (dir.vertical) growY else growX)
+                val f = minOf((size + gap) / size, room)
+                if (f <= 1.0001) continue
+                val s = when (dir) {
+                    Dir.DOWN -> Affine.scaleAbout(1.0, f, 0.0, b[1])
+                    Dir.UP -> Affine.scaleAbout(1.0, f, 0.0, b[3])
+                    Dir.RIGHT -> Affine.scaleAbout(f, 1.0, b[0], 0.0)
+                    Dir.LEFT -> Affine.scaleAbout(f, 1.0, b[2], 0.0)
+                }
+                if (dir.vertical) growY *= f else growX *= f
+                ops[i] = (ops[i] as DrawOp.Symbol).let { it.copy(transform = s * it.transform) }
+                points[i] = null
+            }
+        }
+        return pic.copy(ops = ops)
+    }
+
+    private enum class Dir(val vertical: Boolean) { DOWN(true), UP(true), RIGHT(false), LEFT(false) }
+
+    /** Distance from box [b]'s [dir] side to the nearest ink in the middle of its span, or null if none. */
+    private fun nearestGap(dir: Dir, b: DoubleArray, ink: Sequence<DoubleArray>): Double? {
+        val w = b[2] - b[0]; val h = b[3] - b[1]
+        // only ink facing the glyph's middle counts: a neighbour's corner diagonal to it isn't blocking
+        val x0 = b[0] + w * 0.2; val x1 = b[2] - w * 0.2
+        val y0 = b[1] + h * 0.2; val y1 = b[3] - h * 0.2
+        val slack = (if (dir.vertical) h else w) * 0.02
+        return when (dir) {
+            Dir.DOWN -> ink.filter { it[0] in x0..x1 && it[1] > b[3] - slack }.minOfOrNull { it[1] - b[3] }
+            Dir.UP -> ink.filter { it[0] in x0..x1 && it[1] < b[1] + slack }.minOfOrNull { b[1] - it[1] }
+            Dir.RIGHT -> ink.filter { it[1] in y0..y1 && it[0] > b[2] - slack }.minOfOrNull { it[0] - b[2] }
+            Dir.LEFT -> ink.filter { it[1] in y0..y1 && it[0] < b[0] + slack }.minOfOrNull { b[0] - it[0] }
+        }?.coerceAtLeast(0.0)
+    }
+
+    private fun encloses(outer: DoubleArray, inner: DoubleArray): Boolean {
+        val tol = (inner[2] - inner[0] + inner[3] - inner[1]) * 0.02
+        return outer[0] <= inner[0] + tol && outer[1] <= inner[1] + tol && outer[2] >= inner[2] - tol && outer[3] >= inner[3] - tol
+    }
+
+    /** Ink of a drawing in picture coordinates: line samples and fill outlines; container boxes as their edges. */
+    private fun inkPoints(op: DrawOp): List<DoubleArray> = when (op) {
+        is DrawOp.Symbol -> {
+            val s = shape(op.id)
+            if (s == null) emptyList() else {
+                val a = total(op)
+                (s.strokePoints + s.fills.flatten()).map { doubleArrayOf(a.x(it[0]), a.y(it[1])) }
+            }
+        }
+        is DrawOp.RoundRect -> rectEdge(op.left, op.top, op.right, op.bottom)
+        is DrawOp.Cloud -> rectEdge(op.left, op.top, op.right, op.bottom)
+    }
+
+    private fun rectEdge(l: Double, t: Double, r: Double, b: Double, n: Int = 24): List<DoubleArray> = buildList {
+        for (k in 0..n) {
+            val fx = l + (r - l) * k / n; val fy = t + (b - t) * k / n
+            add(doubleArrayOf(fx, t)); add(doubleArrayOf(fx, b)); add(doubleArrayOf(l, fy)); add(doubleArrayOf(r, fy))
+        }
+    }
+
     private fun total(op: DrawOp.Symbol): Affine {
         val sym = glyphs.symbols.getValue(op.id)
         return op.transform * Affine.viewport(sym.vbX, sym.vbY, sym.vbW, sym.vbH, op.x, op.y, op.w, op.h)
