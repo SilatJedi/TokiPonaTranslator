@@ -94,8 +94,9 @@ compose.desktop {
 }
 
 // Witness Tests: the real app driven at human speed for visual QA.
-//   ./gradlew :composeApp:witness              all cases
-//   ./gradlew :composeApp:witness -Pcase=typing one case (ids: typing, debounce, swap, detect, layouts, options, export, gallery)
+//   ./gradlew :composeApp:witness               cases not yet passed (new or failed); passes are kept in witness-ledger.txt
+//   ./gradlew :composeApp:witness -Pall=true    every case
+//   ./gradlew :composeApp:witness -Pcase=typing one case (ids: typing, debounce, swap, detect, layouts, options, export, longtap, gallery)
 tasks.register<JavaExec>("witness") {
     group = "verification"
     description = "Runs the app under scripted automation for visual QA (Witness Tests)."
@@ -103,6 +104,7 @@ tasks.register<JavaExec>("witness") {
     dependsOn(test.compileAllTaskName)
     classpath(test.output.allOutputs, test.runtimeDependencyFiles)
     mainClass.set("com.madsonnoir.tokipona.witness.WitnessKt")
-    args(providers.gradleProperty("case").getOrElse(""))
+    args(providers.gradleProperty("case").getOrElse(""), providers.gradleProperty("all").getOrElse("false"))
+    systemProperty("witness.ledger", layout.projectDirectory.file("witness-ledger.txt").asFile.absolutePath)
     systemProperty("witness.report", layout.buildDirectory.file("witness-report.md").get().asFile.absolutePath)
 }

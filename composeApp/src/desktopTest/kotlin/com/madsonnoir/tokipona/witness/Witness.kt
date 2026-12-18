@@ -51,15 +51,29 @@ import java.time.format.DateTimeFormatter
  * Witness Tests: the real app, driven automatically at human speed while you watch and judge.
  * For what an assertion can't see: smoothness, flicker, freezes, how a redraw looks.
  *
- *   ./gradlew :composeApp:witness              all cases
+ *   ./gradlew :composeApp:witness               cases you haven't passed yet (new or failed)
+ *   ./gradlew :composeApp:witness -Pall=true    every case
  *   ./gradlew :composeApp:witness -Pcase=typing one case (by id)
  *
- * Results go to composeApp/build/witness-report.md.
+ * Passed cases are recorded in composeApp/witness-ledger.txt (kept in git). When a case or the work it
+ * checks changes, bump its [WitnessCase.version] and it comes up again. Reports go to build/witness/.
  */
 fun main(args: Array<String>) {
-    val only = args.firstOrNull()?.takeIf { it.isNotBlank() }
-    val cases = WITNESS_CASES.filter { only == null || it.id == only }
-    require(cases.isNotEmpty()) { "No witness case '$only'. Ids: ${WITNESS_CASES.joinToString { it.id }}" }
+    val only = args.getOrNull(0)?.takeIf { it.isNotBlank() }
+    val all = args.getOrNull(1) == "true"
+    val ledger = Ledger(File(System.getProperty("witness.ledger") ?: "witness-ledger.txt"))
+    val cases = when {
+        only != null -> WITNESS_CASES.filter { it.id == only }
+        all -> WITNESS_CASES
+        else -> WITNESS_CASES.filter { !ledger.hasPassed(it) }
+    }
+    if (only != null) require(cases.isNotEmpty()) { "No witness case '$only'. Ids: ${WITNESS_CASES.joinToString { it.id }}" }
+    if (cases.isEmpty()) {
+        println("Every witness case has passed; nothing new to watch. Use -Pall=true to run them all again.")
+        return
+    }
+    val skipped = WITNESS_CASES.size - cases.size
+    println("Witness: running ${cases.size} case(s)" + if (skipped > 0) ", skipping $skipped already passed" else "")
     // cases change settings for real (frame, captions); put the developer's own back afterwards
     val saved = SETTING_KEYS.associateWith { loadSetting(it) }
     Runtime.getRuntime().addShutdownHook(Thread { saved.forEach { (k, v) -> saveSetting(k, v ?: "") } })
@@ -69,7 +83,32 @@ fun main(args: Array<String>) {
             onCloseRequest = ::exitApplication,
             title = "Witness Tests: toki pona translator",
             state = rememberWindowState(width = 1100.dp, height = 900.dp),
-        ) { WitnessHarness(cases, onDone = ::exitApplication) }
+        ) { WitnessHarness(cases, ledger, skipped, onDone = ::exitApplication) }
+    }
+}
+
+/**
+ * Which cases have passed, and at which version: one `id=version` line each. A case runs again when it
+ * isn't listed, or is listed at an older version than the code's.
+ */
+private class Ledger(private val file: File) {
+    private val passed = LinkedHashMap<String, Int>().apply {
+        if (file.exists()) file.readLines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+            .forEach { put(it.substringBefore('=').trim(), it.substringAfter('=').trim().toIntOrNull() ?: 0) }
+    }
+
+    fun hasPassed(case: WitnessCase) = passed[case.id] == case.version
+
+    /** A pass records the case at its current version; a fail clears it so it runs next time. */
+    fun record(case: WitnessCase, pass: Boolean) {
+        if (pass) passed[case.id] = case.version else passed.remove(case.id)
+        file.parentFile?.mkdirs()
+        file.writeText(
+            "# Witness Tests that have passed, as id=version. Delete a line (or bump the case's version)\n" +
+                "# to watch it again. Updated automatically by ./gradlew :composeApp:witness\n" +
+                passed.entries.joinToString("") { "${it.key}=${it.value}\n" },
+        )
     }
 }
 
@@ -82,6 +121,8 @@ class WitnessCase(
     val id: String,
     val title: String,
     val watchFor: List<String>,
+    /** Bump when the case or the behaviour it checks changes, so a past pass no longer counts. */
+    val version: Int = 1,
     val script: suspend WitnessScope.() -> Unit,
 )
 
@@ -111,6 +152,13 @@ class WitnessScope(val vm: TranslatorViewModel, private val narrate: (String) ->
 
     suspend fun waitForTranslation() = waitFor { vm.state.value.result != null }
 }
+
+private val LONG_TOKI_PONA = listOf(
+    "jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.",
+    "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi. mi tawa tomo mani.",
+    "tenpo pini la mi moku e kili lon tomo. jan pona mi li pona mute. kon sina li ike.",
+    "jan pi kama sona li lukin e sitelen tawa. mi pilin pona tan sina. tenpo suno kama la mi kama.",
+).joinToString("\n")
 
 private const val LONG_ENGLISH =
     "My love, I made you a new app. It turns English into toki pona and draws it as pictures. " +
@@ -236,6 +284,35 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         pause(2000)
     },
     WitnessCase(
+        "longtap", "Tapping layouts on a long text",
+        listOf(
+            "Every layout change appears the instant it happens, even late in a long text.",
+            "Only the changed sentence redraws; the rest of the page holds still.",
+            "The animated bar never stutters, and Copy afterwards finishes quickly.",
+        ),
+    ) {
+        say("Pasting a long text")
+        paste(LONG_TOKI_PONA)
+        waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1200)
+        val doc = vm.state.value.ssDoc
+        val keys = doc?.sentences?.flatten()?.filter { it.count > 1 }?.map { it.key }.orEmpty()
+        for (key in listOfNotNull(keys.firstOrNull(), keys.getOrNull(keys.size / 2), keys.lastOrNull()).distinct()) {
+            val count = doc?.variantCount(key) ?: 1
+            for (v in 1 until minOf(count, 5)) {
+                say("Sentence ${key.second + 1} of line ${key.first + 1}: layout ${v + 1} of $count")
+                vm.ssChoices[key] = v
+                pause(500)
+            }
+        }
+        say("Pressing Copy: drawings are reused, so this should be quick")
+        vm.requestExport(copy = true)
+        waitFor(30_000) { !vm.state.value.exporting }
+        say("Export finished: ${vm.state.value.status}")
+        pause(1500)
+    },
+    WitnessCase(
         "gallery", "Rendering gallery",
         listOf(
             "Names sit in cartouches, filled to the border with even padding.",
@@ -269,7 +346,7 @@ private class Result(val case: WitnessCase) {
 }
 
 @Composable
-private fun WitnessHarness(cases: List<WitnessCase>, onDone: () -> Unit) {
+private fun WitnessHarness(cases: List<WitnessCase>, ledger: Ledger, skipped: Int, onDone: () -> Unit) {
     val results = remember { mutableStateListOf(*cases.map { Result(it) }.toTypedArray()) }
     var index by remember { mutableIntStateOf(0) }
     var run by remember { mutableIntStateOf(0) }        // bump to replay the current case
@@ -294,6 +371,12 @@ private fun WitnessHarness(cases: List<WitnessCase>, onDone: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Witness Tests", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                if (skipped > 0) {
+                    Text(
+                        "$skipped already-passed case(s) skipped. Run with -Pall=true to watch everything.",
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0A8C0),
+                    )
+                }
                 // Heartbeat: an indeterminate bar animates every frame. If the UI thread blocks, it freezes.
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(
@@ -332,8 +415,8 @@ private fun WitnessHarness(cases: List<WitnessCase>, onDone: () -> Unit) {
                         label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(enabled = finished, onClick = { current.verdict = Verdict.PASS; advance() }) { Text("Pass") }
-                        Button(enabled = finished, onClick = { current.verdict = Verdict.FAIL; advance() }) { Text("Fail") }
+                        Button(enabled = finished, onClick = { current.verdict = Verdict.PASS; ledger.record(current.case, true); advance() }) { Text("Pass") }
+                        Button(enabled = finished, onClick = { current.verdict = Verdict.FAIL; ledger.record(current.case, false); advance() }) { Text("Fail") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = started && !running, onClick = { run++; finished = false }) { Text("Replay") }
