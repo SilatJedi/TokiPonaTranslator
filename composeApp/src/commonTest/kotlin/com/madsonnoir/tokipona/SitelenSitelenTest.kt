@@ -1,6 +1,7 @@
 package com.madsonnoir.tokipona
 
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PartKind
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsLayoutEngine
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsParser
@@ -39,7 +40,7 @@ class SitelenSitelenTest {
     @Test fun unknownWordsAreReported() {
         val parser = SsParser(words)
         parser.parse("mi olin e xyz.")
-        assertTrue("xyz" in parser.warnings)
+        assertTrue(ParseNote.SpelledOut("xyz") in parser.warnings)
     }
 
     @Test fun rendererEmitsLiRectangle() {
@@ -81,7 +82,7 @@ class SitelenSitelenTest {
         val p = SsParser(words)
         val s = p.parse("jan Tina li pona.").single()
         assertEquals(listOf("te", "na"), s.parts.first().parts!!.single { it.separator == "cartouche" }.tokens)
-        assertTrue(p.warnings.any { it.startsWith("ti") })
+        assertTrue(p.warnings.any { it is ParseNote.SyllableSwapped && it.from.startsWith("ti") })
     }
 
     @Test fun nameInsideObjectStaysInOneContainer() {

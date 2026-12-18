@@ -1,6 +1,7 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -316,7 +317,7 @@ fun SitelenSitelenView(
                 }
             }
         }
-        val clouded = doc?.warnings.orEmpty().filter { "→" !in it }.distinct()
+        val clouded = doc?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
         if (clouded.isNotEmpty()) {
             Text(
                 "spelled out in a cloud (no glyph): ${clouded.joinToString(", ")}",

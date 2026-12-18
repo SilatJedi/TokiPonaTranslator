@@ -39,9 +39,9 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         }
     }
 
-    /** Full pipeline: toki pona text -> picture. Unknown words are listed in the second value. */
+    /** Full pipeline: toki pona text -> picture. What the parser changed is listed in the second value. */
     /** [minGlyph]: smallest allowed word glyph height as a fraction of the largest (see [layoutSentence]). */
-    fun picture(tokiPona: String, minGlyph: Double = MIN_GLYPH, config: RenderConfig = RenderConfig.DEFAULT): Pair<SsPicture?, List<String>> {
+    fun picture(tokiPona: String, minGlyph: Double = MIN_GLYPH, config: RenderConfig = RenderConfig.DEFAULT): Pair<SsPicture?, List<ParseNote>> {
         val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
         val engine = SsLayoutEngine()
         val sentences = parser.parse(tokiPona)
@@ -58,7 +58,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     fun document(tokiPona: String, minGlyph: Double = MIN_GLYPH, config: RenderConfig = RenderConfig.DEFAULT): SsDocument {
         val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
         val engine = SsLayoutEngine()
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<ParseNote>()
         val paras = tokiPona.lines().filter { it.isNotBlank() }.map { line ->
             val sentences = parser.parse(line)
             warnings += parser.warnings
@@ -74,7 +74,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     }
 
     /** Default layout of every sentence, one list of pictures per line of [tokiPona]. */
-    fun paragraphs(tokiPona: String, minGlyph: Double = MIN_GLYPH): Pair<List<List<SsSentencePic>>, List<String>> {
+    fun paragraphs(tokiPona: String, minGlyph: Double = MIN_GLYPH): Pair<List<List<SsSentencePic>>, List<ParseNote>> {
         val doc = document(tokiPona, minGlyph)
         return doc.paragraphs(emptyMap()) to doc.warnings
     }
@@ -119,7 +119,7 @@ data class SsSentencePic(
 class SsDocument(
     val glyphs: SsGlyphs,
     val sentences: List<List<SsSentenceVariants>>,
-    val warnings: List<String>,
+    val warnings: List<ParseNote>,
     val config: RenderConfig = RenderConfig.DEFAULT,
 ) {
     val isEmpty get() = sentences.isEmpty()

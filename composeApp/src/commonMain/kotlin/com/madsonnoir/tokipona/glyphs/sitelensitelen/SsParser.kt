@@ -10,6 +10,16 @@ enum class PartKind { SUBJECT, OBJECT_MARKER, PREP_PHRASE, ADDRESS, INTERJECTION
 /** Marks a word with no glyph; it becomes syllables in a "cloud" container. */
 internal const val CLOUD_MARK = "~"
 
+/** Something the parser changed or couldn't draw as written, for the UI to report. */
+sealed class ParseNote {
+    /** [word] has no glyph, so it's spelled out in syllables inside a cloud. */
+    data class SpelledOut(val word: String) : ParseNote()
+    /** A name or spelled word used a syllable toki pona doesn't allow (ti, ji, wo, wu); [to] replaced it. */
+    data class SyllableSwapped(val from: String, val to: String) : ParseNote()
+    /** A piece of a name or spelled word that isn't a toki pona syllable at all, so it was left out. */
+    data class SyllableDropped(val syllable: String) : ParseNote()
+}
+
 /**
  * One part of a sentence. [separator] is the container: "li", "e", "o", "lon", "pi", "cartouche" (a name),
  * "cloud" (a word with no glyph, spelled out)...
@@ -41,7 +51,7 @@ class SsParser(private val allowedWords: Set<String>) {
     }
 
     /** Words the parser dropped because no glyph exists for them. */
-    val warnings = mutableListOf<String>()
+    val warnings = mutableListOf<ParseNote>()
 
     fun parse(text: String): List<SsSentence> {
         warnings.clear()
@@ -217,7 +227,7 @@ class SsParser(private val allowedWords: Set<String>) {
             if (token == "'Name'") { addToken(token); continue }
             if (lower !in allowedWords) {
                 // no glyph for this word: spell it with syllable glyphs in a cloud (see postprocess step 2)
-                if (lower.any { it.isLetter() }) { warnings += lower; addToken(CLOUD_MARK + lower) }
+                if (lower.any { it.isLetter() }) { warnings += ParseNote.SpelledOut(lower); addToken(CLOUD_MARK + lower) }
                 continue
             }
             addToken(lower)
@@ -244,8 +254,8 @@ class SsParser(private val allowedWords: Set<String>) {
             val syl = chars.subList(i, i + len).joinToString("")
             when {
                 syl in allowedSyllables -> out += syl
-                nearestSyllable(syl) != null -> { out += nearestSyllable(syl)!!; warnings += "$syl→${nearestSyllable(syl)}" }
-                else -> warnings += syl
+                nearestSyllable(syl) != null -> { val to = nearestSyllable(syl)!!; out += to; warnings += ParseNote.SyllableSwapped(syl, to) }
+                else -> warnings += ParseNote.SyllableDropped(syl)
             }
             i += len
             if (first in vowels && chars.size - (i - len) == 2) break
