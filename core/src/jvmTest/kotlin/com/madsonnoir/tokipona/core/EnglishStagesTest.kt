@@ -59,4 +59,11 @@ class EnglishStagesTest {
         assertEquals("mute", EnglishVocabulary.number(20))
         assertTrue("eat" in EnglishVocabulary.stems("eating"))
     }
+
+    @Test
+    fun normalizeSpacesKeepsLineBreaksAndPlainText() {
+        assertEquals("mi olin\ne sina", normalizeSpaces("mi\u2008olin\ne\u00A0sina"))
+        assertEquals("plain text", normalizeSpaces("plain text"))
+        assertEquals("ab", normalizeSpaces("a\u200Bb"))
+    }
 }

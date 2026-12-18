@@ -35,6 +35,7 @@ class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
 
     /** Line breaks are kept: each line is translated on its own (they become column breaks in sitelen sitelen). */
     fun translate(text: String): Translation {
+        @Suppress("NAME_SHADOWING") val text = normalizeSpaces(text)
         val lines = text.lines().filter { it.isNotBlank() }
         if (lines.size <= 1) return translateLine(text)
         val parts = lines.map { translateLine(it) }

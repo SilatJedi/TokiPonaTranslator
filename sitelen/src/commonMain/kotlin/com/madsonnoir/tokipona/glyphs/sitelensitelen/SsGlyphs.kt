@@ -1,5 +1,7 @@
 package com.madsonnoir.tokipona.glyphs.sitelensitelen
 
+import com.madsonnoir.tokipona.core.normalizeSpaces
+
 /**
  * The sitelen sitelen sprite: every word glyph, syllable glyph, container and punctuation mark
  * as path data. Loaded from composeResources/files/sitelen_sitelen.txt.
@@ -59,7 +61,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
         val engine = SsLayoutEngine()
         val warnings = mutableListOf<ParseNote>()
-        val paras = tokiPona.lines().filter { it.isNotBlank() }.map { line ->
+        val paras = normalizeSpaces(tokiPona).lines().filter { it.isNotBlank() }.map { line ->
             val sentences = parser.parse(line)
             warnings += parser.warnings
             val texts = sentenceTexts(line)

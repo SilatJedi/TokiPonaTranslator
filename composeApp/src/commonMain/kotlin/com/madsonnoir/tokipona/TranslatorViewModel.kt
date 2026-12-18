@@ -7,6 +7,7 @@ import com.madsonnoir.tokipona.core.Dictionary
 import com.madsonnoir.tokipona.core.EnglishToTokiPona
 import com.madsonnoir.tokipona.core.LanguageGuess
 import com.madsonnoir.tokipona.core.TokiPonaToEnglish
+import com.madsonnoir.tokipona.core.normalizeSpaces
 import com.madsonnoir.tokipona.core.Translation
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.SitelenPona
@@ -230,7 +231,8 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         val result: Translation?, val tokiPona: String, val originalEnglish: Map<String, String>,
     )
 
-    private fun translate(input: String, direction: Direction): Translated {
+    private fun translate(rawInput: String, direction: Direction): Translated {
+        val input = normalizeSpaces(rawInput) // pasted text can carry no-break or zero-width spaces
         // A pasted glyph message is always toki pona, whatever the toggle says.
         val hasGlyphs = SitelenPona.containsGlyphs(input)
         // Translate in the direction the text is actually written in, whatever the toggle says.
