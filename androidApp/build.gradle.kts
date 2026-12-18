@@ -8,7 +8,10 @@ plugins {
 
 android {
     namespace = "com.madsonnoir.tokipona"
-    compileSdk = 37
+    // 37.1: the Compose 1.13 Android libraries require it
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "com.madsonnoir.tokipona"
         minSdk = 26

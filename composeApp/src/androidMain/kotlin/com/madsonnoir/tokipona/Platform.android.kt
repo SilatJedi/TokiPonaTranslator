@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.core.content.edit
 import java.io.File
 
 @SuppressLint("StaticFieldLeak")
@@ -67,4 +68,4 @@ actual fun copyImage(png: ByteArray, caption: String): String {
 
 private val prefs get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
 actual fun loadSetting(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
-actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit().putString(key, value).apply() } }
+actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit { putString(key, value) } } }

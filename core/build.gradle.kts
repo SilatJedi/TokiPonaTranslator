@@ -10,7 +10,10 @@ plugins {
 kotlin {
     android {
         namespace = "com.madsonnoir.tokipona.core"
-        compileSdk = 37
+        // 37.1: the Compose 1.13 Android libraries require it
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }

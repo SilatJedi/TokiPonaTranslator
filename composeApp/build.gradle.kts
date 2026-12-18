@@ -13,7 +13,10 @@ kotlin {
     // Android library: the app itself (MainActivity, manifest) is in :androidApp
     android {
         namespace = "com.madsonnoir.tokipona.shared"
-        compileSdk = 37
+        // 37.1: the Compose 1.13 Android libraries require it
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
         androidResources { enable = true } // Compose resources (fonts, glyph data, dictionary) ship as Android resources
@@ -54,15 +57,15 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
         }
+        // Compose's desktop artifacts (pulled in by commonMain's ui/foundation) now carry every OS's native
+        // binaries; packaging drops the ones a target doesn't need, so no compose.desktop.currentOs here
         desktopMain.dependencies {
-            implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
         }
         // UI tests: ./gradlew :composeApp:desktopTest (headless, on the JVM)
         getByName("desktopTest") {
             dependencies {
                 implementation(libs.compose.ui.test.junit4)
-                implementation(compose.desktop.currentOs)
             }
         }
     }
