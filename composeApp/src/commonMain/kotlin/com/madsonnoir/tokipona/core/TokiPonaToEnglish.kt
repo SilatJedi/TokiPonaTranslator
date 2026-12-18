@@ -90,9 +90,9 @@ class TokiPonaToEnglish {
             val punct = chunk.takeLastWhile { it in ".!?:;" }
             val words = tokenize(chunk.dropLast(punct.length))
             if (words.isEmpty()) return@forEach
-            currentNames = words.filter { isName(it) }.toSet()
+            val names = words.filter { isName(it) }.toSet()
             words.filter { !isName(it) && !Lexicon.isWord(it) }.forEach { if (it !in unknown) unknown += it }
-            var sentence = translateSentence(words)
+            var sentence = translateSentence(words, names)
             if ('?' in punct && !sentence.endsWith("?")) sentence = sentence.trimEnd('.', '!') + "?"
             if ('!' in punct && sentence.endsWith(".")) sentence = sentence.dropLast(1) + "!"
             outSentences += sentence
@@ -122,7 +122,8 @@ class TokiPonaToEnglish {
 
     // ---------------------------------------------------------------- sentences
 
-    private fun translateSentence(input: List<String>): String {
+    /** [names]: names in this sentence, so they keep their capital letter mid-sentence. */
+    private fun translateSentence(input: List<String>, names: Set<String>): String {
         var words = input
         var exclaim = false
         while (words.size > 1 && words.last() == "a") { words = words.dropLast(1); exclaim = true }
@@ -139,15 +140,15 @@ class TokiPonaToEnglish {
             val ctxKey = ctx.joinToString(" ")
             val ctxEn = laIdioms[ctxKey] ?: when {
                 "li" in ctx || (ctx.first() in setOf("mi", "sina") && ctx.size > 1) ->
-                    "If " + lowerFirst(clause(ctx))
+                    "If " + lowerFirst(clause(ctx, names), names)
                 ctx.first() == "tenpo" -> "At the time of " + np(ctx, Role.OBJECT)
                 else -> "As for " + np(ctx, Role.OBJECT)
             }
             // nested "la": recurse so "A la B la C" still works
-            val mainEn = translateSentence(main).trimEnd('.', '!', '?')
-            "$ctxEn, ${lowerFirst(mainEn)}"
+            val mainEn = translateSentence(main, names).trimEnd('.', '!', '?')
+            "$ctxEn, ${lowerFirst(mainEn, names)}"
         } else {
-            clause(words)
+            clause(words, names)
         }
         val trimmed = result.trimEnd('.', '!', '?')
         val endsAsQuestion = result.endsWith("?") || "seme" in words
@@ -182,16 +183,14 @@ class TokiPonaToEnglish {
         return English.capitalize("$subj $verb $very$adj")
     }
 
-    /** Names seen in the sentence being translated, so they keep their capital letter. */
-    private var currentNames: Set<String> = emptySet()
-
-    private fun lowerFirst(s: String): String {
+    /** Lower-cases the first letter, except for "I" and the sentence's [names]. */
+    private fun lowerFirst(s: String, names: Set<String>): String {
         val first = s.substringBefore(' ').trimEnd(',', '.', '!', '?')
-        return if (first == "I" || s.startsWith("I'") || first in currentNames) s
+        return if (first == "I" || s.startsWith("I'") || first in names) s
         else s.replaceFirstChar { it.lowercaseChar() }
     }
 
-    private fun clause(words: List<String>): String {
+    private fun clause(words: List<String>, names: Set<String> = emptySet()): String {
         if (words.isEmpty()) return ""
 
         // Vocative / imperative with "o"
@@ -201,8 +200,8 @@ class TokiPonaToEnglish {
             val rest = words.subList(oIdx + 1, words.size)
             if (rest.isEmpty()) return "Hey $addressee!"
             val isStatement = "li" in rest || (rest.first() in setOf("mi", "sina") && rest.size > 1)
-            val body = if (isStatement) clause(rest).trimEnd('.') else imperative(rest)
-            return "$addressee, ${lowerFirst(body)}"
+            val body = if (isStatement) clause(rest, names).trimEnd('.') else imperative(rest)
+            return "$addressee, ${lowerFirst(body, names)}"
         }
         if (oIdx == 0) return imperative(words.drop(1))
 

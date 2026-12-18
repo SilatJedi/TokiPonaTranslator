@@ -24,8 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
@@ -70,10 +68,6 @@ data class UiState(
 class TranslatorViewModel : ViewModel() {
     private val tpToEn = TokiPonaToEnglish()
     private val enToTp = EnglishToTokiPona()
-    /** Separate instance for caption back-translation, which runs during drawing and export. */
-    private val captionTranslator = TokiPonaToEnglish()
-    /** The translators keep per-call state, so only one translation runs at a time. */
-    private val translating = Mutex()
 
     private val _state = MutableStateFlow(
         UiState(
@@ -150,7 +144,7 @@ class TranslatorViewModel : ViewModel() {
 
     /** English caption for one toki pona sentence: the user's own English if they wrote it, else a translation. */
     fun englishCaption(tokiPona: String): String =
-        originalEnglish[captionKey(tokiPona)] ?: captionTranslator.translate(tokiPona).output
+        originalEnglish[captionKey(tokiPona)] ?: tpToEn.translate(tokiPona).output
 
     /** Text to send or copy: exactly the Latin in the Latin view; otherwise sitelen pona, plus Latin if asked. */
     fun messageToSend(): String {
@@ -204,7 +198,7 @@ class TranslatorViewModel : ViewModel() {
         val direction = _state.value.direction
         translateJob = viewModelScope.launch {
             if (delayMs > 0) delay(delayMs)
-            val t = withContext(Dispatchers.Default) { translating.withLock { translate(input, direction) } }
+            val t = withContext(Dispatchers.Default) { translate(input, direction) }
             val previousTokiPona = _state.value.tokiPona
             originalEnglish = t.originalEnglish
             _state.update {

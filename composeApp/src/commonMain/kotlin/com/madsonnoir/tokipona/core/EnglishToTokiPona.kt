@@ -306,8 +306,6 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
 
     // ------------------------------------------------------------------ sentence level
 
-    private var rewritingSense = false
-    private var lookingAt = false
 
     /**
      * Sense verbs have no toki pona verb: you say what the smell / taste / sound of something is.
@@ -317,7 +315,10 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
      *  - "I smell X"           -> "I feel the smell of X"   ("mi pilin e kon pi telo wawa")
      * Same for taste (pilin uta) and sound (kalama).
      */
-    private fun senseRewrite(text: String): String? {
+    /** A rewritten sentence; [looking] = it was "S looks X", so the toki pona gets "lukin" at the end. */
+    private class SenseRewrite(val text: String, val looking: Boolean = false)
+
+    private fun senseRewrite(text: String): SenseRewrite? {
         // "you look tired" -> "you are tired" + lukin ("sina wile lape lukin"); "you seem happy" -> plain "is"
         LOOK_SEEM_RE.find(text)?.let { lm ->
             val (subj, verb, rest) = lm.destructured
@@ -327,8 +328,7 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
                 return null
             val be = when { verb.endsWith("ed") -> if (sw.last() in setOf("you", "we", "they")) "were" else "was"
                 sw.last() == "i" -> "am"; sw.last() in setOf("you", "we", "they") -> "are"; else -> "is" }
-            if (verb.lowercase().startsWith("look")) lookingAt = true
-            return "$subj $be $rest"
+            return SenseRewrite("$subj $be $rest", looking = verb.lowercase().startsWith("look"))
         }
         val m = SENSE_VERB_RE
             .find(text) ?: return null
@@ -365,24 +365,27 @@ class EnglishToTokiPona(private val customNames: Map<String, String> = emptyMap(
             isAdj(first!!) || first in setOf("so", "very", "really", "too", "kind", "pretty") -> "${of(noun)} $be $rest"
             sl in setOf("i", "we", "you", "they") && noun != "sound" -> "$subj ${if (pastTense) "felt" else "feel"} the $noun of $rest"
             else -> null
-        }
+        }?.let(::SenseRewrite)
     }
 
-    private fun translateSentence(raw: String, question: Boolean, exclaim: Boolean, unknown: MutableList<String>): String {
+    /** [rewritten]: this sentence already came out of [senseRewrite], so don't rewrite it again. */
+    private fun translateSentence(
+        raw: String,
+        question: Boolean,
+        exclaim: Boolean,
+        unknown: MutableList<String>,
+        rewritten: Boolean = false,
+    ): String {
         val expanded = expandContractions(raw)
         val key = expanded.lowercase().replace(NON_WORD_RE, " ").replace(WHITESPACE_RE, " ").trim()
         sentenceIdioms[key]?.let { return it }
 
         // "you smell bad" -> "your smell is bad" -> "kon sina li ike" (toki pona says it with a noun)
-        if (!rewritingSense) senseRewrite(expanded.trim())?.let { rewritten ->
-            rewritingSense = true
-            val looking = lookingAt
-            try {
-                val out = translateSentence(rewritten, question, exclaim, unknown)
-                // "looks" = "is ... to the eye": put lukin after the description, before the end mark
-                val body = out.trimEnd('.', '!', '?')
-                return if (!looking || body.endsWith(" lukin")) out else "$body lukin" + out.substring(body.length)
-            } finally { rewritingSense = false; lookingAt = false }
+        if (!rewritten) senseRewrite(expanded.trim())?.let { r ->
+            val out = translateSentence(r.text, question, exclaim, unknown, rewritten = true)
+            // "looks" = "is ... to the eye": put lukin after the description, before the end mark
+            val body = out.trimEnd('.', '!', '?')
+            return if (!r.looking || body.endsWith(" lukin")) out else "$body lukin" + out.substring(body.length)
         }
 
         // "hello honey", "hi, how are you?", "good morning my love": greeting + pet name or + sentence
