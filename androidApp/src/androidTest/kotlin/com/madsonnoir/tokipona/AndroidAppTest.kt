@@ -1,0 +1,88 @@
+package com.madsonnoir.tokipona
+
+import android.content.Context
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.madsonnoir.tokipona.glyphs.GlyphStyle
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The real app on a real Android device or emulator, with the real platform code: the parts the desktop UI
+ * tests can't reach. Run with `./gradlew :androidApp:connectedDebugAndroidTest`; CI runs it on an emulator.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class AndroidAppTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    /** A cold emulator is slow: loading the dictionary and glyphs the first time can take a while. */
+    private val timeoutMs = 30_000L
+
+    private val prefs get() = InstrumentationRegistry.getInstrumentation().targetContext
+        .getSharedPreferences("tokipona", Context.MODE_PRIVATE)
+
+    @Before
+    fun startWithDefaultSettings() {
+        prefs.edit().clear().commit()
+    }
+
+    private fun awaitTag(tag: String) =
+        rule.waitUntil(timeoutMillis = timeoutMs) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+
+    /** Types the same short message every test starts from and waits for its translation. */
+    private fun translateILoveYou() {
+        rule.onNodeWithTag(UiTags.INPUT).performTextReplacement("I love you.")
+        rule.waitUntil(timeoutMillis = timeoutMs) {
+            rule.onAllNodes(hasTestTag(UiTags.OUTPUT) and hasText("mi olin e sina.")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun translatesWithTheDictionaryFromAndroidResources() {
+        translateILoveYou()
+    }
+
+    @Test
+    fun sitelenSitelenGlyphDataLoads() {
+        translateILoveYou()
+        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+    }
+
+    @Test
+    fun copyingThePictureGoesThroughTheFileProvider() {
+        translateILoveYou()
+        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        rule.onNodeWithTag(UiTags.COPY).performScrollTo().performClick()
+        // only reaches this status if the FileProvider (manifest entry + file_paths.xml) is wired up
+        rule.waitUntil(timeoutMillis = timeoutMs) {
+            rule.onAllNodes(hasTestTag(UiTags.STATUS) and hasText("Picture copied", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun choicesAreSavedToSharedPreferences() {
+        translateILoveYou()
+        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.PAPER_A4)
+        rule.onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("A4", prefs.getString("ssPaper", null))
+        assertEquals("FULL_PAGE", prefs.getString("ssFrame", null))
+    }
+}

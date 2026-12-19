@@ -18,6 +18,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
+        // device tests: ./gradlew :androidApp:connectedDebugAndroidTest (needs an emulator or a phone)
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,4 +30,9 @@ android {
 dependencies {
     implementation(project(":composeApp"))
     implementation(libs.androidx.activity.compose)
+
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest) // lets the test rule start a Compose activity
 }
