@@ -17,6 +17,9 @@ expect fun shareImage(png: ByteArray, caption: String): String
 /** Puts the PNG on the system clipboard (with [caption] as a text fallback where supported). */
 expect fun copyImage(png: ByteArray, caption: String): String
 
+/** Puts [text] on the system clipboard. Returns a short status line. */
+expect fun copyText(text: String): String
+
 /** Small persistent key/value settings (SharedPreferences / java.util.prefs / NSUserDefaults). */
 expect fun loadSetting(key: String): String?
 expect fun saveSetting(key: String, value: String)
@@ -35,6 +38,9 @@ interface PlatformServices {
     /** Puts [png] on the clipboard ([caption] as a text fallback where supported); returns a status line. */
     fun copyImage(png: ByteArray, caption: String): String
 
+    /** Puts [text] on the clipboard; returns a status line. */
+    fun copyText(text: String): String
+
     fun loadSetting(key: String): String?
 
     fun saveSetting(key: String, value: String)
@@ -47,6 +53,8 @@ object SystemPlatform : PlatformServices {
     override fun shareImage(png: ByteArray, caption: String) = com.madsonnoir.tokipona.shareImage(png, caption)
 
     override fun copyImage(png: ByteArray, caption: String) = com.madsonnoir.tokipona.copyImage(png, caption)
+
+    override fun copyText(text: String) = com.madsonnoir.tokipona.copyText(text)
 
     override fun loadSetting(key: String) = com.madsonnoir.tokipona.loadSetting(key)
 

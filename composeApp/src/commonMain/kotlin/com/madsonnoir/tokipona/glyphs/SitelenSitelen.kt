@@ -243,6 +243,7 @@ fun SitelenSitelenView(
     onCaptionsChange: (latin: Boolean, pona: Boolean, english: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     paper: PaperSize = PaperSize.LETTER,
+    onPaperChange: (PaperSize) -> Unit = {},
 ) {
     val pages = rememberSsPages(doc, choices, paper, captions)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -253,6 +254,10 @@ fun SitelenSitelenView(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(frame == SsFrame.FIT, { onFrameChange(SsFrame.FIT) }, { Text("Fit to message") }, Modifier.testTag(UiTags.FRAME_FIT))
                     FilterChip(frame == SsFrame.FULL_PAGE, { onFrameChange(SsFrame.FULL_PAGE) }, { Text("Full page") }, Modifier.testTag(UiTags.FRAME_FULL))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(paper == PaperSize.LETTER, { onPaperChange(PaperSize.LETTER) }, { Text("Letter") }, Modifier.testTag(UiTags.PAPER_LETTER))
+                    FilterChip(paper == PaperSize.A4, { onPaperChange(PaperSize.A4) }, { Text("A4") }, Modifier.testTag(UiTags.PAPER_A4))
                 }
                 val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
                 Text("Under each sentence:", style = MaterialTheme.typography.bodySmall)

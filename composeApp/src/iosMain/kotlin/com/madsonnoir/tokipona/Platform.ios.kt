@@ -51,5 +51,10 @@ actual fun copyImage(png: ByteArray, caption: String): String {
     return "Picture copied - paste it into Messages"
 }
 
+actual fun copyText(text: String): String {
+    UIPasteboard.generalPasteboard.string = text
+    return "Copied"
+}
+
 actual fun loadSetting(key: String): String? = platform.Foundation.NSUserDefaults.standardUserDefaults.stringForKey(key)
 actual fun saveSetting(key: String, value: String) { platform.Foundation.NSUserDefaults.standardUserDefaults.setObject(value, key) }

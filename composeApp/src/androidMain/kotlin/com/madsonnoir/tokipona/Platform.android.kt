@@ -66,6 +66,12 @@ actual fun copyImage(png: ByteArray, caption: String): String {
     return "Picture copied (some apps only accept pictures through Send)"
 }
 
+actual fun copyText(text: String): String {
+    val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText("toki pona", text))
+    return "Copied"
+}
+
 private val prefs get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
 actual fun loadSetting(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
 actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit { putString(key, value) } } }

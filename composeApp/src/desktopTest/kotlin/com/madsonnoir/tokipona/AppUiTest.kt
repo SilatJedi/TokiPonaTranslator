@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -224,5 +225,38 @@ class AppUiTest {
             "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi. mi tawa tomo mani.",
             "tenpo pini la mi moku e kili lon tomo. jan pona mi li pona mute. kon sina li ike.",
         ).joinToString("\n")
+    }
+
+    @Test
+    fun copyInTheLatinViewPutsExactlyTheTextOnTheClipboard() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.COPY).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
+        val copied = platform.sent.single()
+        assertEquals(FakePlatform.Kind.COPIED_TEXT, copied.kind)
+        assertEquals("mi olin e sina.", copied.text)
+        assertEquals("Copied", vm.state.value.status)
+    }
+
+    @Test
+    fun a4PaperReflowsThePageAndIsRemembered() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.PAPER_A4)
+        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick() // the whole sheet, so its shape shows the paper
+        val letter = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
+        onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) {
+            val a4 = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
+            a4.height.toFloat() / a4.width > letter.height.toFloat() / letter.width // A4 is a taller, narrower sheet
+        }
+        assertEquals(PaperSize.A4, vm.state.value.paper)
+        assertEquals("A4", platform.settings["ssPaper"])
+        assertEquals(PaperSize.A4, TranslatorViewModel(platform).state.value.paper) // remembered on the next launch
     }
 }

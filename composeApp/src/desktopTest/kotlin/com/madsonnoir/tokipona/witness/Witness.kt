@@ -41,6 +41,7 @@ import com.madsonnoir.tokipona.TranslatorViewModel
 import com.madsonnoir.tokipona.loadSetting
 import com.madsonnoir.tokipona.saveSetting
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import kotlinx.coroutines.delay
 import java.io.File
@@ -112,7 +113,7 @@ private class Ledger(private val file: File) {
     }
 }
 
-private val SETTING_KEYS = listOf("ssFrame", "capLatin", "capPona", "capEnglish")
+private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "capLatin", "capPona", "capEnglish")
 
 // ------------------------------------------------------------------ cases
 
@@ -246,18 +247,22 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         pause(2000)
     },
     WitnessCase(
-        "options", "Frame and caption toggles",
+        "options", "Frame, paper and caption toggles",
         listOf(
-            "Fit to message crops tightly; Full page shows the whole Letter sheet.",
+            "Fit to message crops tightly; Full page shows the whole sheet.",
+            "A4 makes the full page slightly taller and narrower than Letter; the drawings re-flow to fit.",
             "Captions appear and disappear under each sentence, centered, without overlapping the drawing.",
             "English captions show the original English you typed.",
         ),
+        version = 2,
     ) {
         type("I love you. You smell bad.", cps = 30)
         waitForTranslation()
         vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
         waitFor { vm.state.value.ssDoc != null }; pause(1000)
         say("Full page"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(1500)
+        say("A4 paper"); vm.onPaperChange(PaperSize.A4); pause(1500)
+        say("Letter paper"); vm.onPaperChange(PaperSize.LETTER); pause(1500)
         say("Fit to message"); vm.onFrameChange(SsFrame.FIT); pause(1500)
         say("Latin captions"); vm.onCaptionsChange(latin = true, pona = false, english = false); pause(1500)
         say("+ sitelen pona captions"); vm.onCaptionsChange(latin = true, pona = true, english = false); pause(1500)

@@ -5,9 +5,6 @@ import kotlin.math.min
 /** Standard printer paper, in inches. Pages are portrait. */
 enum class PaperSize(val widthIn: Double, val heightIn: Double) {
     LETTER(8.5, 11.0),
-
-    /** Not offered in the app yet (everything prints on Letter); kept for a future paper-size choice. */
-    @Suppress("unused")
     A4(8.27, 11.69),
 }
 

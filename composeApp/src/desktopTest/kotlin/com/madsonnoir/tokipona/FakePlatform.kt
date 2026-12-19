@@ -8,7 +8,7 @@ class FakePlatform(
     /** When set, every share/copy throws this, as a failing share sheet or clipboard would. */
     private val failure: Throwable? = null,
 ) : PlatformServices {
-    enum class Kind { TEXT, IMAGE, COPIED_IMAGE }
+    enum class Kind { TEXT, IMAGE, COPIED_IMAGE, COPIED_TEXT }
 
     class Sent(val kind: Kind, val text: String, val png: ByteArray?)
 
@@ -20,6 +20,8 @@ class FakePlatform(
     override fun shareImage(png: ByteArray, caption: String) = record(Kind.IMAGE, caption, png, "Shared image")
 
     override fun copyImage(png: ByteArray, caption: String) = record(Kind.COPIED_IMAGE, caption, png, "Copied image")
+
+    override fun copyText(text: String) = record(Kind.COPIED_TEXT, text, null, "Copied")
 
     override fun loadSetting(key: String): String? = settings[key]
 

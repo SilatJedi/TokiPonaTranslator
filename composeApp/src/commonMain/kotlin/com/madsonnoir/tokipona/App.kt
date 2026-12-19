@@ -38,9 +38,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextMeasurer
@@ -52,7 +50,6 @@ import com.madsonnoir.tokipona.glyphs.SitelenPonaImage
 import com.madsonnoir.tokipona.glyphs.SitelenSitelen
 import com.madsonnoir.tokipona.glyphs.SsCaptions
 import com.madsonnoir.tokipona.glyphs.rememberSitelenPonaFont
-import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.ssLayout
 
 private val Scheme = darkColorScheme(
@@ -69,7 +66,6 @@ fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }) {
     MaterialTheme(colorScheme = Scheme) {
         val s by vm.state.collectAsState()
         val font = rememberSitelenPonaFont()
-        val clipboard = LocalClipboardManager.current
         val textMeasurer = rememberTextMeasurer()
         val captions = remember(textMeasurer, font, s.captionLatin, s.captionPona, s.captionEnglish, s.result) {
             SsCaptions(textMeasurer, font, s.captionLatin, s.captionPona, s.captionEnglish, vm::englishCaption)
@@ -81,7 +77,7 @@ fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }) {
         val currentBuilder by rememberUpdatedState<() -> (() -> ByteArray?)>({ pictureBuilder() })
         LaunchedEffect(vm) {
             vm.exportRequests.collect { copy ->
-                vm.export(copy, currentBuilder()) { clipboard.setText(AnnotatedString(it)) }
+                vm.export(copy, currentBuilder())
             }
         }
 
@@ -162,6 +158,7 @@ fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }) {
                             GlyphText(
                                 s.tokiPona, s.glyphStyle, font, s.ssGlyphs, s.ssDoc, vm.ssChoices,
                                 s.frame, vm::onFrameChange, captions, vm::onCaptionsChange,
+                                s.paper, vm::onPaperChange,
                             )
                         }
                     }
@@ -226,7 +223,7 @@ private fun pictureBuilder(
     return when {
         s.glyphStyle == GlyphStyle.SITELEN_SITELEN && glyphs != null -> {
             {
-                val pages = ssLayout((doc ?: glyphs.document(tokiPona)).paragraphs(choices), PaperSize.LETTER, captions)
+                val pages = ssLayout((doc ?: glyphs.document(tokiPona)).paragraphs(choices), s.paper, captions)
                 pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, s.frame, captions)) }
             }
         }
@@ -249,6 +246,8 @@ object UiTags {
     const val STATUS = "status"
     const val FRAME_FIT = "frameFit"
     const val FRAME_FULL = "frameFull"
+    const val PAPER_LETTER = "paperLetter"
+    const val PAPER_A4 = "paperA4"
     const val CAPTION_LATIN = "captionLatin"
     const val CAPTION_PONA = "captionPona"
     const val CAPTION_ENGLISH = "captionEnglish"

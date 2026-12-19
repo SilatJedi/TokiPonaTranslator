@@ -12,6 +12,7 @@ import com.madsonnoir.tokipona.core.Translation
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.SitelenPona
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import com.madsonnoir.tokipona.resources.Res
@@ -54,6 +55,8 @@ data class UiState(
     val glyphStyle: GlyphStyle = GlyphStyle.SITELEN_PONA,
     val includeLatin: Boolean = false,
     val frame: SsFrame = SsFrame.FIT,
+    /** Page size for the sitelen sitelen pages and the picture sent. */
+    val paper: PaperSize = PaperSize.LETTER,
     val captionLatin: Boolean = false,
     val captionPona: Boolean = false,
     val captionEnglish: Boolean = false,
@@ -80,6 +83,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     private val _state = MutableStateFlow(
         UiState(
             frame = SsFrame.entries.firstOrNull { it.name == platform.loadSetting(KEY_FRAME) } ?: SsFrame.FIT,
+            paper = PaperSize.entries.firstOrNull { it.name == platform.loadSetting(KEY_PAPER) } ?: PaperSize.LETTER,
             captionLatin = platform.loadSetting(KEY_CAP_LATIN) == "true",
             captionPona = platform.loadSetting(KEY_CAP_PONA) == "true",
             captionEnglish = platform.loadSetting(KEY_CAP_ENGLISH) == "true",
@@ -145,6 +149,11 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         platform.saveSetting(KEY_FRAME, frame.name)
     }
 
+    fun onPaperChange(paper: PaperSize) {
+        _state.update { it.copy(paper = paper) }
+        platform.saveSetting(KEY_PAPER, paper.name)
+    }
+
     fun onCaptionsChange(latin: Boolean, pona: Boolean, english: Boolean) {
         _state.update { it.copy(captionLatin = latin, captionPona = pona, captionEnglish = english) }
         platform.saveSetting(KEY_CAP_LATIN, "$latin"); platform.saveSetting(KEY_CAP_PONA, "$pona"); platform.saveSetting(KEY_CAP_ENGLISH, "$english")
@@ -179,7 +188,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
      * Sends or copies the glyph view. [renderPicture] builds the PNG (null for the Latin view); it runs on
      * a background thread, so it must only use values captured when the button was tapped.
      */
-    fun export(copy: Boolean, renderPicture: () -> ByteArray?, copyText: (String) -> Unit) {
+    fun export(copy: Boolean, renderPicture: () -> ByteArray?) {
         if (_state.value.exporting) return
         val message = messageToSend()
         viewModelScope.launch {
@@ -190,7 +199,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
                 when {
                     png != null && copy -> platform.copyImage(png, message)
                     png != null -> platform.shareImage(png, message)
-                    copy -> { copyText(message); "Copied" }
+                    copy -> platform.copyText(message)
                     else -> platform.shareText(message)
                 }
             }.getOrElse { "Couldn't ${if (copy) "copy" else "share"} (${it::class.simpleName})" }
@@ -282,6 +291,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         /** Pause after the last keystroke before translating. */
         const val DEBOUNCE_MS = 150L
         const val KEY_FRAME = "ssFrame"
+        const val KEY_PAPER = "ssPaper"
         const val KEY_CAP_LATIN = "capLatin"
         const val KEY_CAP_PONA = "capPona"
         const val KEY_CAP_ENGLISH = "capEnglish"

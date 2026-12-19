@@ -1,5 +1,6 @@
 package com.madsonnoir.tokipona.glyphs
 
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
 import androidx.compose.runtime.mutableStateMapOf
@@ -48,6 +49,8 @@ fun GlyphText(
     onSsFrameChange: (SsFrame) -> Unit = {},
     ssCaptions: SsCaptions? = null,
     onSsCaptionsChange: (Boolean, Boolean, Boolean) -> Unit = { _, _, _ -> },
+    ssPaper: PaperSize = PaperSize.LETTER,
+    onSsPaperChange: (PaperSize) -> Unit = {},
 ) {
     when {
         tokiPona.isBlank() -> Unit
@@ -61,7 +64,10 @@ fun GlyphText(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        style == GlyphStyle.SITELEN_SITELEN -> SitelenSitelenView(tokiPona, ssGlyphs, ssDoc, ssChoices, ssFrame, onSsFrameChange, ssCaptions, onSsCaptionsChange)
+        style == GlyphStyle.SITELEN_SITELEN -> SitelenSitelenView(
+            tokiPona, ssGlyphs, ssDoc, ssChoices, ssFrame, onSsFrameChange, ssCaptions, onSsCaptionsChange,
+            paper = ssPaper, onPaperChange = onSsPaperChange,
+        )
         else -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
     }
 }
