@@ -72,8 +72,10 @@ object SitelenSitelen {
     /** Parsed path cache shared by all drawings; paths are immutable once parsed. */
     private val pathCache = SharedCache<String, Path>()
 
+    /** The parsed (cached) path for SVG path data [d]. */
     private fun basePath(d: String): Path = pathCache.getOrPut(d) { PathParser().parsePathString(d).toPath() }
 
+    /** Converts an [Affine] to a Compose [Matrix]. */
     private fun matrixOf(a: Affine): Matrix {
         val m = Matrix()
         m.values[Matrix.ScaleX] = a.sx.toFloat()

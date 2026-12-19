@@ -5,6 +5,9 @@ package com.madsonnoir.tokipona.glyphs.sitelensitelen
  * https://github.com/olafjanssen/sitelen-sitelen-renderer
  */
 
+/**
+ * The grammatical role of a [SentencePart]: subject, a li/e phrase, a preposition, the person addressed with o, an interjection, or punctuation.
+ */
 enum class PartKind { SUBJECT, OBJECT_MARKER, PREP_PHRASE, ADDRESS, INTERJECTION, PUNCTUATION }
 
 /** Marks a word with no glyph; it becomes syllables in a "cloud" container. */
@@ -25,19 +28,31 @@ sealed class ParseNote {
  * "cloud" (a word with no glyph, spelled out)...
  */
 data class SentencePart(
+    /** What role the part plays. */
     val kind: PartKind,
+    /** Its words (or a name's syllables). */
     val tokens: List<String>,
+    /** The container it's drawn in, or null. */
     val separator: String? = null,
+    /** Nested parts, for containers that hold other containers. */
     val parts: List<SentencePart>? = null,
 )
 
+/** One parsed sentence: its parts in reading order. */
 data class SsSentence(val parts: List<SentencePart>)
 
+/**
+ * Splits toki pona text into sentences of nested parts for the layout engine. [allowedWords] are the words that have a glyph; any other word is spelled out in a cloud, and reported in [warnings].
+ */
 class SsParser(private val allowedWords: Set<String>) {
 
+    /** Prepositions that start a prepositional phrase. */
     private val prepositions = setOf("tawa", "tan", "lon", "kepeken", "sama", "poka")
+    /** Particles that start a predicate (li) or object (e). */
     private val objectMarkers = setOf("li", "e")
+    /** Words drawn as a container around the phrase that follows. */
     private val prepositionContainers = setOf("lon", "tan", "kepeken", "tawa", "sama", "poka", "pi")
+    /** Syllables that have a glyph, for spelling names in cartouches. */
     private val allowedSyllables = (
         "o u i a e mo mu mi ma me no nu ni na ne po pu pi pa pe to tu ta te ko ku ki ka ke so su si " +
             "sa se wi wa we lo lu li la le jo ju ja je on un in an en mon mun min man men non nun nin nan " +
@@ -45,20 +60,27 @@ class SsParser(private val allowedWords: Set<String>) {
             "lon lun lin lan len jon jun jin jan jen"
         ).split(" ").toSet()
 
+    /** A piece of a sentence before parsing: words or a punctuation mark. */
     private sealed class Parsable {
+        /** A run of words. */
         data class Content(val text: String) : Parsable()
+        /** A punctuation mark, by glyph name ("period", "comma"...). */
         data class Punct(val name: String) : Parsable()
     }
 
     /** Words the parser dropped because no glyph exists for them. */
     val warnings = mutableListOf<ParseNote>()
 
+    /**
+     * Parses [text] into sentences. Words without a glyph, and name syllables it had to change, are listed in [warnings] afterwards.
+     */
     fun parse(text: String): List<SsSentence> {
         warnings.clear()
         val cleaned = text.filter { it !in "\"'`{}[]" }.replace("  ", " ")
         return preformat(cleaned).mapNotNull { parseSentence(it) }
     }
 
+    /** Splits text into sentences, each a list of word runs and punctuation marks. */
     private fun preformat(text: String): List<List<Parsable>> {
         val re = SENTENCE_RE
         val matches = re.findAll(text).toList()
@@ -111,6 +133,7 @@ class SsParser(private val allowedWords: Set<String>) {
         return result
     }
 
+    /** Parses one sentence into parts; null if nothing drawable is left. */
     private fun parseSentence(sentence: List<Parsable>): SsSentence? {
         val structured = mutableListOf<SentencePart>()
         for (part in sentence) when (part) {
@@ -154,6 +177,7 @@ class SsParser(private val allowedWords: Set<String>) {
         return parts.subList(0, colon - 1) + nested + parts.subList(end, parts.size)
     }
 
+    /** Splits a run of words into subject, li/e/o phrases and prepositional phrases. */
     private fun simpleStructure(parseable: String): List<SentencePart> {
         val tokens = parseable.split(WHITESPACE_RE).filter { it.isNotEmpty() }
         val sentence = mutableListOf(SentencePart(PartKind.SUBJECT, emptyList()))
@@ -235,6 +259,9 @@ class SsParser(private val allowedWords: Set<String>) {
         return sentence.filter { it.tokens.isNotEmpty() }
     }
 
+    /**
+     * Splits a name into drawable syllables; a syllable with no glyph is swapped for the closest one that has one.
+     */
     private fun splitName(name: String): List<String> {
         val chars = name.lowercase().toList()
         val out = mutableListOf<String>()
@@ -274,9 +301,11 @@ class SsParser(private val allowedWords: Set<String>) {
         return (swapped + coda).takeIf { it in allowedSyllables } ?: swapped.takeIf { it in allowedSyllables }
     }
 
+    /** Whether [p] holds words (rather than punctuation or markers). */
     private fun isContent(p: SentencePart) =
         p.kind == PartKind.SUBJECT || p.kind == PartKind.OBJECT_MARKER || p.kind == PartKind.PREP_PHRASE
 
+    /** Tidies the parts: nests preposition and pi containers, joins names, and wraps unknown words in clouds. */
     private fun postprocess(input: List<SentencePart>): List<SentencePart> {
         val sentence = input.toMutableList()
 
@@ -352,6 +381,9 @@ class SsParser(private val allowedWords: Set<String>) {
 }
 
 // Patterns compiled once, not on every call.
+/** One sentence with its closing punctuation. */
 private val SENTENCE_RE = Regex("[^.!?#]+[.!?#]+")
+/** Whitespace runs. */
 private val WHITESPACE_RE = Regex("\\s+")
+/** A capitalised name. */
 private val NAME_RE = Regex("[A-Z][\\w-]*")

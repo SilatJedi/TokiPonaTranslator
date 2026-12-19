@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 class GapClosingTest {
     init { TestDictionary.install() }
 
+    /** The sprites, loaded once. */
     private val glyphs: SsGlyphs by lazy {
         SsGlyphs.parse(AppFiles.file("sitelen_sitelen.txt").readText())
     }

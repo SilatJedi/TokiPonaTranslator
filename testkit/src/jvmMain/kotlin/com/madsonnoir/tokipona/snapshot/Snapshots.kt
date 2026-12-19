@@ -11,8 +11,11 @@ import kotlin.test.fail
  * - When a change is intended, accept it: `./gradlew jvmTest -PupdateSnapshots=true`.
  */
 object Snapshots {
+    /** Rewrite goldens instead of comparing (-PupdateSnapshots=true). */
     private val update = System.getProperty("snapshots.update") == "true"
+    /** The committed golden files. */
     private val goldens = File("src/jvmTest/snapshots")
+    /** Where actual outputs and review sheets are written. */
     val output = File("build/snapshots")
 
     /** Compares [actual] with golden [name]; [review] files (name to content) are written to [output] for a look. */

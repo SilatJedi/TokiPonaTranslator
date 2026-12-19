@@ -10,6 +10,7 @@ import kotlin.test.assertTrue
 class DictionaryTest {
     init { TestDictionary.install() }
 
+    /** The dictionary folder. */
     private val dir = AppFiles.file("dictionary")
 
     @Test
@@ -58,6 +59,7 @@ class DictionaryTest {
         assertEquals("I love you.", TokiPonaToEnglish().translate("mi olin e sina").output)
     }
 
+    /** Checks "key = value" [lines] in [where] are well formed and have no repeated keys. */
     private fun checkPairs(where: String, lines: List<String>) {
         assertTrue(lines.isNotEmpty(), "$where is empty")
         val notPairs = lines.filter { '=' !in it || it.startsWith("=") }
@@ -67,10 +69,12 @@ class DictionaryTest {
     }
 
     companion object {
+        /** Sections of "key = value" pairs. */
         val PAIR_SECTIONS = listOf(
             "sentence-idioms", "greetings", "pronouns", "possessives", "wh", "time-words", "verbs",
             "feeling-adjectives", "adjectives", "nouns", "prepositions", "modals",
         )
+        /** Sections that are plain word lists. */
         val WORD_SECTIONS = listOf("vocatives", "drop-words", "auxiliaries", "copulas", "place-hints")
     }
 }

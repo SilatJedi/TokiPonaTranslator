@@ -2,6 +2,7 @@ package com.madsonnoir.tokipona.core
 
 import com.madsonnoir.tokipona.core.English.Person
 
+/** The result of translating a text, in either direction. */
 data class Translation(
     /** Best natural-ish rendering. */
     val output: String,
@@ -28,17 +29,25 @@ data class Translation(
  */
 class TokiPonaToEnglish {
 
+    /** Whether a noun phrase is a subject (I, they) or an object (me, them). */
     private enum class Role { SUBJECT, OBJECT }
 
+    /** A translated predicate, before it is joined to its subject and conjugated. */
     private data class VP(
+        /** True for "is/are" + [complement] ("ona li pona" -> "they are good"); false for a verb. */
         val copula: Boolean,
-        val verb: String,          // base form, may be multi-word ("want to eat")
+        /** The verb in base form, possibly several words ("want to eat"); unused when [copula]. */
+        val verb: String,
+        /** What follows the verb: objects, an adjective, prepositional phrases. */
         val complement: String,
+        /** Whether the predicate had "ala". */
         val negated: Boolean,
+        /** Whether it is an "X ala X" yes/no question. */
         val yesNo: Boolean,
     )
 
     // lazy: the dictionary loads after the translator is created
+    /** Whole sentences with a set translation: the tokipona.org list plus hand-picked ones, which win. */
     private val sentenceIdioms: Map<String, String> by lazy {
         TokiPonaOrg.SENTENCES + mapOf(
         "toki" to "Hello!", "toki a" to "Hello!", "mi olin e sina" to "I love you.",
@@ -58,6 +67,7 @@ class TokiPonaToEnglish {
     }
 
     // lazy: the dictionary loads after the translator is created
+    /** Set translations for the context before "la" ("tenpo pini la" -> "In the past,"). */
     private val laIdioms: Map<String, String> by lazy {
         TokiPonaOrg.LA_PHRASES + mapOf(
         "tenpo pini" to "In the past", "tenpo ni" to "Now", "tenpo kama" to "In the future",
@@ -81,14 +91,19 @@ class TokiPonaToEnglish {
         "insa", "weka", "poka", "pini", "open", "musi", "moli", "suno", "sewi", "anpa",
     )
 
+    /** How a modifier reads after a verb ("moku mute" -> "eat a lot"). */
     private val adverbs = mapOf(
         "mute" to "a lot", "pona" to "well", "ike" to "badly", "lili" to "a little", "kin" to "too",
         "taso" to "only", "wawa" to "hard", "sin" to "again", "suli" to "greatly", "nasa" to "strangely",
         "mi" to "myself", "sina" to "yourself", "ni" to "like this", "ale" to "completely",
     )
 
+    /** Words that put a name after them ("jan Sala", "ma Kanata"); the English keeps just the name. */
     private val nameHeads = setOf("jan", "ma", "meli", "mije", "soweli", "kulupu", "tomo", "toki", "nasin", "ilo", "waso")
 
+    /**
+     * Translates [text], sentence by sentence; line breaks are kept. Unusual spaces from pasted text are treated as plain spaces.
+     */
     fun translate(text: String): Translation {
         @Suppress("NAME_SHADOWING") val text = normalizeSpaces(text)
         val unknown = mutableListOf<String>()
@@ -130,6 +145,7 @@ class TokiPonaToEnglish {
     /** A proper name: [tokenize] keeps names capitalized and lowercases everything else. */
     private fun isName(t: String) = t.first().isUpperCase()
 
+    /** One word's gloss, for the word-by-word line under a translation. */
     private fun glossOf(w: String): String {
         if (isName(w)) return w
         if (w in Lexicon.PARTICLES && w != "a" && w != "en" && w != "anu") return "[$w]"
@@ -189,6 +205,7 @@ class TokiPonaToEnglish {
      */
     private val smellWords = mapOf("ike" to "bad", "jaki" to "gross", "suwi" to "sweet", "nasa" to "strange", "wawa" to "strong")
 
+    /** "kon X li ADJ" (X smells ADJ), said the English way; null if the sentence isn't one. */
     private fun smellSentence(words: List<String>): String? {
         if (words.size < 4 || words[0] != "kon") return null
         val li = words.indexOf("li")
@@ -213,6 +230,9 @@ class TokiPonaToEnglish {
         else s.replaceFirstChar { it.lowercaseChar() }
     }
 
+    /**
+     * Translates one clause (no "la"): handles "o" for addressing and commands, finds the subject and each "li" predicate. [names] keep their capital letter.
+     */
     private fun clause(words: List<String>, names: Set<String> = emptySet()): String {
         if (words.isEmpty()) return ""
 
@@ -273,6 +293,7 @@ class TokiPonaToEnglish {
         return English.capitalize(firstText + more) + if (first.yesNo) "?" else ""
     }
 
+    /** A command: "o moku" -> "Eat!", "o moku ala" -> "Don't eat!". */
     private fun imperative(words: List<String>): String {
         if (words.isEmpty()) return ""
         val vp = predicate(words)
@@ -281,12 +302,14 @@ class TokiPonaToEnglish {
         return English.capitalize((if (vp.negated) "don't " else "") + body.trim()) + "!"
     }
 
+    /** Splits [words] at every [sep], keeping empty parts. */
     private fun splitOn(words: List<String>, sep: String): List<List<String>> {
         val out = mutableListOf(mutableListOf<String>())
         for (w in words) if (w == sep) out += mutableListOf<String>() else out.last() += w
         return out
     }
 
+    /** The grammatical person of [subject], for verb agreement. */
     private fun personOf(subject: List<String>): Person = when {
         subject == listOf("mi") -> Person.FIRST_SG
         subject.firstOrNull() == "sina" -> Person.SECOND
@@ -297,8 +320,10 @@ class TokiPonaToEnglish {
 
     // ---------------------------------------------------------------- verb phrases
 
+    /** A plain statement: subject then verb phrase. */
     private fun statement(subj: String, vp: VP, person: Person) = "$subj ${vpText(vp, person)}"
 
+    /** The verb phrase conjugated for [person], with "not" or "do not" when negated. */
     private fun vpText(vp: VP, person: Person): String {
         val comp = if (vp.complement.isBlank()) "" else " ${vp.complement}"
         return when {
@@ -309,6 +334,7 @@ class TokiPonaToEnglish {
         }
     }
 
+    /** A yes/no question: "do/does", "can" or "is/are" moved in front of the subject. */
     private fun question(subj: String, vp: VP, person: Person): String {
         val comp = if (vp.complement.isBlank()) "" else " ${vp.complement}"
         val s = if (subj == "I" || subj.first().isUpperCase() && subj.substringBefore(' ').let { isName(it) }) subj else subj.replaceFirstChar { it.lowercaseChar() }
@@ -319,6 +345,9 @@ class TokiPonaToEnglish {
         }
     }
 
+    /**
+     * Translates the words after "li" (or after mi/sina): preverbs, verb and objects, prepositions, or a description with "is".
+     */
     private fun predicate(input: List<String>): VP {
         val t = input.toMutableList()
         var yesNo = false
@@ -489,6 +518,9 @@ class TokiPonaToEnglish {
         return target to preps.joinToString(" ")
     }
 
+    /**
+     * An English prepositional phrase: "lon tomo" -> "in the house" ("at home" for one's own house; "lon poka" -> "next to").
+     */
     private fun prepPhrase(prep: String, words: List<String>): String {
         // "lon poka sina" -> "next to you", not "in your side"
         if (prep == "lon" && words.size > 1 && words[0] == "poka") {
@@ -507,6 +539,7 @@ class TokiPonaToEnglish {
         }
     }
 
+    /** Adds "the" before [np] unless it is a pronoun, a name, possessive or otherwise already definite. */
     private fun theIfBare(np: String): String {
         val pronouns = setOf("me", "you", "them", "us", "it", "this", "everything", "nothing", "everyone", "who", "what")
         val first = np.substringBefore(' ')
@@ -514,6 +547,7 @@ class TokiPonaToEnglish {
             first.firstOrNull()?.isUpperCase() == true || first.startsWith("[")) np else "the $np"
     }
 
+    /** An adjective with its intensifiers ("pona mute" -> "very good"). */
     private fun adjectivePhrase(words: List<String>): String {
         val head = Lexicon.get(words[0])?.mod?.ifBlank { null } ?: "[${words[0]}]"
         val parts = mutableListOf<String>()
@@ -527,10 +561,14 @@ class TokiPonaToEnglish {
         return (intensifier + head + parts.joinToString("") { " $it" }).trim()
     }
 
+    /** Whether "[a] [b]" starts a dictionary compound ("jan pona", "tomo tawa"), which must not be split. */
     private fun isCompound(a: String, b: String) = "$a $b" in Lexicon.COMPOUNDS
 
     // ---------------------------------------------------------------- noun phrases
 
+    /**
+     * Translates a noun phrase: "en"/"anu" lists, "pi" groups, a place inside the phrase ("jan lon tomo"), then [baseNp].
+     */
     private fun np(words: List<String>, role: Role): String {
         if (words.isEmpty()) return ""
         // "ijo" as the whole phrase is "something": "mi wile e ijo" -> "I want something" ("ijo pi ..." stays "thing")
@@ -558,6 +596,9 @@ class TokiPonaToEnglish {
         return baseNp(words, role)
     }
 
+    /**
+     * Translates a simple noun phrase (no en/anu/pi): names, pronouns, compounds, the head noun and its modifiers.
+     */
     private fun baseNp(seg: List<String>, role: Role): String {
         if (seg.isEmpty()) return ""
 
@@ -632,8 +673,11 @@ class TokiPonaToEnglish {
 }
 
 // Patterns compiled once, not on every call.
+/** One sentence: text up to and including its end marks. */
 private val SENTENCE_RE = Regex("[^.!?:;\\n]+[.!?:;]*")
+/** Spaces and punctuation between words. */
 private val WORD_SPLIT_RE = Regex("[\\s,\"“”()]+")
+/** "thing"/"things", the stand-in head that [np] swaps for a compound's gloss. */
 private val THING_RE = Regex("\\bthings?\\b")
 
 /** After "li tawa"/"li lon", these describe the action ("tawa taso" = just go), not a place. */
@@ -645,4 +689,5 @@ private val BECOME_NOUNS = setOf(
     "meli", "mije", "tomo", "ma",
 )
 
+/** "you" at the end of a phrase (for "o awen e sina" -> "Keep yourself!"). */
 private val YOU_AT_END_RE = Regex("\\byou$")

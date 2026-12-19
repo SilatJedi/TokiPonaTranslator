@@ -14,12 +14,18 @@ import kotlin.math.min
 class SsOcclusion(private val glyphs: SsGlyphs) {
 
 
+    /**
+     * A symbol's geometry in its own viewBox: points sampled along its strokes, and its filled shapes as polygons.
+     */
     private class Shape(val strokePoints: List<DoubleArray>, val fills: List<List<DoubleArray>>)
 
+    /** Each symbol's [Shape], computed once and shared between threads. */
     private val shapes = SharedCache<String, Shape?>()
 
+    /** The cached [Shape] of symbol [id]; null for an unknown id. */
     private fun shape(id: String): Shape? = shapes.getOrPut(id) { computeShape(id) }
 
+    /** Flattens symbol [id]'s paths into sampled stroke points and fill polygons. */
     private fun computeShape(id: String): Shape? {
         val sym = glyphs.symbols[id] ?: return null
         val strokes = ArrayList<DoubleArray>()
@@ -33,6 +39,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         return Shape(strokes, fills)
     }
 
+    /** Each symbol's ink bounds, computed once (see [inkBounds]). */
     private val bounds = SharedCache<String, DoubleArray?>()
 
     /**
@@ -41,6 +48,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
      */
     fun inkBounds(id: String): DoubleArray? = bounds.getOrPut(id) { computeInkBounds(id) }
 
+    /** Works out [inkBounds] from the symbol's [Shape]. */
     private fun computeInkBounds(id: String): DoubleArray? {
         val sym = glyphs.symbols[id]
         val s = shape(id)
@@ -121,6 +129,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         return pic.copy(ops = ops)
     }
 
+    /** A direction a glyph can grow in to close a gap. */
     private enum class Dir(val vertical: Boolean) { DOWN(true), UP(true), RIGHT(false), LEFT(false) }
 
     /** Distance from box [b]'s [dir] side to the nearest ink in the middle of its span, or null if none. */
@@ -153,6 +162,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         is DrawOp.Cloud -> rectEdge(op.left, op.top, op.right, op.bottom)
     }
 
+    /** Points along the edges of the box (l, t, r, b), for drawings that have no symbol (the li box, clouds). */
     private fun rectEdge(l: Double, t: Double, r: Double, b: Double, n: Int = 24): List<DoubleArray> = buildList {
         for (k in 0..n) {
             val fx = l + (r - l) * k / n; val fy = t + (b - t) * k / n
@@ -160,19 +170,23 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         }
     }
 
+    /** The full transform of [op]: its viewBox into its cell, then its own transform. */
     private fun total(op: DrawOp.Symbol): Affine {
         val sym = glyphs.symbols.getValue(op.id)
         return op.transform * Affine.viewport(sym.vbX, sym.vbY, sym.vbW, sym.vbH, op.x, op.y, op.w, op.h)
     }
 
+    /** The word (or name syllable) [op] draws, or null for punctuation and containers, which are never shrunk. */
     private fun word(op: DrawOp.Symbol): String? = when {
         op.id.startsWith("tp-syl-") -> op.id
         op.id.startsWith("tp-wg-") && op.id.removePrefix("tp-wg-") !in PUNCTUATION -> op.id.removePrefix("tp-wg-")
         else -> null
     }
 
+    /** A drawing's fill polygons in picture coordinates, with their bounding box. */
     private class Placed(val fills: List<List<DoubleArray>>, val minX: Double, val minY: Double, val maxX: Double, val maxY: Double)
 
+    /** [op]'s fills and bounds in picture coordinates; null if it draws nothing. */
     private fun place(op: DrawOp): Placed? {
         val polys: List<List<DoubleArray>> = when (op) {
             is DrawOp.RoundRect -> listOf(
@@ -254,6 +268,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         return pic.copy(ops = ops)
     }
 
+    /** Shrinks glyph [i] by [step] about its center, and records it in [factor]; false if it isn't a glyph. */
     private fun shrink(ops: MutableList<DrawOp>, factor: DoubleArray, i: Int, step: Double): Boolean {
         val op = ops[i] as? DrawOp.Symbol ?: return false
         val cx = op.x + op.w / 2; val cy = op.y + op.h / 2
@@ -285,6 +300,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         /** Default share of a glyph's line work that may be hidden. */
         const val DEFAULT_LIMIT = 0.20
 
+        /** Punctuation glyphs; their position is fixed, so they are never shrunk. */
         private val PUNCTUATION = setOf("period", "comma", "colon", "exclamation", "question", "banner", "la")
 
         /** Even-odd point-in-polygon. */
@@ -369,4 +385,5 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
 }
 
 // Patterns compiled once, not on every call.
+/** One SVG path command letter or number. */
 private val PATH_TOKEN_RE = Regex("[MLCQZ]|-?\\d*\\.?\\d+(?:e-?\\d+)?")

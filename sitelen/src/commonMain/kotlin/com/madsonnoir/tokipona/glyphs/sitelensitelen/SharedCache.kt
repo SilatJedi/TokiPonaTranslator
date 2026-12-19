@@ -9,6 +9,7 @@ import kotlin.concurrent.Volatile
  * When it reaches [maxSize] entries it starts over, so memory stays bounded on long documents.
  */
 class SharedCache<K, V>(private val maxSize: Int = 4096) {
+    /** The current entries; replaced whole on every write. */
     @Volatile
     private var map: Map<K, V> = emptyMap()
 
@@ -23,5 +24,6 @@ class SharedCache<K, V>(private val maxSize: Int = 4096) {
         return value
     }
 
+    /** How many entries are cached. */
     val size: Int get() = map.size
 }

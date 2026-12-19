@@ -23,6 +23,9 @@ import com.madsonnoir.tokipona.core.EnglishVocabulary.wh
 
 /** Stage 3 of [EnglishToTokiPona]: tags each English word with its part of speech and toki pona word; makes names. */
 internal class EnglishTagger(private val customNames: Map<String, String>) {
+    /**
+     * The toki pona way to address someone named by [s] ("honey" -> "jan olin", "Sarah" -> "jan Sala"), or null if [s] isn't a pet name or a name.
+     */
     internal fun vocativeOf(s: String): String? {
         val w = s.lowercase().removePrefix("my ").trim()
         if (w in vocatives) return "jan olin"
@@ -33,6 +36,7 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
         return null
     }
 
+    /** Tags every word of the normalized sentence [s]; words it can't place are added to [unknown]. */
     internal fun tag(s: String, unknown: MutableList<String>): List<Item> {
         val rawTokens = TOKEN_RE.findAll(s).map { it.value }.toList()
         val items = mutableListOf<Item>()
@@ -56,6 +60,7 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
         return items
     }
 
+    /** Tags one word, using its neighbour ([prev]) and position to tell apart words like "her" and "like". */
     internal fun tagWord(t: String, sentenceStart: Boolean, prev: Item?, unknown: MutableList<String>): Item {
         if (t == ",") return Item(t, "", K.COMMA)
         if (t == "'s") return Item(t, "", K.POSS) // resolved later
@@ -103,11 +108,15 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
         return Item(w, "[$w]", K.UNKNOWN)
     }
 
+    /** Whether [t] is (a form of) a known verb. */
     internal fun nextIsVerb(t: String?): Boolean {
         val w = t?.lowercase() ?: return false
         return verbs.containsKey(w) || stems(w).any { verbs.containsKey(it) }
     }
 
+    /**
+     * The tag for a content word: a feeling, verb, noun or adjective, in that order of preference; null if unknown.
+     */
     internal fun lookupContent(w: String): Item? {
         feelingAdjectives[w]?.let { return Item(w, it, K.ADJ) }
         verbs[w]?.let { return Item(w, it, K.VERB) }

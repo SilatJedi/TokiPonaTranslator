@@ -37,6 +37,7 @@ data class RenderConfig(
     val maxGapStretch: Double = 1.3,
 ) {
     companion object {
+        /** The settings the app uses. */
         val DEFAULT = RenderConfig()
     }
 }

@@ -17,9 +17,13 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
 import platform.UIKit.UIPasteboard
 
+// iOS: sharing opens UIActivityViewController, copying uses UIPasteboard, and settings are stored in
+// NSUserDefaults.
+
 actual fun fontFamilyFromBytes(bytes: ByteArray): FontFamily =
     FontFamily(Font(identity = "sitelen-pona", data = bytes))
 
+/** Shows the iOS share sheet for [items]. */
 private fun present(items: List<Any>) {
     val sheet = UIActivityViewController(activityItems = items, applicationActivities = null)
     UIApplication.sharedApplication.keyWindow?.rootViewController
@@ -34,6 +38,7 @@ actual fun shareText(text: String): String {
 actual fun encodePng(image: ImageBitmap): ByteArray =
     Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
 
+/** Copies the bytes into an NSData. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun ByteArray.toNSData(): NSData = usePinned {
     NSData.create(bytes = it.addressOf(0), length = size.toULong())

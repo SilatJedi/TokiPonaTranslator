@@ -20,9 +20,13 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import com.madsonnoir.tokipona.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
+/** How the toki pona side is shown. [available] = false would hide a style that can't be drawn on this platform. */
 enum class GlyphStyle(val label: String, val available: Boolean) {
+    /** Plain Latin letters. */
     LATIN("Latin", true),
+    /** sitelen pona glyphs from the font. */
     SITELEN_PONA("sitelen pona", true),
+    /** sitelen sitelen drawings. */
     SITELEN_SITELEN("sitelen sitelen", true),
 }
 
@@ -37,6 +41,11 @@ fun rememberSitelenPonaFont(): FontFamily? {
     return family
 }
 
+/**
+ * Shows [tokiPona] in [style]: Latin text, sitelen pona with [font] (or a note while it loads), or the sitelen
+ * sitelen pages with their frame, paper and caption controls. The ss* parameters are the sitelen sitelen state, owned
+ * by the ViewModel.
+ */
 @Composable
 fun GlyphText(
     tokiPona: String,

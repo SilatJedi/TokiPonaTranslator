@@ -52,6 +52,7 @@ import com.madsonnoir.tokipona.glyphs.SsCaptions
 import com.madsonnoir.tokipona.glyphs.rememberSitelenPonaFont
 import com.madsonnoir.tokipona.glyphs.ssLayout
 
+/** The app's dark color scheme. */
 private val Scheme = darkColorScheme(
     primary = Color(0xFFE8B4FF),
     secondary = Color(0xFFB4E1FF),
@@ -236,21 +237,38 @@ private fun pictureBuilder(
 
 /** Test tags for UI tests (Modifier.testTag); stable names so tests don't depend on wording. */
 object UiTags {
+    /** The text box. */
     const val INPUT = "input"
+    /** The translation. */
     const val OUTPUT = "output"
+    /** The swap-direction button. */
     const val SWAP = "swap"
+    /** The note shown when the text was detected as the other language. */
     const val AUTO_NOTE = "autoNote"
+    /** The note shown when glyphs were pasted and decoded. */
     const val GLYPH_NOTE = "glyphNote"
+    /** The Send button. */
     const val SEND = "send"
+    /** The Copy button. */
     const val COPY = "copy"
+    /** The status line after sending or copying. */
     const val STATUS = "status"
+    /** The "Fit to message" chip. */
     const val FRAME_FIT = "frameFit"
+    /** The "Full page" chip. */
     const val FRAME_FULL = "frameFull"
+    /** The "Letter" paper chip. */
     const val PAPER_LETTER = "paperLetter"
+    /** The "A4" paper chip. */
     const val PAPER_A4 = "paperA4"
+    /** The Latin caption chip. */
     const val CAPTION_LATIN = "captionLatin"
+    /** The sitelen pona caption chip. */
     const val CAPTION_PONA = "captionPona"
+    /** The English caption chip. */
     const val CAPTION_ENGLISH = "captionEnglish"
+    /** The chip that picks [style]. */
     fun style(style: GlyphStyle) = "style_${style.name}"
+    /** The [index]th sitelen sitelen page. */
     fun ssPage(index: Int) = "ssPage$index"
 }

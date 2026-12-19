@@ -25,20 +25,24 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AndroidAppTest {
+    /** Launches [MainActivity]. */
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
     /** A cold emulator is slow: loading the dictionary and glyphs the first time can take a while. */
     private val timeoutMs = 30_000L
 
+    /** The app's real settings on the device. */
     private val prefs get() = InstrumentationRegistry.getInstrumentation().targetContext
         .getSharedPreferences("tokipona", Context.MODE_PRIVATE)
 
+    /** Clears saved settings so each test starts fresh. */
     @Before
     fun startWithDefaultSettings() {
         prefs.edit().clear().commit()
     }
 
+    /** Waits until a node tagged [tag] exists. */
     private fun awaitTag(tag: String) =
         rule.waitUntil(timeoutMillis = timeoutMs) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 

@@ -13,18 +13,26 @@ import com.madsonnoir.tokipona.core.Lexicon
  * Names are written in a cartouche, one glyph per syllable ("jan Sala" -> jan [sama la]).
  */
 object SitelenPona {
+    /** First code point of the pu words, in [Lexicon.PU_ORDER]. */
     private const val BASE = 0xF1900
+    /** First code point of the ku suli words, in [Lexicon.KU_SULI_ORDER]. */
     private const val KU_BASE = 0xF1978
+    /** Opens a name cartouche. */
     const val CARTOUCHE_START = 0xF1990
+    /** Closes a name cartouche. */
     const val CARTOUCHE_END = 0xF1991
+    /** The middle dot that separates words. */
     private const val MIDDLE_DOT = 0xF199C
+    /** The colon glyph. */
     private const val COLON = 0xF199D
 
+    /** Word -> its glyph's code point ("ali" shares "ale"'s glyph). */
     private val toCode: Map<String, Int> = buildMap {
         Lexicon.PU_ORDER.forEachIndexed { i, w -> put(w, BASE + i) }
         Lexicon.KU_SULI_ORDER.forEachIndexed { i, w -> put(w, KU_BASE + i) }
         put("ali", BASE + Lexicon.PU_ORDER.indexOf("ale"))
     }
+    /** Code point -> word, for decoding. */
     private val fromCode: Map<Int, String> = buildMap {
         Lexicon.PU_ORDER.forEachIndexed { i, w -> put(BASE + i, w) }
         Lexicon.KU_SULI_ORDER.forEachIndexed { i, w -> put(KU_BASE + i, w) }
@@ -43,8 +51,10 @@ object SitelenPona {
             .forEach { w -> val syl = firstSyllable(w); if (syl !in this) put(syl, w) }
     }
 
+    /** Whether code point [cp] is in the UCSUR sitelen pona block. */
     fun isUcsur(cp: Int) = cp in 0xF1900..0xF19FF
 
+    /** Whether [text] has any sitelen pona glyphs, e.g. a glyph message pasted back into the app. */
     fun containsGlyphs(text: String): Boolean {
         var i = 0
         while (i < text.length) {
@@ -95,6 +105,9 @@ object SitelenPona {
         return sb.toString()
     }
 
+    /**
+     * The syllables of a name: an optional consonant, a vowel, and a final "n" not followed by a vowel ("Sala" -> sa, la).
+     */
     private fun syllables(s: String): List<String> =
         SYLLABLE_RE.findAll(s).map { it.value }.toList()
             .ifEmpty { listOf(s) }
@@ -143,6 +156,7 @@ object SitelenPona {
     }
 
     // --- code point helpers (common code has no String.codePointAt) ---
+    /** The code point starting at [i], joining a surrogate pair. */
     private fun codePointAt(s: String, i: Int): Int {
         val c = s[i]
         if (c.isHighSurrogate() && i + 1 < s.length && s[i + 1].isLowSurrogate()) {
@@ -151,10 +165,13 @@ object SitelenPona {
         return c.code
     }
 
+    /** How many chars code point [cp] takes in a string (2 above the Basic Multilingual Plane). */
     private fun charCount(cp: Int) = if (cp >= 0x10000) 2 else 1
 
+    /** Appends code point [cp]. */
     private fun appendCp(sb: StringBuilder, cp: Int) { sb.append(cpToString(cp)) }
 
+    /** Code point [cp] as a string (a surrogate pair above U+FFFF). */
     private fun cpToString(cp: Int): String {
         if (cp < 0x10000) return cp.toChar().toString()
         val v = cp - 0x10000
@@ -163,6 +180,9 @@ object SitelenPona {
 }
 
 // Patterns compiled once, not on every call.
+/** Alternating runs of letters and non-letters, so words are encoded and everything else kept. */
 private val LETTER_RUN_RE = Regex("[A-Za-z]+|[^A-Za-z]+")
+/** One toki pona syllable (see [syllables]). */
 private val SYLLABLE_RE = Regex("[^aeiou]?[aeiou](n(?![aeiou]))?")
+/** A run of spaces. */
 private val SPACES_RE = Regex(" +")

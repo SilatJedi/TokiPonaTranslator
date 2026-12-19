@@ -10,8 +10,10 @@ package com.madsonnoir.tokipona.glyphs.sitelensitelen
  * measured from the glyph sprite. Matching the shape keeps containers from ballooning around their content.
  */
 object ContainerArt {
+    /** Containers drawn with decorated art instead of a plain box. */
     val DECORATED = setOf("e", "o", "pi", "kepeken", "lon", "tan", "tawa", "sama", "poka")
 
+    /** Art id -> its content body as fractions of the art box (left, top, right, bottom). */
     private val BODIES: Map<String, DoubleArray> = mapOf(
         "tp-c-e" to doubleArrayOf(0.103, 0.158, 0.811, 0.867),
         "tp-c-e-tall" to doubleArrayOf(0.133, 0.05, 0.794, 0.964),
@@ -108,6 +110,9 @@ object ContainerArt {
         "tp-c-tawa-wide" to doubleArrayOf(0.022, 0.000, 1.000, 1.000),
     )
 
+    /**
+     * How far the art's outline reaches, as viewBox fractions (left, top, right, bottom); used to place the art so its lines meet the cell edge.
+     */
     fun ink(id: String): DoubleArray = INK[id] ?: doubleArrayOf(0.0, 0.0, 1.0, 1.0)
 
     /** Where content is drawn inside the art: the largest clear area, falling back to the sizing body. */
@@ -123,6 +128,9 @@ object ContainerArt {
         }
     }
 
+    /**
+     * The art's main body as viewBox fractions, used to size the container around its content; null if [id] isn't decorated art.
+     */
     fun body(id: String): DoubleArray? = BODIES[id]
 
     /** Outer size the container needs so its content fits exactly in the clear body. */

@@ -32,8 +32,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
+/** Which way to translate; [from] and [to] are the labels the screen shows. */
 enum class Direction(val from: String, val to: String) {
+    /** English to toki pona. */
     EN_TO_TP("English", "toki pona"),
+    /** toki pona to English. */
     TP_TO_EN("toki pona", "English"),
 }
 
@@ -45,24 +48,35 @@ data class UiState(
     val direction: Direction = Direction.EN_TO_TP,
     /** The direction actually used: glyphs or auto-detection can override the toggle. */
     val effective: Direction = Direction.EN_TO_TP,
+    /** The text looked like the other language, so it was translated the other way. */
     val autoSwitched: Boolean = false,
+    /** The input held sitelen pona glyphs, which were decoded. */
     val hasGlyphs: Boolean = false,
     /** The text that was translated (glyphs decoded to Latin). */
     val sourceText: String = "",
+    /** The translation, or null for blank input. */
     val result: Translation? = null,
     /** The toki pona side, whichever way we translated. */
     val tokiPona: String = "",
+    /** How the toki pona side is written. */
     val glyphStyle: GlyphStyle = GlyphStyle.SITELEN_PONA,
+    /** Also show Latin letters under sitelen pona glyphs. */
     val includeLatin: Boolean = false,
+    /** How sitelen sitelen sentences are framed. */
     val frame: SsFrame = SsFrame.FIT,
     /** Page size for the sitelen sitelen pages and the picture sent. */
     val paper: PaperSize = PaperSize.LETTER,
+    /** Caption sitelen sitelen sentences in Latin letters. */
     val captionLatin: Boolean = false,
+    /** Caption them in sitelen pona. */
     val captionPona: Boolean = false,
+    /** Caption them with the English. */
     val captionEnglish: Boolean = false,
+    /** The sitelen sitelen sprites, once loaded. */
     val ssGlyphs: SsGlyphs? = null,
     /** sitelen sitelen layout variants for [tokiPona]; null unless that view is showing. */
     val ssDoc: SsDocument? = null,
+    /** A short message for the user (load errors, copy done...), or empty. */
     val status: String = "",
     /** A picture is being built for sending or copying. */
     val exporting: Boolean = false,
@@ -74,12 +88,15 @@ data class UiState(
  */
 /** [platform]: the OS services (sharing, clipboard, settings); tests pass a fake. */
 class TranslatorViewModel(private val platform: PlatformServices = SystemPlatform) : ViewModel() {
+    /** The toki pona -> English translator. */
     private val tpToEn = TokiPonaToEnglish()
+    /** The English -> toki pona translator. */
     private val enToTp = EnglishToTokiPona()
 
     /** The word data (see [Dictionary]): loaded once at start-up; translation waits for it. */
     private val dictionary: Deferred<Boolean> = viewModelScope.async(Dispatchers.Default) { loadDictionary() }
 
+    /** The backing state for [state]. */
     private val _state = MutableStateFlow(
         UiState(
             frame = SsFrame.entries.firstOrNull { it.name == platform.loadSetting(KEY_FRAME) } ?: SsFrame.FIT,
@@ -89,6 +106,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
             captionEnglish = platform.loadSetting(KEY_CAP_ENGLISH) == "true",
         ),
     )
+    /** The screen state. */
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** The reader's tapped layout variant per sentence; cleared whenever the toki pona changes. */
@@ -97,7 +115,9 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     /** Each English caption's original English sentence, when the user wrote English. */
     private var originalEnglish: Map<String, String> = emptyMap()
 
+    /** The pending (debounced) translation, cancelled when the input changes. */
     private var translateJob: Job? = null
+    /** The sitelen sitelen layout job in progress. */
     private var documentJob: Job? = null
 
     init {
@@ -110,6 +130,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
 
     // ------------------------------------------------------------------ user actions
 
+    /** The text box changed: translate after a short pause, so typing quickly only translates the final text. */
     fun onInputChange(text: String) {
         _state.update { it.copy(input = text) }
         scheduleTranslation(DEBOUNCE_MS)
@@ -137,23 +158,28 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         scheduleTranslation(0)
     }
 
+    /** Shows the toki pona as Latin, sitelen pona or sitelen sitelen. */
     fun onGlyphStyleChange(style: GlyphStyle) {
         _state.update { it.copy(glyphStyle = style) }
         refreshDocument()
     }
 
+    /** Whether a sent glyph message also includes the Latin text. */
     fun onIncludeLatinChange(include: Boolean) = _state.update { it.copy(includeLatin = include) }
 
+    /** Crops sitelen sitelen pages to the drawing, or shows the whole page; remembered for next time. */
     fun onFrameChange(frame: SsFrame) {
         _state.update { it.copy(frame = frame) }
         platform.saveSetting(KEY_FRAME, frame.name)
     }
 
+    /** Letter or A4 pages for sitelen sitelen, on screen and in the picture sent; remembered for next time. */
     fun onPaperChange(paper: PaperSize) {
         _state.update { it.copy(paper = paper) }
         platform.saveSetting(KEY_PAPER, paper.name)
     }
 
+    /** Which captions go under each sitelen sitelen sentence; remembered for next time. */
     fun onCaptionsChange(latin: Boolean, pona: Boolean, english: Boolean) {
         _state.update { it.copy(captionLatin = latin, captionPona = pona, captionEnglish = english) }
         platform.saveSetting(KEY_CAP_LATIN, "$latin"); platform.saveSetting(KEY_CAP_PONA, "$pona"); platform.saveSetting(KEY_CAP_ENGLISH, "$english")
@@ -171,6 +197,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         return if (s.includeLatin) "$glyphs\n\n${s.tokiPona}" else glyphs
     }
 
+    /** The backing flow for [exportRequests]. */
     private val _exportRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 
     /**
@@ -180,6 +207,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
      */
     val exportRequests: SharedFlow<Boolean> = _exportRequests.asSharedFlow()
 
+    /** Asks the screen to send ([copy] = false) or copy the current view; ignored while an export is running. */
     fun requestExport(copy: Boolean) {
         if (!_state.value.exporting) _exportRequests.tryEmit(copy)
     }
@@ -209,6 +237,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
 
     // ------------------------------------------------------------------ work
 
+    /** Translates the current input after [delayMs], replacing any pending translation. */
     private fun scheduleTranslation(delayMs: Long) {
         translateJob?.cancel()
         val input = _state.value.input
@@ -235,11 +264,27 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         }
     }
 
+    /** The result of [translate], applied to the state in one update. */
     private class Translated(
-        val effective: Direction, val autoSwitched: Boolean, val hasGlyphs: Boolean, val sourceText: String,
-        val result: Translation?, val tokiPona: String, val originalEnglish: Map<String, String>,
+        /** Direction used. */
+        val effective: Direction,
+        /** See [UiState.autoSwitched]. */
+        val autoSwitched: Boolean,
+        /** See [UiState.hasGlyphs]. */
+        val hasGlyphs: Boolean,
+        /** See [UiState.sourceText]. */
+        val sourceText: String,
+        /** See [UiState.result]. */
+        val result: Translation?,
+        /** See [UiState.tokiPona]. */
+        val tokiPona: String,
+        /** See [englishBySentence]. */
+        val originalEnglish: Map<String, String>,
     )
 
+    /**
+     * Translates [rawInput]: decodes glyphs, picks the direction (switching if the text is in the other language) and runs the translator.
+     */
     private fun translate(rawInput: String, direction: Direction): Translated {
         val input = normalizeSpaces(rawInput) // pasted text can carry no-break or zero-width spaces
         // A pasted glyph message is always toki pona, whatever the toggle says.
@@ -279,10 +324,12 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         }
     }
 
+    /** Loads the dictionary files; false if they could not be read. */
     @OptIn(ExperimentalResourceApi::class)
     private suspend fun loadDictionary(): Boolean =
         runCatching { Dictionary.load { Res.readBytes(it) } }.isSuccess
 
+    /** Loads the sitelen sitelen sprites; null if they could not be read. */
     @OptIn(ExperimentalResourceApi::class)
     private suspend fun loadGlyphs(): SsGlyphs? =
         runCatching { SsGlyphs.parse(Res.readBytes("files/sitelen_sitelen.txt").decodeToString()) }.getOrNull()
@@ -290,10 +337,15 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     private companion object {
         /** Pause after the last keystroke before translating. */
         const val DEBOUNCE_MS = 150L
+        /** Setting key: sitelen sitelen frame. */
         const val KEY_FRAME = "ssFrame"
+        /** Setting key: paper size. */
         const val KEY_PAPER = "ssPaper"
+        /** Setting key: Latin captions. */
         const val KEY_CAP_LATIN = "capLatin"
+        /** Setting key: sitelen pona captions. */
         const val KEY_CAP_PONA = "capPona"
+        /** Setting key: English captions. */
         const val KEY_CAP_ENGLISH = "capEnglish"
     }
 }
@@ -315,5 +367,7 @@ internal fun englishBySentence(sources: List<Pair<String, String>>): Map<String,
 }
 
 // Patterns compiled once, not on every call.
+/** Non-letter runs, for [captionKey]. */
 private val NON_LETTERS_RE = Regex("[^a-z]+")
+/** One sentence with any closing punctuation. */
 private val SENTENCE_PART_RE = Regex("[^.!?#]+[.!?#]*")

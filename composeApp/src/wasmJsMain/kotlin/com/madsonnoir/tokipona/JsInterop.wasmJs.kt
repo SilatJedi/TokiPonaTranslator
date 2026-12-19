@@ -6,29 +6,38 @@
 
 package com.madsonnoir.tokipona
 
+/** Copies [bytes] into a JavaScript Uint8Array, for the Web APIs below. */
 internal fun toUint8Array(bytes: ByteArray): JsAny {
     val a = jsNewUint8Array(bytes.size)
     for (i in bytes.indices) jsSetByte(a, i, bytes[i].toInt() and 0xFF)
     return a
 }
 
+/** A new, zero-filled Uint8Array of [size] bytes. */
 internal fun jsNewUint8Array(size: Int): JsAny = js("new Uint8Array(size)")
+/** Sets byte [i] of Uint8Array [a] to [v]. */
 internal fun jsSetByte(a: JsAny, i: Int, v: Int): Unit = js("a[i] = v")
+/** Puts [text] on the clipboard (errors are logged to the browser console). */
 internal fun jsCopyText(text: String): Unit = js("navigator.clipboard.writeText(text).catch(function (e) { console.log(e); })")
+/** Puts PNG [bytes] on the clipboard as an image. */
 internal fun jsCopyImage(bytes: JsAny): Unit = js(
     "navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })])" +
         ".catch(function (e) { console.log(e); })"
 )
+/** Downloads PNG [bytes] as a file called [name]. */
 internal fun jsDownload(bytes: JsAny, name: String): Unit = js(
     "(function () { var url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));" +
         " var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a);" +
         " a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 10000); })()"
 )
+/** Opens the browser's share sheet with the PNG and [text]; false if the browser can't share files. */
 internal fun jsShareImage(bytes: JsAny, name: String, text: String): Boolean = js(
     "(function () { try { var f = new File([bytes], name, { type: 'image/png' });" +
         " if (!navigator.canShare || !navigator.canShare({ files: [f] })) return false;" +
         " navigator.share({ files: [f], text: text }).catch(function (e) { console.log(e); }); return true;" +
         " } catch (e) { return false; } })()"
 )
+/** A value from localStorage, or null if missing. */
 internal fun jsGetItem(key: String): String? = js("window.localStorage.getItem(key)")
+/** Saves a value to localStorage. */
 internal fun jsSetItem(key: String, value: String): Unit = js("window.localStorage.setItem(key, value)")

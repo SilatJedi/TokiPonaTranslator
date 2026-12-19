@@ -6,17 +6,18 @@ import com.madsonnoir.tokipona.core.EnglishVocabulary.stems
 
 /** Stage 2 of [EnglishToTokiPona]: whole-sentence rewrites applied before the word rules (sense verbs, clause splits). */
 internal object SentenceRewrites {
+    /** A rewritten sentence; [looking] = it was "S looks X", so the toki pona gets "lukin" at the end. */
+    internal class SenseRewrite(val text: String, val looking: Boolean = false)
+
     /**
      * Sense verbs have no toki pona verb: you say what the smell / taste / sound of something is.
      *  - "S smell(s) ADJ"      -> "S's smell is ADJ"        ("you smell bad" -> "kon sina li ike")
      *  - "S smell(s) like X"   -> "S's smell is like X"     ("it smells like fish" -> "kon ona li sama kala")
      *  - "S smell(s)" / "S stink(s)" -> "S's smell is bad" ("my feet smell" -> "kon noka mi li ike")
      *  - "I smell X"           -> "I feel the smell of X"   ("mi pilin e kon pi telo wawa")
-     * Same for taste (pilin uta) and sound (kalama).
+     * Same for taste (pilin uta) and sound (kalama). "S looks/seems X" becomes "S is X", with lukin added for looks.
+     * Returns null when the sentence has no sense verb to rewrite.
      */
-    /** A rewritten sentence; [looking] = it was "S looks X", so the toki pona gets "lukin" at the end. */
-    internal class SenseRewrite(val text: String, val looking: Boolean = false)
-
     internal fun senseRewrite(text: String): SenseRewrite? {
         // "you look tired" -> "you are tired" + lukin ("sina wile lape lukin"); "you seem happy" -> plain "is"
         LOOK_SEEM_RE.find(text)?.let { lm ->

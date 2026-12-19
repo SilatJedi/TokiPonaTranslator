@@ -5,6 +5,7 @@ package com.madsonnoir.tokipona.core
  * still translates. toki pona has a tiny, fixed vocabulary, which makes this reliable.
  */
 object LanguageGuess {
+    /** The words of [text], split on anything that isn't a letter. */
     private fun words(text: String) =
         text.split(NON_LETTERS_RE).filter { it.isNotEmpty() }
 
@@ -23,4 +24,5 @@ object LanguageGuess {
 }
 
 // Patterns compiled once, not on every call.
+/** Anything that isn't a letter. */
 private val NON_LETTERS_RE = Regex("[^A-Za-z]+")

@@ -22,6 +22,7 @@ expect fun copyText(text: String): String
 
 /** Small persistent key/value settings (SharedPreferences / java.util.prefs / NSUserDefaults). */
 expect fun loadSetting(key: String): String?
+/** Saves a setting; read it back with [loadSetting]. */
 expect fun saveSetting(key: String, value: String)
 
 /**
@@ -41,8 +42,10 @@ interface PlatformServices {
     /** Puts [text] on the clipboard; returns a status line. */
     fun copyText(text: String): String
 
+    /** A saved setting, or null if it was never saved. */
     fun loadSetting(key: String): String?
 
+    /** Saves a setting, kept across launches. */
     fun saveSetting(key: String, value: String)
 }
 

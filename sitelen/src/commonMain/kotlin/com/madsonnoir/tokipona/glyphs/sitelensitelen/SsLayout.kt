@@ -11,23 +11,36 @@ import kotlin.math.min
  * down or across, scaling each run to fit, and keeping the options with the smallest area.
  */
 
+/** A width and height in layout units (a word glyph is 1 x 1). */
 data class SSize(val width: Double, val height: Double) {
+    /** Width / height; 0 for a zero-height size. */
     val ratio get() = if (height > 0) width / height else 0.0
+    /** Area. */
     val surface get() = width * height
 }
 
+/** A position in layout units, from the top-left of the enclosing block. */
 data class SPos(val x: Double, val y: Double)
 
+/** Whether a block is a container (draws content inside it) or punctuation (a mark after the sentence). */
 enum class LayoutType { CONTAINER, PUNCTUATION }
 
+/** One block to place: a word glyph, a name syllable, or a container holding placed blocks. */
 sealed class LUnit {
+    /** The block's size before it is scaled to fit. */
     abstract val size: SSize
+    /** A word glyph, drawn from the sprite symbol for [token]. */
     data class Word(val token: String, override val size: SSize) : LUnit()
+    /** One syllable of a name, drawn inside a cartouche. */
     data class Syllable(val token: String, override val size: SSize) : LUnit()
+    /** A group of placed blocks, drawn inside the container for [separator] (li, e, pi, a preposition...), if any. */
     data class Container(
+        /** The blocks inside, already placed. */
         val units: List<Placed>,
         override val size: SSize,
+        /** Which container it is ("li", "e", "pi", "lon", "cartouche"...), or null for a plain group. */
         val separator: String?,
+        /** Container or punctuation. */
         val type: LayoutType,
         /** Decorated container art (see [ContainerArt]); [size] then includes room for the decoration. */
         val art: String? = null,
@@ -36,27 +49,42 @@ sealed class LUnit {
     ) : LUnit()
 }
 
+/** A block, the size it was scaled to, and where it sits in its container. */
 data class Placed(val unit: LUnit, val size: SSize, val position: SPos)
 
+/** A layout in progress: the blocks placed so far, their bounding size, and the corners still free to build on. */
 data class LState(val units: List<Placed>, val size: SSize, val forbidden: List<SPos>)
 
+/** One finished way of packing a container's blocks; the engine keeps several per container. */
 data class LOption(
+    /** Container or punctuation. */
     val type: LayoutType,
+    /** The container it is drawn in ("li", "e", "pi"...), or null. */
     val separator: String?,
+    /** The placed blocks. */
     val state: LState,
+    /** The bounding size. */
     val size: SSize,
+    /** Decorated container art (see [ContainerArt]), if any. */
     val art: String? = null,
 ) {
+    /** Width / height of the option. */
     val ratio get() = size.ratio
+    /** Area of the option; the engine prefers small ones. */
     val surface get() = size.surface
 }
 
+/** Packs parsed sentences into layout options (see the port note at the top of this file). */
 class SsLayoutEngine {
+    /** Tolerance for comparing sizes. */
     private val eps = 1e-6
+    /** Options more than this many times the smallest area are dropped. */
     private val maxSurfaceRatio = 2.0
 
+    /** One part of a sentence and its layout options, before they are combined. */
     private data class Entry(val type: LayoutType, val separator: String?, val options: List<LOption>)
 
+    /** Every layout option for [sentence], smallest area first. */
     fun layoutCompound(sentence: SsSentence): List<LOption> {
         val entries = sentence.parts.map { part ->
             when (part.kind) {
@@ -77,6 +105,9 @@ class SsLayoutEngine {
         return out
     }
 
+    /**
+     * Builds every combination of one option per entry (from [index] on) and lays each combination out as a container.
+     */
     private fun combine(index: Int, entries: List<Entry>, units: List<LUnit>, out: MutableList<LOption>) {
         val entry = entries[index]
         for (option in entry.options) {
@@ -94,12 +125,17 @@ class SsLayoutEngine {
         }
     }
 
+    /** The running state of one [layoutContainer] search. */
     private class Search {
+        /** The options found so far. */
         val options = mutableListOf<LOption>()
+        /** Keys of options already found, so identical layouts are kept once (see [key]). */
         val seen = HashSet<String>()
+        /** Smallest area found so far; options more than [maxSurfaceRatio] times bigger are dropped. */
         var minSurface = 1_000_000.0
     }
 
+    /** Every way of packing [units] into one container, keeping the smallest-area options. */
     fun layoutContainer(units: List<LUnit>): List<LOption> {
         if (units.isEmpty()) return emptyList()
         val s = Search()
@@ -116,6 +152,9 @@ class SsLayoutEngine {
         return s.options
     }
 
+    /**
+     * Tries placing [length] blocks starting at [index] as one run, below ([goesDown]) or to the right of what is placed; recurses until every block is placed.
+     */
     private fun place(units: List<LUnit>, state: LState, index: Int, length: Int, goesDown: Boolean, s: Search) {
         if (index + length > units.size) return
         val prevSize = units[index].size
@@ -156,6 +195,7 @@ class SsLayoutEngine {
         }
     }
 
+    /** Scales a finished layout so the smallest glyph is 1 unit, and keeps it if it is small enough and new. */
     private fun finalize(state: LState, s: Search) {
         // normalize so the smallest glyph is unit size
         var minSize = 1.0
@@ -176,8 +216,10 @@ class SsLayoutEngine {
         }
     }
 
+    /** [d] to 4 decimal places, for [key]. */
     private fun f4(d: Double): String = ((d * 10000).toLong()).toString()
 
+    /** A text key that is the same for identical layouts. */
     private fun key(o: LOption): String = buildString {
         append(o.type).append(':').append(f4(o.size.width)).append(':').append(f4(o.size.height))
         for (p in o.state.units) {
@@ -192,8 +234,12 @@ class SsLayoutEngine {
         }
     }
 
+    /** Whether [u] is punctuation (which is never placed beside other blocks). */
     private fun isPunctuation(u: LUnit) = u is LUnit.Container && u.type == LayoutType.PUNCTUATION
 
+    /**
+     * Lays out the words of a phrase; small modifiers (lili, mute...) get half-height cells, number and joining words half-width ones.
+     */
     private fun convertNounPhrase(tokens: List<String>): List<LOption> {
         val small = setOf("kon", "lili", "mute", "sin")
         val narrow = setOf("wan", "tu", "anu", "en", "kin")
@@ -211,6 +257,7 @@ class SsLayoutEngine {
         return layoutContainer(tokens.map { LUnit.Word(it, sizeOf(it)) })
     }
 
+    /** Lays out a name's syllables in a cartouche; syllables with thin glyphs get half-width cells. */
     private fun convertCartouche(tokens: List<String>): List<LOption> {
         val narrow = setOf(
             "li", "ni", "si", "lin", "nin", "sin", "le", "ne", "se", "len", "nen", "sen", "lo", "no", "so",
@@ -220,6 +267,7 @@ class SsLayoutEngine {
     }
 }
 
+/** Glyphs that mark the end of a sentence or clause; they are drawn to fit the cell, not scaled like words. */
 internal val PUNCTUATION_TOKENS = setOf("period", "question", "exclamation", "comma", "colon", "la", "banner")
 
 /**

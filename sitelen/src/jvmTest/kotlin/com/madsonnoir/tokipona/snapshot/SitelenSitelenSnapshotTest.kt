@@ -19,6 +19,7 @@ import kotlin.test.Test
 class SitelenSitelenSnapshotTest {
     init { TestDictionary.install() }
 
+    /** The sprites, loaded once. */
     private val glyphs by lazy { SsGlyphs.parse(AppFiles.file("sitelen_sitelen.txt").readText()) }
 
     @Test
@@ -38,9 +39,12 @@ class SitelenSitelenSnapshotTest {
         Snapshots.check("sitelen-sitelen.txt", text.toString(), mapOf("sitelen-sitelen.svg" to svg.build()))
     }
 
+    /** [v] to 3 decimals. */
     private fun n(v: Double) = String.format(Locale.ROOT, "%.3f", v)
+    /** Short text form of a transform. */
     private fun t(a: Affine) = "${n(a.sx)} ${n(a.sy)} ${n(a.tx)} ${n(a.ty)}"
 
+    /** A text listing of [pic]'s draw ops, for comparing. */
     private fun displayList(pic: SsPicture) = buildString {
         append("view ${n(pic.viewX)} ${n(pic.viewY)} ${n(pic.viewW)} ${n(pic.viewH)}\n")
         for (op in pic.ops) when (op) {
@@ -52,10 +56,14 @@ class SitelenSitelenSnapshotTest {
 
     /** All the drawings on one SVG page, for review (not compared). */
     private inner class SvgSheet {
+        /** SVG markup so far. */
         private val body = StringBuilder()
+        /** Height used so far. */
         private var y = 0.0
+        /** Sheet width. */
         private val width = 360.0
 
+        /** Adds [pic] under [title]. */
         fun add(title: String, pic: SsPicture) {
             val k = width / pic.viewW
             val sw = width / 100
@@ -81,10 +89,12 @@ class SitelenSitelenSnapshotTest {
             y += 24 + pic.viewH * k + 24
         }
 
+        /** The finished SVG. */
         fun build() = "<svg xmlns='http://www.w3.org/2000/svg' width='$width' height='$y'><rect width='100%' height='100%' fill='#fff'/>$body</svg>"
     }
 
     companion object {
+        /** Most layouts snapshotted per sentence. */
         const val MAX_LAYOUTS = 3
         /** One sentence per rule: li, e, pi, la, o, prepositions, names (cartouche), unknown words (cloud), punctuation. */
         val SENTENCES = listOf(

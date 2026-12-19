@@ -12,11 +12,13 @@ import kotlin.test.assertTrue
 class RenderCacheTest {
     init { TestDictionary.install() }
 
+    /** The sprites, loaded once. */
     private val glyphs: SsGlyphs by lazy {
         // Gradle runs tests from the module folder
         SsGlyphs.parse(AppFiles.file("sitelen_sitelen.txt").readText())
     }
 
+    /** A small test document. */
     private fun doc(): SsDocument = glyphs.document(
         "jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.\n" +
             "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi.",

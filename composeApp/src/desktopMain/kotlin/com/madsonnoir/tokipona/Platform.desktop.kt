@@ -6,6 +6,9 @@ import androidx.compose.ui.text.platform.Font
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
+// Desktop (JVM): "Send" saves the picture to Pictures and copies text to the clipboard (there is no share
+// sheet); copying uses the AWT clipboard and settings are stored with java.util.prefs.
+
 actual fun fontFamilyFromBytes(bytes: ByteArray): FontFamily =
     FontFamily(Font(identity = "sitelen-pona", data = bytes))
 
@@ -28,6 +31,7 @@ actual fun shareImage(png: ByteArray, caption: String): String {
 
 /** Offers the picture as an image, with the sitelen pona caption as a plain-text fallback. */
 private class ImageWithText(private val image: java.awt.Image, private val text: String) : java.awt.datatransfer.Transferable {
+    /** What the clipboard offers for a copied picture: the image, and its text. */
     private val flavors = arrayOf(java.awt.datatransfer.DataFlavor.imageFlavor, java.awt.datatransfer.DataFlavor.stringFlavor)
     override fun getTransferDataFlavors() = flavors
     override fun isDataFlavorSupported(flavor: java.awt.datatransfer.DataFlavor) = flavor in flavors
@@ -49,6 +53,7 @@ actual fun copyText(text: String): String {
     return "Copied"
 }
 
+/** The app's settings store (Java preferences). */
 private val prefs by lazy { java.util.prefs.Preferences.userRoot().node("com/madsonnoir/tokipona") }
 actual fun loadSetting(key: String): String? = runCatching { prefs.get(key, null) }.getOrNull()
 actual fun saveSetting(key: String, value: String) { runCatching { prefs.put(key, value); prefs.flush() } }

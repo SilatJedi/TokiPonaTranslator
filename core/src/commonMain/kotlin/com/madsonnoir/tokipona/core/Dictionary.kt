@@ -11,8 +11,10 @@ import kotlin.concurrent.Volatile
  * `english-words.txt` is split into sections, each headed by its name in square brackets.
  */
 object Dictionary {
+    /** Where the files live among the app's resources. */
     const val DIR = "files/dictionary/"
 
+    /** Every dictionary file, by name; [load] and [install] need all of them. */
     val FILES = listOf(
         "toki-pona-words.txt",
         "compound-overrides.txt",
@@ -23,9 +25,13 @@ object Dictionary {
         "english-words.txt",
     )
 
+    /**
+     * The loaded files' text by name; null until [load] or [install]. Volatile, so every thread sees the loaded value.
+     */
     @Volatile
     private var files: Map<String, String>? = null
 
+    /** Whether the files are loaded; translating before this is an error. */
     val isLoaded: Boolean get() = files != null
 
     /** Reads every file with [read] (given a path such as `files/dictionary/english-words.txt`). Loads once. */
@@ -61,6 +67,7 @@ object Dictionary {
     /** One word per line. */
     internal fun words(file: String, section: String): Set<String> = lines(file, section).toSet()
 
+    /** The text of [file]; fails with a clear message if the dictionary isn't loaded yet. */
     private fun text(file: String): String = files?.get(file)
         ?: error("Dictionary not loaded: call Dictionary.load (app) or Dictionary.install (tests) before translating")
 }

@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** Tests for the sitelen pona encoder and decoder. */
 class SitelenPonaTest {
     init { TestDictionary.install() }
 

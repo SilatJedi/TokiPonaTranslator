@@ -4,6 +4,9 @@ import com.madsonnoir.tokipona.core.EnglishVocabulary.placeHints
 
 /** Stage 4 of [EnglishToTokiPona]: builds toki pona clauses and noun phrases from tagged words. */
 internal object ClauseBuilder {
+    /**
+     * Builds one toki pona clause from tagged words: vocative and time words first, then subject, li, verb, e objects and prepositions. [question] turns it into "X ala X" or a seme question.
+     */
     internal fun clause(input: List<Item>, question: Boolean): String {
         var items = input.filter { it.k != K.DROP }.toMutableList()
 
@@ -229,8 +232,10 @@ internal object ClauseBuilder {
         return prefix(times, vocative) + whPrefix + body
     }
 
+    /** How to address [item]: a name gets "jan", a pet name is used as is. */
     internal fun voc(item: Item): String = if (item.k == K.NAME) "jan ${item.tp}" else item.tp
 
+    /** The opening of a clause: "NAME o," then each time phrase with "la". */
     internal fun prefix(times: List<String>, vocative: String?): String {
         val sb = StringBuilder()
         if (vocative != null) sb.append("$vocative o, ")
@@ -243,6 +248,7 @@ internal object ClauseBuilder {
 
     // ------------------------------------------------------------------ noun phrases
 
+    /** A toki pona noun phrase: the head, then modifiers, possessives last, and "pi" before a multi-word modifier. */
     internal fun np(items: List<Item>): String {
         val clean = items.filter { it.k !in setOf(K.DROP, K.COMMA, K.NEG, K.AUX, K.COP) }
         if (clean.isEmpty()) return ""

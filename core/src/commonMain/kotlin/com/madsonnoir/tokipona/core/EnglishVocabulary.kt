@@ -4,8 +4,10 @@ import com.madsonnoir.tokipona.core.EnglishNormalizer.expandContractions
 
 /** Data for [EnglishToTokiPona]: English word tables (from [Dictionary]'s english-words.txt), set phrases and word-form helpers. */
 internal object EnglishVocabulary {
+    /** Whole sentences with a set translation ("good morning", "I'm sorry"). */
     internal val sentenceIdioms: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "sentence-idioms") }
 
+    /** Multi-word English phrases tagged as one word, longest first ("want to" -> wile, "a lot" -> mute). */
     internal val phrases: List<Pair<String, Item>> = listOf(
         "going to" to Item("going to", "", K.AUX),
         "want to" to Item("want to", "wile", K.PREVERB),
@@ -45,12 +47,16 @@ internal object EnglishVocabulary {
         "let us" to Item("let us", "mi mute o", K.DROP),
     )
 
+    /** Personal pronouns -> toki pona (I -> mi, she -> ona). */
     internal val pronouns: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "pronouns") }
 
+    /** Possessive words -> the pronoun that follows the noun (my -> mi: "tomo mi"). */
     internal val possessives: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "possessives") }
 
+    /** Question words -> toki pona (what -> seme, who -> jan seme). */
     internal val wh: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "wh") }
 
+    /** Time words and phrases -> toki pona time phrases (tomorrow -> tenpo suno kama), plus this/next/last + unit. */
     internal val timeWords: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "time-words") + timePhrases() }
 
     /** "this/next/last week" etc., joined into one word ("thisweek") by [expandContractions]. */
@@ -64,25 +70,34 @@ internal object EnglishVocabulary {
         return buildMap { for ((w, tw) in which) for ((u, tu) in units) put("$w$u", "$tu $tw") }
     }
 
+    /** Verbs (base form) -> toki pona. */
     internal val verbs: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "verbs") }
 
     /** Predicate adjectives that toki pona says with a verb phrase. */
     internal val feelingAdjectives: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "feeling-adjectives") }
 
+    /** Adjectives -> toki pona modifiers; an empty value means the word is dropped. */
     internal val adjectives: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "adjectives") }
 
+    /** Nouns -> toki pona. */
     internal val nouns: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "nouns") }
 
+    /** Pet names and terms of address (honey, babe) that become "jan olin o". */
     internal val vocatives: Set<String> by lazy { Dictionary.words("english-words.txt", "vocatives") }
 
+    /** Words toki pona leaves out (the, a, just, please). */
     internal val dropWords: Set<String> by lazy { Dictionary.words("english-words.txt", "drop-words") }
 
+    /** Auxiliary verbs with no toki pona word (do, will, been). */
     internal val aux: Set<String> by lazy { Dictionary.words("english-words.txt", "auxiliaries") }
 
+    /** Forms of "to be". */
     internal val copulas: Set<String> by lazy { Dictionary.words("english-words.txt", "copulas") }
 
+    /** Modal verbs -> toki pona preverbs (can -> ken, must -> wile). */
     internal val modals: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "modals") }
 
+    /** Prepositions -> toki pona (in -> lon, to -> tawa). */
     internal val preps: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "prepositions") }
 
     // ------------------------------------------------------------------ public
@@ -90,6 +105,9 @@ internal object EnglishVocabulary {
     /** Greetings that can start a longer message. */
     internal val greetings: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "greetings") }
 
+    /**
+     * Possible base forms of an inflected English word ("eating" -> eat, "loved" -> love, "dogs" -> dog), most likely first.
+     */
     internal fun stems(w: String): List<String> {
         val out = mutableListOf<String>()
         if (w.endsWith("ies")) out += w.dropLast(3) + "y"
@@ -115,6 +133,7 @@ internal object EnglishVocabulary {
         return out
     }
 
+    /** Number words -> values, for [number]. */
     internal val numberWords = mapOf(
         "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6,
         "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12,
@@ -132,14 +151,67 @@ internal object EnglishVocabulary {
         return parts.joinToString(" ")
     }
 
+    /** Names of places, which get "ma" instead of "jan" (Canada -> ma Kanata). */
     internal val placeHints: Set<String> by lazy { Dictionary.words("english-words.txt", "place-hints") }
 }
 
 // ---------------------------------------------------------------- shared by the stages
 
 /** Part of speech of an English word, as [EnglishTagger] sees it. */
-internal enum class K { PRON, NOUN, ADJ, VERB, PREVERB, PREP, POSS, WH, TIME, NEG, AUX, COP, MODAL,
-    INTENS, ADV, AND, OR, BUT, NAME, NUM, OF, COMMA, DROP, UNKNOWN, LIKE, VOC }
+internal enum class K {
+    /** Pronoun: I, you, she... */
+    PRON,
+    /** Noun. */
+    NOUN,
+    /** Adjective. */
+    ADJ,
+    /** Verb. */
+    VERB,
+    /** Helper verb that becomes a toki pona preverb: want to, can, start to... */
+    PREVERB,
+    /** Preposition: in, to, from, with... */
+    PREP,
+    /** Possessive: my, your, 's... */
+    POSS,
+    /** Question word: what, who, where... */
+    WH,
+    /** Time word or phrase, moved to the front with "la": today, tomorrow, next week... */
+    TIME,
+    /** Negation: not, never... */
+    NEG,
+    /** Auxiliary verb with no toki pona word: do, will, been... */
+    AUX,
+    /** Form of "to be". */
+    COP,
+    /** Modal verb: can, must... */
+    MODAL,
+    /** Intensifier: very, so, really... */
+    INTENS,
+    /** Adverb. */
+    ADV,
+    /** "and". */
+    AND,
+    /** "or". */
+    OR,
+    /** "but". */
+    BUT,
+    /** A name, made into a toki pona name. */
+    NAME,
+    /** A number. */
+    NUM,
+    /** "of". */
+    OF,
+    /** A comma (marks vocatives and clause breaks). */
+    COMMA,
+    /** A word toki pona leaves out: the, a, just, please... */
+    DROP,
+    /** A word the dictionary doesn't know; kept in [brackets]. */
+    UNKNOWN,
+    /** "like" as a verb, which toki pona says with "pona tawa". */
+    LIKE,
+    /** A pet name or term of address: honey, babe... */
+    VOC,
+}
 
 /** One tagged English word and its toki pona. */
 internal data class Item(val en: String, val tp: String, val k: K)
@@ -147,11 +219,19 @@ internal data class Item(val en: String, val tp: String, val k: K)
     // ------------------------------------------------------------------ vocabulary
 
 // Patterns compiled once, not on every call.
+/** "S looks/seems X", rewritten as "S is X". */
 internal val LOOK_SEEM_RE = Regex("^(.+?)\\s+(look|looks|looked|seem|seems|seemed)\\s+(.+)$", RegexOption.IGNORE_CASE)
+/** "S smells/tastes/sounds (X)", which toki pona says with a noun. */
 internal val SENSE_VERB_RE = Regex("^(.+?)\\s+(smell|smells|smelled|smelt|stink|stinks|stank|taste|tastes|tasted|sound|sounds|sounded)(?:\\s+(.*))?$", RegexOption.IGNORE_CASE)
+/** Anything but letters, digits, apostrophes and spaces (for matching set phrases). */
 internal val NON_WORD_RE = Regex("[^a-z0-9' ]")
+/** A run of whitespace. */
 internal val WHITESPACE_RE = Regex("\\s+")
+/** "ice cream", joined into one word before tagging. */
 internal val ICE_CREAM_RE = Regex("(?i)\\bice cream\\b")
+/** "this/next/last" + a time unit, joined into one word ("nextweek") before tagging. */
 internal val TIME_PHRASE_RE = Regex("(?i)\\b(this|next|last)\\s+(morning|afternoon|evening|night|weekend|week|month|year|time)\\b")
+/** A possessive 's, split off as its own token. */
 internal val POSSESSIVE_RE = Regex("(\\w)'s\\b")
+/** One token: a word (with apostrophes) or a comma. */
 internal val TOKEN_RE = Regex("[A-Za-z0-9']+|,")

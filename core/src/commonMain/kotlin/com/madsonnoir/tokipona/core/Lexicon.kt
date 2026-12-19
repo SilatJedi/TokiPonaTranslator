@@ -1,22 +1,25 @@
 package com.madsonnoir.tokipona.core
 
-/**
- * One toki pona word and the English it can stand for, by role.
- *
- * @param noun  gloss when the word heads a noun phrase ("jan" -> "person")
- * @param mod   gloss when the word modifies another ("jan" -> "human")
- * @param verb  transitive gloss, used when the predicate has an "e" object ("moku" -> "eat")
- * @param intrans gloss when the word is a predicate with no object ("lape" -> "sleep").
- *              Blank means "use a copula": "ona li pona" -> "they are good".
- */
+/** One toki pona word and the English it can stand for, by role. A blank gloss means the word isn't used that way. */
 data class Entry(
+    /** The toki pona word. */
     val word: String,
+    /** Gloss when the word heads a noun phrase ("jan" -> "person"). */
     val noun: String,
+    /** Gloss when the word modifies another ("jan" -> "human"). */
     val mod: String,
+    /** Transitive gloss, used when the predicate has an "e" object ("moku" -> "eat"). */
     val verb: String,
+    /**
+     * Gloss when the word is a predicate with no object ("lape" -> "sleep").
+     * Blank means "use a copula": "ona li pona" -> "they are good".
+     */
     val intrans: String,
 )
 
+/**
+ * The toki pona dictionary: every word's English by role, multi-word compounds, and the grammar word lists. The data comes from [Dictionary], so it is only read once that has loaded.
+ */
 object Lexicon {
     /** Every word: toki-pona-words.txt (word | noun | modifier | transitive verb | intransitive verb). */
     val entries: Map<String, Entry> by lazy {
@@ -26,8 +29,11 @@ object Lexicon {
         }
     }
 
+    /** Grammar words that mark structure rather than meaning (li, e, la, pi, o, en, anu, a). */
     val PARTICLES = setOf("li", "e", "la", "pi", "o", "en", "anu", "a")
+    /** Words that start a prepositional phrase ("lon tomo" = in the house); also usable as verbs. */
     val PREPOSITIONS = setOf("lon", "tawa", "tan", "kepeken", "sama", "poka")
+    /** Words that act like English helper verbs before another verb ("wile moku" = want to eat). */
     val PREVERBS = mapOf(
         "wile" to "want to", "ken" to "can", "kama" to "come to", "awen" to "keep",
         "sona" to "know how to", "alasa" to "try to", "lukin" to "try to",
@@ -35,14 +41,17 @@ object Lexicon {
     )
 
     /**
-     * Multi-word expressions read as one idea. Longest match wins. The tokipona.org list fills in
-     * everything; the hand-picked glosses below override it.
+     * Multi-word expressions read as one idea ("jan pona" = friend). Longest match wins. The tokipona.org
+     * list fills in everything; the hand-picked glosses in compound-overrides.txt take priority.
      */
     val COMPOUNDS: Map<String, String> by lazy { TokiPonaOrg.COMPOUNDS + HAND_COMPOUNDS }
 
+    /** Hand-picked compound glosses (compound-overrides.txt); they beat the tokipona.org ones. */
     private val HAND_COMPOUNDS: Map<String, String> by lazy { Dictionary.pairs("compound-overrides.txt") }
 
+    /** The dictionary entry for [word], or null if it isn't a toki pona word. */
     fun get(word: String): Entry? = entries[word]
+    /** Whether [word] is in the dictionary. */
     fun isWord(word: String): Boolean = word in entries
 
     /**

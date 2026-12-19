@@ -93,12 +93,14 @@ fun main(args: Array<String>) {
  * isn't listed, or is listed at an older version than the code's.
  */
 private class Ledger(private val file: File) {
+    /** Case id -> the version it last passed at. */
     private val passed = LinkedHashMap<String, Int>().apply {
         if (file.exists()) file.readLines().map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
             .forEach { put(it.substringBefore('=').trim(), it.substringAfter('=').trim().toIntOrNull() ?: 0) }
     }
 
+    /** Whether [case] has passed at its current version. */
     fun hasPassed(case: WitnessCase) = passed[case.id] == case.version
 
     /** A pass records the case at its current version; a fail clears it so it runs next time. */
@@ -113,23 +115,30 @@ private class Ledger(private val file: File) {
     }
 }
 
+/** The settings the harness resets before each case. */
 private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "capLatin", "capPona", "capEnglish")
 
 // ------------------------------------------------------------------ cases
 
 /** One thing to watch: a script that drives the app, and what a pass looks like. */
 class WitnessCase(
+    /** Stable id used in the ledger. */
     val id: String,
+    /** Short name shown while it runs. */
     val title: String,
+    /** What to watch for to judge a pass. */
     val watchFor: List<String>,
     /** Bump when the case or the behaviour it checks changes, so a past pass no longer counts. */
     val version: Int = 1,
+    /** Drives the app. */
     val script: suspend WitnessScope.() -> Unit,
 )
 
 /** What a script can do: drive the ViewModel like a user would, and narrate. */
 class WitnessScope(val vm: TranslatorViewModel, private val narrate: (String) -> Unit) {
+    /** Shows [step] as the current narration. */
     fun say(step: String) = narrate(step)
+    /** Waits [ms] so the watcher can see. */
     suspend fun pause(ms: Long) = delay(ms)
 
     /** Types one character at a time, [cps] characters per second, like a person on a keyboard. */
@@ -146,14 +155,17 @@ class WitnessScope(val vm: TranslatorViewModel, private val narrate: (String) ->
     /** Pastes all at once. */
     fun paste(text: String) = vm.onInputChange(text)
 
+    /** Waits until [condition] holds, or [timeoutMs] passes. */
     suspend fun waitFor(timeoutMs: Long = 10_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
         while (!condition() && System.currentTimeMillis() < end) delay(50)
     }
 
+    /** Waits until a translation is shown. */
     suspend fun waitForTranslation() = waitFor { vm.state.value.result != null }
 }
 
+/** A few paragraphs of toki pona for the long-text cases. */
 private val LONG_TOKI_PONA = listOf(
     "jan Jame li olin e jan Anjela. mi wile moku e mulapisu. o pana e tenpo lili mi mute luka luka.",
     "sina moku kepeken ilo lon tomo. soweli lili li lape lon tomo mi. mi tawa tomo mani.",
@@ -161,11 +173,13 @@ private val LONG_TOKI_PONA = listOf(
     "jan pi kama sona li lukin e sitelen tawa. mi pilin pona tan sina. tenpo suno kama la mi kama.",
 ).joinToString("\n")
 
+/** A few paragraphs of English for the long-text cases. */
 private const val LONG_ENGLISH =
     "My love, I made you a new app. It turns English into toki pona and draws it as pictures. " +
         "We can send little glyph messages to each other. Tonight I will cook dinner for you. " +
         "Next week we will go to the mountain. I miss you when you are at work. You look beautiful today."
 
+/** Every Witness case, in run order. */
 val WITNESS_CASES: List<WitnessCase> = listOf(
     WitnessCase(
         "typing", "Typing stays smooth",
@@ -343,13 +357,18 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
 
 // ------------------------------------------------------------------ harness
 
+/** Where a case stands in this run. */
 private enum class Verdict { PENDING, PASS, FAIL, SKIPPED }
 
+/** A case and how it went in this run. */
 private class Result(val case: WitnessCase) {
+    /** Pass, fail, skipped or not run yet. */
     var verdict by mutableStateOf(Verdict.PENDING)
+    /** What the watcher wrote about it. */
     var notes by mutableStateOf("")
 }
 
+/** Runs [cases] one by one, showing each and asking for a verdict; [onDone] when all are judged. */
 @Composable
 private fun WitnessHarness(cases: List<WitnessCase>, ledger: Ledger, skipped: Int, onDone: () -> Unit) {
     val results = remember { mutableStateListOf(*cases.map { Result(it) }.toTypedArray()) }

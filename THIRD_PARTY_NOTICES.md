@@ -6,8 +6,8 @@ Vectorized by **jan Same** (October 2015) from the original designs of **Jonatha
 
 ## sitelen-sitelen-renderer
 The sitelen sitelen parser, layout engine and renderer in
-`composeApp/src/commonMain/kotlin/com/madsonnoir/tokipona/glyphs/sitelensitelen/` are Kotlin ports of
-https://github.com/olafjanssen/sitelen-sitelen-renderer, and `composeResources/files/sitelen_sitelen.txt`
+`sitelen/src/commonMain/kotlin/com/madsonnoir/tokipona/glyphs/sitelensitelen/` are Kotlin ports of
+https://github.com/olafjanssen/sitelen-sitelen-renderer, and `composeApp/src/commonMain/composeResources/files/sitelen_sitelen.txt`
 is converted from its cleaned glyph sprite (images/glyphs.svg).
 
 The MIT License (MIT)
@@ -36,6 +36,7 @@ SOFTWARE.
 nasin nanpa 4.0.2 by ETBCOR, SIL Open Font License 1.1. https://github.com/ETBCOR/nasin-nanpa
 
 ## tokipona.org word lists
-`core/TokiPonaOrg.kt` is generated from jan Sonja's frequency lists:
+The dictionary files `composeApp/src/commonMain/composeResources/files/dictionary/tokipona-org-*.txt` (read by
+`core/.../TokiPonaOrg.kt`) are generated from jan Sonja's frequency lists:
 http://tokipona.org/nimi_pu.txt, http://tokipona.org/nimi_pi_pu_ala.txt and
 http://tokipona.org/compounds.txt (2021). As the files ask, this is a link back to them.

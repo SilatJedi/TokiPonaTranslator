@@ -32,10 +32,12 @@ class StatelessTranslatorTest {
     }
 
     companion object {
+        /** English inputs that exercise the translator's cached state. */
         val ENGLISH = listOf(
             "you look tired", "you smell bad. you are nice", "she looks happy today",
             "the food tastes good", "I feel the sound of rain", "I will see you next week", "hello honey, how are you?",
         )
+        /** toki pona inputs that exercise it. */
         val TOKI_PONA = listOf(
             "jan Sonja li pona. sina pona", "mi lukin e jan Lisa. ona li pona", "Lisa o, sina pona",
             "tenpo kama la mi lukin e sina", "mi olin e sina",

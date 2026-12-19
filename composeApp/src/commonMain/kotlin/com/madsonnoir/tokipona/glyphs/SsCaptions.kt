@@ -23,19 +23,28 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsSentencePic
  * and/or an English translation (top to bottom: sitelen pona, Latin, English). Sizes are in inches of paper, so captions scale with the page.
  */
 class SsCaptions(
+    /** Measures and lays out caption text. */
     private val measurer: TextMeasurer,
+    /** The sitelen pona font, or null if it isn't loaded (no pona captions then). */
     private val ponaFont: FontFamily?,
+    /** Show the Latin text. */
     val latin: Boolean,
+    /** Show the sitelen pona text. */
     val pona: Boolean,
+    /** Show the English translation. */
     val english: Boolean = false,
     /** toki pona sentence -> English, used when [english] is on. */
     private val translate: (String) -> String = { it },
 ) {
+    /** Whether any caption will be drawn. */
     val enabled get() = latin || english || (pona && ponaFont != null)
 
+    /** English translations of sentences, computed once each. */
     private val translations = SharedCache<String, String>()
+    /** The English for toki pona [text] (empty if it can't be translated). */
     private fun englishOf(text: String) = translations.getOrPut(text) { runCatching { translate(text) }.getOrDefault("") }
 
+    /** The caption lines for [text], top to bottom, each with its style at the reference size. */
     private fun lines(text: String): List<Pair<String, TextStyle>> = buildList {
         if (text.isBlank()) return@buildList
         if (pona && ponaFont != null) add(SitelenPona.encode(text) to TextStyle(fontFamily = ponaFont, fontSize = PONA_IN.sp, lineHeight = (PONA_IN * 1.25).sp))
@@ -82,9 +91,13 @@ class SsCaptions(
     }
 
     companion object {
+        /** Reference font size the styles are set at; lines are scaled from it to the paper size. */
         private const val REF = 100f
+        /** Latin and English caption height, in inches. */
         const val LATIN_IN = 0.12f
+        /** sitelen pona caption height, in inches. */
         const val PONA_IN = 0.2f
+        /** Gap between caption lines, in inches. */
         const val LINE_GAP_IN = 0.02
     }
 }

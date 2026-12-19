@@ -13,7 +13,9 @@ import kotlin.math.max
 data class Affine(val sx: Double, val sy: Double, val tx: Double, val ty: Double) {
     /** this ∘ other: apply [other] first, then this. */
     operator fun times(other: Affine) = Affine(sx * other.sx, sy * other.sy, sx * other.tx + tx, sy * other.ty + ty)
+    /** Maps an x coordinate. */
     fun x(v: Double) = sx * v + tx
+    /** Maps a y coordinate. */
     fun y(v: Double) = sy * v + ty
 
     companion object {
@@ -26,6 +28,9 @@ data class Affine(val sx: Double, val sy: Double, val tx: Double, val ty: Double
     }
 }
 
+/**
+ * One shape in a finished drawing: a glyph, the li box, or a cloud. All coordinates are in the [SsPicture]'s viewBox.
+ */
 sealed class DrawOp {
     /** Draw sprite symbol [id], whose viewBox is mapped by [transform] into picture coordinates. */
     data class Symbol(val id: String, val x: Double, val y: Double, val w: Double, val h: Double, val transform: Affine) : DrawOp()
@@ -35,20 +40,30 @@ sealed class DrawOp {
     data class Cloud(val left: Double, val top: Double, val right: Double, val bottom: Double) : DrawOp()
 }
 
+/** A finished sentence drawing: its shapes in drawing order, and the viewBox they are measured in. */
 data class SsPicture(
+    /** The shapes, in drawing order. */
     val ops: List<DrawOp>,
     /** Picture viewBox: draw ops are in these coordinates. */
     val viewX: Double, val viewY: Double, val viewW: Double, val viewH: Double,
 )
 
+/**
+ * Turns layout options into a flat drawing. [scale] lets a glyph's ink reach past its cell (1.2 = 20%), and
+ * [scaleSkew] allows more stretch in a tall, thin cell; [config] holds the visual tuning (see [RenderConfig]).
+ */
 class SsRenderer(
+    /** Visual tuning. */
     private val config: RenderConfig = RenderConfig.DEFAULT,
     /** Ink bounds of a symbol as viewBox fractions (see [SsOcclusion.inkBounds]); null = use the 1.2x allowance. */
     private val inkBounds: (String) -> DoubleArray? = { null },
+    /** How far a glyph may reach past its cell. */
     private val scale: Double = 1.2,
+    /** Extra stretch allowed in a tall, thin cell. */
     private val scaleSkew: Double = 1.3,
 ) {
 
+    /** Draws [compounds] (a sentence's pieces, stacked top to bottom at a common width) into one picture. */
     fun render(compounds: List<LOption>): SsPicture {
         val ops = mutableListOf<DrawOp>()
         val xSize = compounds.maxOfOrNull { it.size.width } ?: 0.0

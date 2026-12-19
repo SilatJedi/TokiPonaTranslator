@@ -31,6 +31,7 @@ import com.madsonnoir.tokipona.core.SentenceRewrites.senseRewrite
  * with the word lists in [EnglishVocabulary]. Every stage is stateless, so one instance can be shared.
  */
 class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
+    /** Stage 3 needs the custom names, so it is the one stage held per translator. */
     private val tagger = EnglishTagger(customNames)
 
     /** Line breaks are kept: each line is translated on its own (they become column breaks in sitelen sitelen). */
@@ -42,6 +43,9 @@ class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
         return Translation(parts.joinToString("\n") { it.output }, "", parts.flatMap { it.unknown }, parts.flatMap { it.sources })
     }
 
+    /**
+     * Translates one line of text: each sentence through the four stages, keeping which English sentence produced which toki pona.
+     */
     private fun translateLine(text: String): Translation {
         val unknown = mutableListOf<String>()
         val out = mutableListOf<String>()
@@ -119,4 +123,5 @@ class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
     }
 }
 
+/** One sentence: text up to and including its end marks. */
 private val SENTENCE_RE = Regex("[^.!?\\n]+[.!?]*")

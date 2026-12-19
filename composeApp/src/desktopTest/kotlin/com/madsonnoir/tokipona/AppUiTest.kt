@@ -42,17 +42,21 @@ class AppUiTest {
     /** Stands in for the OS: nothing is really shared, and the developer's own settings are never touched. */
     private val platform = FakePlatform()
 
+    /** Shows the app with a fresh ViewModel on [platform]. */
     private fun ComposeUiTest.launch(platform: FakePlatform = this@AppUiTest.platform): TranslatorViewModel {
         val vm = TranslatorViewModel(platform)
         setContent { App(vm) }
         return vm
     }
 
+    /** Replaces the input text. */
     private fun ComposeUiTest.type(text: String) = onNodeWithTag(UiTags.INPUT).performTextReplacement(text)
 
+    /** Waits until the output shows [expected]. */
     private fun ComposeUiTest.awaitOutput(expected: String) =
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.OUTPUT) and hasText(expected)).fetchSemanticsNodes().isNotEmpty() }
 
+    /** Waits until a node tagged [tag] exists. */
     private fun ComposeUiTest.awaitTag(tag: String) =
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
@@ -183,6 +187,7 @@ class AppUiTest {
         onNodeWithTag(UiTags.SEND).assertIsEnabled()
     }
 
+    /** Whether the bytes start with the PNG signature. */
     private fun ByteArray.isPng() = size > 8 && this[1] == 'P'.code.toByte() && this[2] == 'N'.code.toByte() && this[3] == 'G'.code.toByte()
 
     @Test

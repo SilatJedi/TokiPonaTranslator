@@ -6,10 +6,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** End-to-end translations in both directions. */
 class TranslatorTest {
     init { TestDictionary.install() }
 
+    /** toki pona -> English. */
     private val tp = TokiPonaToEnglish()
+    /** English -> toki pona. */
     private val en = EnglishToTokiPona()
 
     @Test fun tokiPonaToEnglish() {

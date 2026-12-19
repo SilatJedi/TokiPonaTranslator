@@ -9,6 +9,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.edit
 import java.io.File
 
+// Android: sharing opens the system share sheet, pictures go through the FileProvider declared in
+// :androidApp's manifest, and settings are stored in SharedPreferences. [initAndroidPlatform] must run first.
+
+/** The application context, set by [initAndroidPlatform]; used for the share sheet, clipboard, files and settings. */
 @SuppressLint("StaticFieldLeak")
 internal lateinit var appContext: Context
 
@@ -72,6 +76,7 @@ actual fun copyText(text: String): String {
     return "Copied"
 }
 
+/** The app's settings store. */
 private val prefs get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
 actual fun loadSetting(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
 actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit { putString(key, value) } } }

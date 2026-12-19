@@ -11,11 +11,22 @@ import com.madsonnoir.tokipona.core.normalizeSpaces
  */
 class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
 
-    /** [roundCap]/[roundJoin]: the art's own line ends and corners (SVG default is flat ends, mitred corners). */
+    /** One path of a sprite. */
     data class Element(
-        val fillWhite: Boolean, val fillBlack: Boolean, val stroke: Boolean, val d: String,
-        val roundCap: Boolean = false, val roundJoin: Boolean = false,
+        /** Filled white. */
+        val fillWhite: Boolean,
+        /** Filled black. */
+        val fillBlack: Boolean,
+        /** Outlined. */
+        val stroke: Boolean,
+        /** SVG path data. */
+        val d: String,
+        /** Round line ends (SVG default is flat). */
+        val roundCap: Boolean = false,
+        /** Round corners (SVG default is mitred). */
+        val roundJoin: Boolean = false,
     )
+    /** One sprite: its SVG viewBox and the paths that draw it. */
     data class Symbol(val vbX: Double, val vbY: Double, val vbW: Double, val vbH: Double, val elements: List<Element>)
 
     /** Overlap control: see [SsOcclusion]; limits come from [RenderConfig]. */
@@ -25,6 +36,9 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     val words: Set<String> = symbols.keys.filter { it.startsWith("tp-wg-") }.map { it.removePrefix("tp-wg-") }.toSet()
 
     companion object {
+        /**
+         * Reads the bundled glyph file: one sprite per line, `id|viewBox|kind:pathData|...`; lines starting with # are comments.
+         */
         fun parse(text: String): SsGlyphs {
             val map = HashMap<String, Symbol>()
             for (line in text.lineSequence()) {
@@ -41,8 +55,11 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         }
     }
 
-    /** Full pipeline: toki pona text -> picture. What the parser changed is listed in the second value. */
-    /** [minGlyph]: smallest allowed word glyph height as a fraction of the largest (see [layoutSentence]). */
+    /**
+     * Parses [tokiPona] (one paragraph per line) and lays out every sentence, ready to draw with
+     * [SsDocument.paragraphs]. [minGlyph] is the smallest allowed word glyph height as a fraction of the largest
+     * (see [layoutSentence]); what the parser changed or couldn't draw is in [SsDocument.warnings].
+     */
     fun picture(tokiPona: String, minGlyph: Double = MIN_GLYPH, config: RenderConfig = RenderConfig.DEFAULT): Pair<SsPicture?, List<ParseNote>> {
         val parser = SsParser(words + setOf(".", "?", "!", ":", ","))
         val engine = SsLayoutEngine()
@@ -87,6 +104,7 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         return chunks.map { it.trim() }.filter { it.isNotEmpty() }
     }
 
+    /** Draws one layout choice, then fixes overlaps and closes gaps as [config] says (see [SsOcclusion]). */
     fun render(compounds: List<LOption>, config: RenderConfig = RenderConfig.DEFAULT): SsPicture =
         occlusion.fit(SsRenderer(config, occlusion::inkBounds).render(compounds), config.occlusionLimit, config.occlusionLimits)
             .let { if (config.closeGaps) occlusion.closeGaps(it, config.maxGapStretch) else it }
@@ -103,20 +121,36 @@ class SsSentenceVariants(val key: Pair<Int, Int>, val compounds: List<List<LOpti
         return compounds.map { c -> c[r % c.size].also { r /= c.size } }
     }
 
+    /** Most layouts offered per sentence; more would make tapping through them tedious. */
     companion object { const val MAX_VARIANTS = 64 }
 }
 
 /** A rendered sentence plus what's needed to switch it to another variant. */
 data class SsSentencePic(
-    val pic: SsPicture, val key: Pair<Int, Int>, val variant: Int, val variantCount: Int,
+    /** The drawing. */
+    val pic: SsPicture,
+    /** (paragraph, sentence) index of the sentence in the document. */
+    val key: Pair<Int, Int>,
+    /** Which layout variant is shown. */
+    val variant: Int,
+    /** How many variants exist. */
+    val variantCount: Int,
     /** The sentence in Latin letters, for captions. */
     val text: String = "",
 )
 
+/**
+ * A laid-out text: every sentence's layout choices, grouped by paragraph, with drawings cached as they are
+ * rendered. Made by [SsGlyphs.document]; the app keeps one per text and asks it for [paragraphs].
+ */
 class SsDocument(
+    /** The sprite set drawings use. */
     val glyphs: SsGlyphs,
+    /** Each sentence's layout variants, by paragraph. */
     val sentences: List<List<SsSentenceVariants>>,
+    /** Words the parser couldn't draw. */
     val warnings: List<ParseNote>,
+    /** Visual tuning for the drawings. */
     val config: RenderConfig = RenderConfig.DEFAULT,
 ) {
     val isEmpty get() = sentences.isEmpty()
@@ -136,8 +170,10 @@ class SsDocument(
         }
     }
 
+    /** How many layouts the sentence at [key] (paragraph, sentence) has; 1 for an unknown key. */
     fun variantCount(key: Pair<Int, Int>): Int = sentences.getOrNull(key.first)?.getOrNull(key.second)?.count ?: 1
 }
 
 // Patterns compiled once, not on every call.
+/** One sentence with its closing punctuation ("#" ends a sentence with no mark). */
 private val SENTENCE_RE = Regex("[^.!?#]+[.!?#]+")

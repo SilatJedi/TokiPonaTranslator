@@ -4,22 +4,35 @@ import kotlin.math.min
 
 /** Standard printer paper, in inches. Pages are portrait. */
 enum class PaperSize(val widthIn: Double, val heightIn: Double) {
+    /** US Letter. */
     LETTER(8.5, 11.0),
+    /** ISO A4. */
     A4(8.27, 11.69),
 }
 
 /** One sentence drawing placed on a page; all units are inches from the page's top-left corner. */
 data class PagePlacement(
-    val pic: SsPicture, val x: Double, val y: Double, val w: Double, val h: Double,
+    /** The drawing. */
+    val pic: SsPicture,
+    /** Left edge. */
+    val x: Double,
+    /** Top edge. */
+    val y: Double,
+    /** Width. */
+    val w: Double,
+    /** Height. */
+    val h: Double,
     /** Which sentence this is, (paragraph, sentence), and how many layouts it can switch between. */
     val key: Pair<Int, Int>? = null, val variant: Int = 0, val variantCount: Int = 1,
     /** Caption under the drawing: its text and the box it's drawn in (inches; height 0 = no caption). */
     val text: String = "", val capX: Double = 0.0, val capY: Double = 0.0, val capW: Double = 0.0, val capH: Double = 0.0,
 ) {
+    /** Whether the point (inches) is on this drawing or its caption, for taps. */
     fun contains(px: Double, py: Double) = px in x..(x + w) && py in y..(y + h) ||
         (capH > 0 && px in capX..(capX + capW) && py in capY..(capY + capH))
 }
 
+/** One printed page and the sentence drawings on it. */
 data class SsPage(val paper: PaperSize, val placements: List<PagePlacement>)
 
 /**
@@ -29,15 +42,24 @@ data class SsPage(val paper: PaperSize, val placements: List<PagePlacement>)
  * A line break in the text is a hard break: the next paragraph always starts at the top of a new column.
  */
 object SsPageLayout {
+    /** Blank border around the page, inches. */
     const val MARGIN_IN = 0.5
+    /** Space between columns, inches. */
     const val GUTTER_IN = 0.3
+    /** Space between sentences in a column, inches. */
     const val SENTENCE_GAP_IN = 0.15
+    /** Columns per page. */
     const val COLUMNS = 4
+    /** Space between a drawing and its caption, inches. */
     const val CAPTION_GAP_IN = 0.01
 
+    /** Width of one column on [paper], inches. */
     fun columnWidth(paper: PaperSize, columns: Int = COLUMNS): Double =
         (paper.widthIn - 2 * MARGIN_IN - (columns - 1) * GUTTER_IN) / columns
 
+    /**
+     * Flows plain drawings (one list per paragraph) onto pages; [layoutSentences] does the same with captions and tap info.
+     */
     fun layout(
         paragraphs: List<List<SsPicture>>,
         paper: PaperSize = PaperSize.LETTER,

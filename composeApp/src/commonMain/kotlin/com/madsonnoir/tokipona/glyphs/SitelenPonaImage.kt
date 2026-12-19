@@ -22,6 +22,7 @@ import kotlin.math.ceil
  * message can be sent as a picture. (As text, the glyphs only render where the font is installed.)
  */
 object SitelenPonaImage {
+    /** Draws [tokiPona] in [font], wrapped to [widthPx], one glyph about [glyphPx] tall, on a white background. */
     fun render(
         tokiPona: String,
         font: FontFamily,

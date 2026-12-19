@@ -10,9 +10,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** Tests for the sitelen sitelen parser, layout and renderer. */
 class SitelenSitelenTest {
     init { TestDictionary.install() }
 
+    /** Words that have glyphs. */
     private val words = com.madsonnoir.tokipona.core.Lexicon.PU_ORDER.toSet()
 
     @Test fun parsesContainers() {
@@ -52,6 +54,7 @@ class SitelenSitelenTest {
         assertTrue(pic.ops.any { it is DrawOp.Symbol && it.id == "tp-wg-jan" })
     }
 
+    /** The parsed parts of [text] as "KIND:tokens". */
     private fun kinds(text: String) = SsParser(words).parse(text).single().parts.map { "${it.kind}:${it.separator}:${it.tokens}" }
 
     @Test fun bareCommandGetsOContainer() {

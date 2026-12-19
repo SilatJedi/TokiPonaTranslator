@@ -2,6 +2,9 @@ package com.madsonnoir.tokipona.core
 
 /** Stage 1 of [EnglishToTokiPona]: expands contractions and normalises spelling before tagging. */
 internal object EnglishNormalizer {
+    /**
+     * Expands contractions ("I'm" -> "I am"), joins phrases that act as one word ("ice cream", "next week") and splits off possessive 's.
+     */
     internal fun expandContractions(s: String): String {
         var r = s.replace('’', '\'').replace(ICE_CREAM_RE, "icecream")
             .replace(TIME_PHRASE_RE) {
