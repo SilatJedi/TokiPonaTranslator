@@ -94,6 +94,9 @@ The project has five Gradle modules. Package names are the same as before the sp
   plugged in. They run the real app with the real Android code: dictionary and glyphs from the app's resources,
   copying a picture through the FileProvider, and saving settings.
 - **Witness Tests**: `./gradlew :composeApp:witness` drives the real app for visual QA (see `composeApp/build.gradle.kts`).
+- **Pre-commit hook** (`.githooks/pre-commit`): checks imports in staged Kotlin files and runs the `:core` and
+  `:sitelen` unit tests before each commit. Turn it on once per clone with `git config core.hooksPath .githooks`;
+  skip it for one commit with `git commit --no-verify`.
 - **Unused imports**: `python3 tools/check_unused_imports.py --check $(git ls-files '*.kt')`. Drop `--check` to remove them.
 - **CI** (`.github/workflows/ci.yml`) runs all of the above except Witness Tests, plus the desktop, Android, web and iOS builds and the Android device tests on an emulator,
   on every push to `main` and on pull requests. On failure, test reports and snapshot output are attached to the run.
