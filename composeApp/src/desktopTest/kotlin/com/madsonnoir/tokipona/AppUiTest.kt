@@ -313,4 +313,30 @@ class AppUiTest {
             listOf(UiTags.PAPER_A4, UiTags.LANDSCAPE).all { onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isEmpty() }
         }
     }
+
+    @Test
+    fun exampleFillsTheInputAndClearEmptiesIt() = runComposeUiTest {
+        val vm = launch()
+        awaitTag(UiTags.example(0))
+        onNodeWithTag(UiTags.example(0)).performClick()
+        awaitOutput("mi olin e sina.")
+        assertEquals("I love you.", vm.state.value.input)
+        onNodeWithTag(UiTags.example(0)).assertDoesNotExist() // examples only show on the empty screen
+        onNodeWithTag(UiTags.CLEAR).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.input.isEmpty() }
+        awaitTag(UiTags.example(0))
+        onNodeWithTag(UiTags.CLEAR).assertDoesNotExist()
+    }
+
+    @Test
+    fun wordByWordIsFoldedAwayUntilAsked() = runComposeUiTest {
+        launch()
+        type("mi olin e sina.")
+        awaitTag(UiTags.GLOSS_TOGGLE)
+        onNodeWithTag(UiTags.GLOSS).assertDoesNotExist()
+        onNodeWithTag(UiTags.GLOSS_TOGGLE).performClick()
+        awaitTag(UiTags.GLOSS)
+        onNodeWithTag(UiTags.GLOSS_TOGGLE).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.GLOSS)).fetchSemanticsNodes().isEmpty() }
+    }
 }

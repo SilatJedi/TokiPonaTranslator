@@ -1,6 +1,6 @@
-# toki pona translator (KMP)
+# Toki Pona Translator (KMP)
 
-An offline English ↔ toki pona translator for Android, iOS, desktop and the web (Kotlin Multiplatform,
+An offline English ↔ Toki Pona translator for Android, iOS, desktop and the web (Kotlin Multiplatform,
 Compose Multiplatform, Kotlin/Wasm). It shows toki pona in Latin letters, sitelen pona or sitelen sitelen,
 and sends any of them as a picture, so you can message someone in glyphs and they can paste the text back in
 to read it.
@@ -26,6 +26,10 @@ to read it.
     original English when you wrote in English, otherwise a translation back from toki pona.
   - Words with no glyph are spelled out in syllables inside a cartoon cloud; names go in cartouches.
 - Frame, paper, orientation and caption choices are remembered between launches.
+- **Material 3 interface** that follows the system light or dark theme: a language bar with a swap button,
+  an input card with a clear button, example phrases to try on the empty screen, a result card with the
+  word-by-word gloss folded away, segmented controls for the writing and page settings, and a centered,
+  width-limited layout on desktop and web.
 
 ## How the glyph messages work
 sitelen pona is encoded in the UCSUR private-use block (U+F1900…). Most chat apps can't show those characters,

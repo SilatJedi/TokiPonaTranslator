@@ -1,6 +1,23 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.StayCurrentLandscape
+import androidx.compose.material.icons.outlined.StayCurrentPortrait
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SharedCache
 import androidx.compose.ui.platform.testTag
 import com.madsonnoir.tokipona.UiTags
@@ -253,31 +270,18 @@ fun SitelenSitelenView(
             glyphs == null -> Text("Loading sitelen sitelen glyphs…", style = MaterialTheme.typography.bodySmall)
             doc == null || pages.isEmpty() -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
             else -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(frame == SsFrame.FIT, { onFrameChange(SsFrame.FIT) }, { Text("Fit to message") }, Modifier.testTag(UiTags.FRAME_FIT))
-                    FilterChip(frame == SsFrame.FULL_PAGE, { onFrameChange(SsFrame.FULL_PAGE) }, { Text("Full page") }, Modifier.testTag(UiTags.FRAME_FULL))
-                }
-                // The sheet's size and orientation only show in a full-page picture, so they're offered only then.
-                if (frame == SsFrame.FULL_PAGE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(paper.sheet == PaperSize.LETTER, { onPaperChange(PaperSize.LETTER.oriented(paper.landscape)) }, { Text("Letter") }, Modifier.testTag(UiTags.PAPER_LETTER))
-                    FilterChip(paper.sheet == PaperSize.A4, { onPaperChange(PaperSize.A4.oriented(paper.landscape)) }, { Text("A4") }, Modifier.testTag(UiTags.PAPER_A4))
-                }
-                if (frame == SsFrame.FULL_PAGE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!paper.landscape, { onPaperChange(paper.oriented(false)) }, { Text("Portrait") }, Modifier.testTag(UiTags.PORTRAIT))
-                    FilterChip(paper.landscape, { onPaperChange(paper.oriented(true)) }, { Text("Landscape") }, Modifier.testTag(UiTags.LANDSCAPE))
-                }
-                val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
-                Text("Under each sentence:", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(latin, { onCaptionsChange(!latin, pona, english) }, { Text("Latin") }, Modifier.testTag(UiTags.CAPTION_LATIN))
-                    FilterChip(pona, { onCaptionsChange(latin, !pona, english) }, { Text("sitelen pona") }, Modifier.testTag(UiTags.CAPTION_PONA))
-                    FilterChip(english, { onCaptionsChange(latin, pona, !english) }, { Text("English") }, Modifier.testTag(UiTags.CAPTION_ENGLISH))
-                }
+                PageOptions(frame, onFrameChange, paper, onPaperChange, captions, onCaptionsChange)
                 if (pages.any { p -> p.placements.any { it.variantCount > 1 } }) {
-                    Text(
-                        "Tap a sentence to try another layout" + if (choices.isNotEmpty()) " · long-press to reset it" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(
+                            Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "Tap a sentence to try another layout" + if (choices.isNotEmpty()) " · long-press to reset it" else "",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 pages.forEachIndexed { i, page ->
                     val view = page.viewport(frame)
@@ -302,17 +306,110 @@ fun SitelenSitelenView(
                         with(SitelenSitelen) { drawPage(page, glyphs, view, captions) }
                     }
                     if (pages.size > 1) {
-                        Text("${i + 1} / ${pages.size}", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "Page ${i + 1} of ${pages.size}", Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
         }
         val clouded = doc?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
         if (clouded.isNotEmpty()) {
-            Text(
-                "spelled out in a cloud (no glyph): ${clouded.joinToString(", ")}",
-                style = MaterialTheme.typography.bodySmall,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Cloud, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Spelled out in a cloud (no glyph): ${clouded.joinToString(", ")}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The page settings: crop to the message or show the whole sheet; for a whole sheet, its size and
+ * orientation (they don't show otherwise, so they're offered only then); and the captions under each sentence.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun PageOptions(
+    frame: SsFrame,
+    onFrameChange: (SsFrame) -> Unit,
+    paper: PaperSize,
+    onPaperChange: (PaperSize) -> Unit,
+    captions: SsCaptions?,
+    onCaptionsChange: (latin: Boolean, pona: Boolean, english: Boolean) -> Unit,
+) {
+    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OptionLabel("Picture")
+        Segmented(
+            listOf(
+                Segment("Fit to message", UiTags.FRAME_FIT, frame == SsFrame.FIT) { onFrameChange(SsFrame.FIT) },
+                Segment("Full page", UiTags.FRAME_FULL, frame == SsFrame.FULL_PAGE) { onFrameChange(SsFrame.FULL_PAGE) },
+            ),
+        )
+        if (frame == SsFrame.FULL_PAGE) {
+            OptionLabel("Paper")
+            Segmented(
+                listOf(
+                    Segment("Letter", UiTags.PAPER_LETTER, paper.sheet == PaperSize.LETTER) { onPaperChange(PaperSize.LETTER.oriented(paper.landscape)) },
+                    Segment("A4", UiTags.PAPER_A4, paper.sheet == PaperSize.A4) { onPaperChange(PaperSize.A4.oriented(paper.landscape)) },
+                ),
+            )
+            Segmented(
+                listOf(
+                    Segment("Portrait", UiTags.PORTRAIT, !paper.landscape, Icons.Outlined.StayCurrentPortrait) { onPaperChange(paper.oriented(false)) },
+                    Segment("Landscape", UiTags.LANDSCAPE, paper.landscape, Icons.Outlined.StayCurrentLandscape) { onPaperChange(paper.oriented(true)) },
+                ),
+            )
+        }
+        val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
+        OptionLabel("Captions under each sentence")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CaptionChip("Latin", UiTags.CAPTION_LATIN, latin) { onCaptionsChange(!latin, pona, english) }
+            CaptionChip("sitelen pona", UiTags.CAPTION_PONA, pona) { onCaptionsChange(latin, !pona, english) }
+            CaptionChip("English", UiTags.CAPTION_ENGLISH, english) { onCaptionsChange(latin, pona, !english) }
+        }
+    }
+}
+
+/** One choice in a [Segmented] row; [tag] is its test tag. */
+private class Segment(val label: String, val tag: String, val selected: Boolean, val icon: ImageVector? = null, val onClick: () -> Unit)
+
+/** A full-width single-choice segmented control. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Segmented(segments: List<Segment>) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        segments.forEachIndexed { i, seg ->
+            SegmentedButton(
+                selected = seg.selected,
+                onClick = seg.onClick,
+                shape = SegmentedButtonDefaults.itemShape(i, segments.size),
+                modifier = Modifier.testTag(seg.tag),
+                icon = { SegmentedButtonDefaults.Icon(seg.selected) { seg.icon?.let { Icon(it, null, Modifier.size(18.dp)) } } },
+                label = { Text(seg.label, maxLines = 1) },
             )
         }
     }
+}
+
+/** A caption on/off chip with a check mark when on. */
+@Composable
+private fun CaptionChip(label: String, tag: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        modifier = Modifier.testTag(tag),
+        leadingIcon = if (selected) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+    )
+}
+
+/** A small section heading inside the page settings. */
+@Composable
+private fun OptionLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

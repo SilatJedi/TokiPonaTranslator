@@ -9,7 +9,7 @@ import androidx.compose.ui.window.rememberWindowState
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "toki pona translator",
+        title = "Toki Pona Translator",
         state = rememberWindowState(width = 480.dp, height = 820.dp),
     ) { App() }
 }

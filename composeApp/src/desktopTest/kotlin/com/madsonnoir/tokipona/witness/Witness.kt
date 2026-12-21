@@ -82,7 +82,7 @@ fun main(args: Array<String>) {
     application {
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Witness Tests: toki pona translator",
+            title = "Witness Tests: Toki Pona Translator",
             state = rememberWindowState(width = 1100.dp, height = 900.dp),
         ) { WitnessHarness(cases, ledger, skipped, onDone = ::exitApplication) }
     }
@@ -181,6 +181,29 @@ private const val LONG_ENGLISH =
 
 /** Every Witness case, in run order. */
 val WITNESS_CASES: List<WitnessCase> = listOf(
+    WitnessCase(
+        "redesign", "Modern layout: language bar, input card, result card, writing card, actions",
+        listOf(
+            "Empty screen shows 'Try one' example chips; tapping one fills the box and translates.",
+            "The language bar has a round swap button between the two languages.",
+            "The clear (X) button empties the box and the examples come back.",
+            "The translation sits in a tinted card; 'Show word by word' unfolds the gloss smoothly.",
+            "Latin / sitelen pona / sitelen sitelen is a segmented control; page settings are labelled groups.",
+            "Send and Copy share the width; the status shows with a check mark. Works in light and dark themes.",
+        ),
+    ) {
+        say("Empty screen with examples"); pause(2000)
+        say("Tap an example"); vm.onInputChange("I love you."); waitForTranslation(); pause(2000)
+        say("Clear"); vm.onInputChange(""); pause(1500)
+        say("Type toki pona"); type("sina pona mute. mi olin e sina."); waitForTranslation(); pause(1500)
+        say("Open 'Show word by word' yourself, then close it"); pause(4000)
+        say("sitelen pona"); vm.onGlyphStyleChange(GlyphStyle.SITELEN_PONA); pause(1500)
+        say("sitelen sitelen"); vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        say("Full page shows paper settings"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(2000)
+        say("Back to fit"); vm.onFrameChange(SsFrame.FIT); pause(1500)
+        say("Copy"); vm.requestExport(copy = true); pause(2000)
+    },
     WitnessCase(
         "typing", "Typing stays smooth",
         listOf(
