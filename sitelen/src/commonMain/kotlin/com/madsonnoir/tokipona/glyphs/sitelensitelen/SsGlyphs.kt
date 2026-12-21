@@ -170,6 +170,19 @@ class SsDocument(
         }
     }
 
+    /**
+     * The drawing of layout [variant] of the sentence at [key] (paragraph, sentence), for the layout picker;
+     * null for an unknown key. Cached with the page drawings, so picking a shown variant draws nothing new.
+     */
+    fun variant(key: Pair<Int, Int>, variant: Int): SsPicture? {
+        val s = sentences.getOrNull(key.first)?.getOrNull(key.second) ?: return null
+        val v = variant.mod(s.count)
+        return renders.getOrPut(key to v) { glyphs.render(s.pick(v), config) }
+    }
+
+    /** The sentence at [key] in Latin letters (empty for an unknown key), for the layout picker's title. */
+    fun text(key: Pair<Int, Int>): String = sentences.getOrNull(key.first)?.getOrNull(key.second)?.text.orEmpty()
+
     /** How many layouts the sentence at [key] (paragraph, sentence) has; 1 for an unknown key. */
     fun variantCount(key: Pair<Int, Int>): Int = sentences.getOrNull(key.first)?.getOrNull(key.second)?.count ?: 1
 }

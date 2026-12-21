@@ -60,4 +60,14 @@ class RenderCacheTest {
         // and the drawings match a single-threaded render
         assertEquals(expected, d.paragraphs(mapOf((0 to 0) to 2)).flatten().map { it.pic })
     }
+
+    @Test fun variantDrawingsMatchThePageAndAreCached() {
+        val d = doc()
+        val key = d.sentences.flatten().first { it.count > 1 }.key
+        val picked = d.paragraphs(mapOf(key to 1)).flatten().first { it.key == key }.pic
+        assertSame(picked, d.variant(key, 1), "the picker shows the same drawing the page uses")
+        assertSame(d.variant(key, 1), d.variant(key, 1 + d.variantCount(key)), "variants wrap around")
+        assertEquals(null, d.variant(99 to 99, 0))
+        assertTrue(d.text(key).isNotBlank())
+    }
 }

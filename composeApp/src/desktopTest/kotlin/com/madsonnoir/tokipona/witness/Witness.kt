@@ -182,6 +182,31 @@ private const val LONG_ENGLISH =
 /** Every Witness case, in run order. */
 val WITNESS_CASES: List<WitnessCase> = listOf(
     WitnessCase(
+        "layoutPicker", "Choosing a sentence's layout from a grid",
+        listOf(
+            "Tapping a sentence opens 'Choose a layout' with the sentence text and a grid of thumbnails.",
+            "The current layout has a check and a colored border; 'Default' is first.",
+            "Thumbnails fill in as they scroll into view; the grid scrolls smoothly.",
+            "Tapping a thumbnail closes the dialog and the page shows that layout; Cancel changes nothing.",
+            "Picks survive switching views; editing the text resets them.",
+            "Every thumbnail fits inside its box, centered, nothing cut off or spilling out.",
+            "Resting the mouse on a thumbnail opens a large preview after a moment; red X goes back, green check uses it.",
+            "After X, the preview doesn't reopen until the mouse leaves and comes back.",
+        ),
+        version = 2,
+    ) {
+        type("jan Jame li olin e jan Anjela. mi wile moku e kili.", cps = 30)
+        waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1000)
+        say("Tap a sentence, scroll the grid, and pick a layout"); pause(8000)
+        say("Open it again; rest the mouse on a layout, try X, then the check"); pause(12000)
+        say("Tap it again: your pick is checked. Press Cancel"); pause(6000)
+        say("Switching views keeps the pick"); vm.onGlyphStyleChange(GlyphStyle.LATIN); pause(1200)
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN); pause(2000)
+        say("Editing the text resets it"); type(" sina pona.", cps = 14, append = true); pause(2500)
+    },
+    WitnessCase(
         "redesign", "Modern layout: language bar, input card, result card, writing card, actions",
         listOf(
             "Empty screen shows 'Try one' example chips; tapping one fills the box and translates.",

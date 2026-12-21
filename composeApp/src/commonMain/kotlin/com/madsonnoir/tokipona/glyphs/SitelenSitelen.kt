@@ -1,6 +1,33 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clipToBounds
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
@@ -164,16 +191,6 @@ object SitelenSitelen {
         }
     }
 
-    /** Renders [pic] to a bitmap [widthPx] wide, for sharing as an image. */
-    fun toImage(pic: SsPicture, glyphs: SsGlyphs, widthPx: Int = 1080): ImageBitmap {
-        val heightPx = ceil(widthPx * pic.viewH / pic.viewW).toInt().coerceAtLeast(1)
-        val bitmap = ImageBitmap(widthPx, heightPx)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, GraphicsCanvas(bitmap), Size(widthPx.toFloat(), heightPx.toFloat())) {
-            drawPicture(pic, glyphs)
-        }
-        return bitmap
-    }
-
     /** Draws the [view] part of [page] (default: the whole sheet) fitted to the canvas, on white. */
     fun DrawScope.drawPage(
         page: SsPage,
@@ -249,6 +266,8 @@ fun ssLayout(paras: List<List<SsSentencePic>>, paper: PaperSize, captions: SsCap
  * The sitelen sitelen pages. Tap a sentence to switch it to its next layout variant; [choices] holds the
  * picks (shared with the send/copy button so the picture you send is the one you see).
  */
+// The state vars set in click handlers are read on recomposition, which the IDE inspection can't see.
+@Suppress("AssignedValueIsNeverRead")
 @Composable
 fun SitelenSitelenView(
     tokiPona: String,
@@ -264,6 +283,17 @@ fun SitelenSitelenView(
     onPaperChange: (PaperSize) -> Unit = {},
 ) {
     val pages = rememberSsPages(doc, choices, paper, captions)
+    // The sentence whose layouts are being chosen from, or null when the picker is closed.
+    var picking by remember(doc) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val pickingKey = picking
+    if (doc != null && glyphs != null && pickingKey != null) {
+        LayoutPicker(
+            doc, glyphs, pickingKey,
+            selected = choices[pickingKey] ?: 0,
+            onPick = { v -> if (v == 0) choices.remove(pickingKey) else choices[pickingKey] = v; picking = null },
+            onDismiss = { picking = null },
+        )
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             glyphs == null -> Text("Loading sitelen sitelen glyphs…", style = MaterialTheme.typography.bodySmall)
@@ -277,7 +307,7 @@ fun SitelenSitelenView(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Tap a sentence to try another layout" + if (choices.isNotEmpty()) " · long-press to reset it" else "",
+                            "Tap a sentence to choose another layout",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -293,12 +323,7 @@ fun SitelenSitelenView(
                                     return page.sentenceAt(o.x / k + view.x, o.y / k + view.y)?.takeIf { it.key != null }
                                 }
                                 detectTapGestures(
-                                    onTap = { o ->
-                                        hit(o)?.takeIf { it.variantCount > 1 }?.let { p ->
-                                            choices[p.key!!] = (p.variant + 1) % p.variantCount
-                                        }
-                                    },
-                                    onLongPress = { o -> hit(o)?.let { choices.remove(it.key!!) } },
+                                    onTap = { o -> hit(o)?.takeIf { it.variantCount > 1 }?.let { picking = it.key } },
                                 )
                             },
                     ) {
@@ -416,3 +441,221 @@ private fun CaptionChip(label: String, tag: String, selected: Boolean, onClick: 
 private fun OptionLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/**
+ * A dialog showing every layout of the sentence at [key] as a grid of thumbnails, with [selected] marked.
+ * Tapping a thumbnail calls [onPick] with its variant. Hovering over one (mouse) or long-pressing it (touch)
+ * opens a larger preview whose check button picks it and whose X button goes back to the grid.
+ */
+// The state vars set in click handlers are read on recomposition, which the IDE inspection can't see.
+@Suppress("AssignedValueIsNeverRead")
+@Composable
+private fun LayoutPicker(
+    doc: SsDocument,
+    glyphs: SsGlyphs,
+    key: Pair<Int, Int>,
+    selected: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val count = doc.variantCount(key)
+    // The layout shown in the large preview, or null when it's closed.
+    var previewing by remember(key) { mutableStateOf<Int?>(null) }
+    // The layout whose preview was just closed: hovering it again won't reopen the preview until the mouse leaves.
+    var suppressed by remember(key) { mutableStateOf<Int?>(null) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            Modifier.testTag(UiTags.LAYOUT_PICKER).fillMaxWidth().heightIn(max = 640.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Choose a layout", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    doc.text(key) + " · $count layouts",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "Hover over or long-press a layout to see it larger",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    modifier = Modifier.weight(1f, fill = false),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(count) { v ->
+                        LayoutThumbnail(
+                            doc, glyphs, key, v, v == selected,
+                            hoverPreviewAllowed = suppressed != v,
+                            onHoverEnd = { if (suppressed == v) suppressed = null },
+                            onClick = { onPick(v) },
+                            onPreview = { previewing = v },
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.testTag(UiTags.LAYOUT_CANCEL)) { Text("Cancel") }
+                }
+            }
+        }
+    }
+    previewing?.let { v ->
+        LayoutPreview(
+            doc, glyphs, key, v, v == selected,
+            onConfirm = { previewing = null; onPick(v) },
+            onCancel = { previewing = null; suppressed = v },
+        )
+    }
+}
+
+/**
+ * One layout in the [LayoutPicker]: its drawing (rendered in the background, fitted inside the cell), a label,
+ * and a check when [selected]. A tap picks it; a long press, or resting the mouse on it, calls [onPreview].
+ */
+@Composable
+private fun LayoutThumbnail(
+    doc: SsDocument,
+    glyphs: SsGlyphs,
+    key: Pair<Int, Int>,
+    variant: Int,
+    selected: Boolean,
+    hoverPreviewAllowed: Boolean,
+    onHoverEnd: () -> Unit,
+    onClick: () -> Unit,
+    onPreview: () -> Unit,
+) {
+    val pic by produceState<SsPicture?>(null, doc, key, variant) {
+        value = withContext(Dispatchers.Default) { doc.variant(key, variant) }
+    }
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val allowed by rememberUpdatedState(hoverPreviewAllowed)
+    LaunchedEffect(hovered) {
+        if (hovered) {
+            delay(HOVER_PREVIEW_MS) // a pause, so sweeping the mouse across the grid doesn't open previews
+            if (allowed) onPreview()
+        } else {
+            onHoverEnd()
+        }
+    }
+    val border = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier.testTag(UiTags.layout(variant)).fillMaxWidth().aspectRatio(1f)
+                .clip(MaterialTheme.shapes.medium).border(border, MaterialTheme.shapes.medium)
+                .background(Color.White)
+                .hoverable(hover)
+                .combinedClickable(onClick = onClick, onLongClick = onPreview)
+                .padding(10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val p = pic
+            if (p == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            else FittedPicture(p, glyphs, Modifier.fillMaxSize())
+            if (selected) {
+                Icon(
+                    Icons.Default.CheckCircle, contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.TopEnd).size(20.dp),
+                )
+            }
+        }
+        Text(
+            layoutLabel(variant),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * A large view of one layout, over the picker: a red X goes back to the grid ([onCancel]), a green check
+ * uses this layout ([onConfirm]).
+ */
+@Composable
+private fun LayoutPreview(
+    doc: SsDocument,
+    glyphs: SsGlyphs,
+    key: Pair<Int, Int>,
+    variant: Int,
+    selected: Boolean,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val pic by produceState<SsPicture?>(null, doc, key, variant) {
+        value = withContext(Dispatchers.Default) { doc.variant(key, variant) }
+    }
+    Dialog(onDismissRequest = onCancel) {
+        Surface(
+            Modifier.testTag(UiTags.LAYOUT_PREVIEW).fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    layoutLabel(variant) + if (selected) " (current)" else "",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(1f).heightIn(max = 480.dp)
+                        .clip(MaterialTheme.shapes.large).background(Color.White).padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val p = pic
+                    if (p == null) CircularProgressIndicator() else FittedPicture(p, glyphs, Modifier.fillMaxSize())
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                ) {
+                    FilledIconButton(
+                        onClick = onCancel,
+                        modifier = Modifier.size(56.dp).testTag(UiTags.PREVIEW_CANCEL),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = CANCEL_RED, contentColor = Color.White),
+                    ) { Icon(Icons.Default.Close, contentDescription = "Cancel", modifier = Modifier.size(28.dp)) }
+                    FilledIconButton(
+                        onClick = onConfirm,
+                        modifier = Modifier.size(56.dp).testTag(UiTags.PREVIEW_OK),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = OK_GREEN, contentColor = Color.White),
+                    ) { Icon(Icons.Default.Check, contentDescription = "Use this layout", modifier = Modifier.size(28.dp)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Draws [pic] scaled to fit entirely inside the box (centered both ways), with a small margin because ink can
+ * reach slightly past the drawing's own bounds; anything beyond the box is clipped.
+ */
+@Composable
+private fun FittedPicture(pic: SsPicture, glyphs: SsGlyphs, modifier: Modifier = Modifier) {
+    Canvas(modifier.clipToBounds()) {
+        val mx = size.width * FIT_MARGIN; val my = size.height * FIT_MARGIN
+        val w = size.width - 2 * mx; val h = size.height - 2 * my
+        val k = min(w / pic.viewW, h / pic.viewH).toFloat()
+        val drawnW = (pic.viewW * k).toFloat(); val drawnH = (pic.viewH * k).toFloat()
+        val left = mx + (w - drawnW) / 2; val top = my + (h - drawnH) / 2
+        inset(left, top, size.width - left - drawnW, size.height - top - drawnH) {
+            with(SitelenSitelen) { drawPicture(pic, glyphs) }
+        }
+    }
+}
+
+/** "Default" for the engine's own layout, otherwise "Layout n" (counting from 1). */
+private fun layoutLabel(variant: Int) = if (variant == 0) "Default" else "Layout ${variant + 1}"
+
+/** How long the mouse rests on a thumbnail before its preview opens. */
+private const val HOVER_PREVIEW_MS = 600L
+
+/** Share of each side left empty around a fitted picture, for ink that reaches past the drawing's bounds. */
+private const val FIT_MARGIN = 0.06f
+
+/** The preview's cancel button. */
+private val CANCEL_RED = Color(0xFFD32F2F)
+
+/** The preview's confirm button. */
+private val OK_GREEN = Color(0xFF2E7D32)

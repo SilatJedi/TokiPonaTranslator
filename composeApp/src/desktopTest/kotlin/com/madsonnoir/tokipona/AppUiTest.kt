@@ -14,7 +14,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.geometry.Offset
 import com.madsonnoir.tokipona.glyphs.ssLayout
@@ -118,7 +120,7 @@ class AppUiTest {
     }
 
     @Test
-    fun tappingASentenceChangesItsLayoutAndEditingResetsIt() = runComposeUiTest {
+    fun pickingALayoutFromTheGridChangesItAndEditingResetsIt() = runComposeUiTest {
         val vm = launch()
         type("jan Jame li olin e jan Anjela.")
         // toki pona typed on the English side is detected, so the output is the English
@@ -127,8 +129,11 @@ class AppUiTest {
         awaitTag(UiTags.ssPage(0))
         // Fit to message crops the page to the drawing, so the middle of the page is the sentence
         onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        awaitTag(UiTags.LAYOUT_PICKER)
+        onNodeWithTag(UiTags.layout(1)).performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.ssChoices.isNotEmpty() }
         assertEquals(1, vm.ssChoices[0 to 0])
+        onNodeWithTag(UiTags.LAYOUT_PICKER).assertDoesNotExist() // picking closes the dialog
 
         type("mi moku.")
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona.isNotBlank() && vm.state.value.tokiPona != "jan Jame li olin e jan Anjela." }
@@ -222,19 +227,21 @@ class AppUiTest {
     }
 
     @Test
-    fun tappingThroughLayoutsOnALongTextStaysResponsive() = runComposeUiTest {
+    fun pickingLayoutsOnALongTextStaysResponsive() = runComposeUiTest {
         val vm = launch()
         type(LONG_TOKI_PONA)
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona == LONG_TOKI_PONA }
         onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.ssDoc != null }
         awaitTag(UiTags.ssPage(0))
-        // each tap redraws only the tapped sentence (cached drawings), so it must land quickly
+        // each pick redraws only that sentence (cached drawings), so it must land quickly
         repeat(3) { n ->
             val before = vm.ssChoices.toMap()
-            val target = switchableSentenceCenter(vm)
+            val (target, key) = switchableSentenceCenter(vm)
             onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(target(width.toFloat(), height.toFloat())) }
-            waitUntil("tap ${n + 1} registered within 1 s", timeoutMillis = 1_000) { vm.ssChoices.toMap() != before }
+            awaitTag(UiTags.LAYOUT_PICKER)
+            onNodeWithTag(UiTags.layout(((before[key] ?: 0) + 1) % 2)).performClick()
+            waitUntil("pick ${n + 1} registered within 1 s", timeoutMillis = 1_000) { vm.ssChoices.toMap() != before }
         }
         waitForIdle() // let any running animation or layout finish before the test ends
     }
@@ -242,17 +249,18 @@ class AppUiTest {
     /**
      * Where to tap on page 0 to hit a sentence that has other layouts: the center of the first such sentence,
      * worked out from the current layout (the page's scale depends on the window, so a fixed spot can miss).
-     * Returns a function of the page node's width and height, in pixels.
+     * Returns a function of the page node's width and height, in pixels, and the sentence's key.
      */
-    private fun switchableSentenceCenter(vm: TranslatorViewModel): (Float, Float) -> Offset {
+    private fun switchableSentenceCenter(vm: TranslatorViewModel): Pair<(Float, Float) -> Offset, Pair<Int, Int>> {
         val s = vm.state.value
         val page = ssLayout(s.ssDoc!!.paragraphs(vm.ssChoices.toMap()), s.paper, null).first()
         val p = page.placements.first { it.key != null && it.variantCount > 1 }
         val view = page.viewport(s.frame)
-        return { w, h ->
+        val at = { w: Float, h: Float ->
             val k = minOf(w / view.w, h / view.h).toFloat()
             Offset(((p.x + p.w / 2 - view.x) * k).toFloat(), ((p.y + p.h / 2 - view.y) * k).toFloat())
         }
+        return at to p.key!!
     }
 
     private companion object {
@@ -375,6 +383,86 @@ class AppUiTest {
         awaitTag(UiTags.GLOSS)
         onNodeWithTag(UiTags.GLOSS_TOGGLE).performClick()
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.GLOSS)).fetchSemanticsNodes().isEmpty() }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun layoutPickerCancelKeepsThePickAndDefaultResetsIt() = runComposeUiTest {
+        val vm = launch()
+        type("jan Jame li olin e jan Anjela.")
+        awaitOutput("Jame loves Anjela.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        fun openPicker() {
+            onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+            awaitTag(UiTags.LAYOUT_PICKER)
+        }
+        openPicker()
+        onNodeWithTag(UiTags.layout(1)).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.ssChoices[0 to 0] == 1 }
+
+        openPicker()
+        onNodeWithTag(UiTags.LAYOUT_CANCEL).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.LAYOUT_PICKER)).fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, vm.ssChoices[0 to 0], "cancel changes nothing")
+
+        // switching views and back keeps the pick: only editing the text resets it
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        assertEquals(1, vm.ssChoices[0 to 0])
+
+        openPicker()
+        onNodeWithTag(UiTags.layout(0)).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.ssChoices.isEmpty() } // "Default" goes back to the engine's pick
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun longPressPreviewsALayoutCheckUsesItAndXGoesBack() = runComposeUiTest {
+        val vm = launch()
+        type("jan Jame li olin e jan Anjela.")
+        awaitOutput("Jame loves Anjela.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        awaitTag(UiTags.LAYOUT_PICKER)
+
+        // X closes the preview only: back to the grid, nothing picked
+        onNodeWithTag(UiTags.layout(1)).performTouchInput { longClick() }
+        awaitTag(UiTags.LAYOUT_PREVIEW)
+        onNodeWithTag(UiTags.PREVIEW_CANCEL).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.LAYOUT_PREVIEW)).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag(UiTags.LAYOUT_PICKER).assertExists()
+        assertTrue(vm.ssChoices.isEmpty())
+
+        // the check uses the layout and closes both dialogs
+        onNodeWithTag(UiTags.layout(1)).performTouchInput { longClick() }
+        awaitTag(UiTags.LAYOUT_PREVIEW)
+        onNodeWithTag(UiTags.PREVIEW_OK).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.ssChoices[0 to 0] == 1 }
+        waitUntil(timeoutMillis = timeoutMs) {
+            listOf(UiTags.LAYOUT_PREVIEW, UiTags.LAYOUT_PICKER).all { onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isEmpty() }
+        }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun restingTheMouseOnALayoutOpensItsPreview() = runComposeUiTest {
+        launch()
+        type("jan Jame li olin e jan Anjela.")
+        awaitOutput("Jame loves Anjela.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.ssPage(0))
+        onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        awaitTag(UiTags.LAYOUT_PICKER)
+        onNodeWithTag(UiTags.layout(1)).performMouseInput { moveTo(center) }
+        awaitTag(UiTags.LAYOUT_PREVIEW)
+        onNodeWithTag(UiTags.PREVIEW_CANCEL).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.LAYOUT_PREVIEW)).fetchSemanticsNodes().isEmpty() }
+        // with the mouse still resting there, the preview doesn't pop straight back up
+        mainClock.advanceTimeBy(1_500)
+        onNodeWithTag(UiTags.LAYOUT_PREVIEW).assertDoesNotExist()
         waitForIdle() // let any running animation or layout finish before the test ends
     }
 }

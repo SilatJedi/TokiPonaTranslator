@@ -447,6 +447,18 @@ object UiTags {
     const val CAPTION_ENGLISH = "captionEnglish"
     /** The chip that picks [style]. */
     fun style(style: GlyphStyle) = "style_${style.name}"
+    /** The layout picker dialog for a sitelen sitelen sentence. */
+    const val LAYOUT_PICKER = "layoutPicker"
+    /** The picker's Cancel button. */
+    const val LAYOUT_CANCEL = "layoutCancel"
+    /** The large preview of one layout, over the picker. */
+    const val LAYOUT_PREVIEW = "layoutPreview"
+    /** The preview's red X (back to the grid). */
+    const val PREVIEW_CANCEL = "previewCancel"
+    /** The preview's green check (use this layout). */
+    const val PREVIEW_OK = "previewOk"
+    /** Layout [variant] in the picker (0 = the default layout). */
+    fun layout(variant: Int) = "layout$variant"
     /** The [index]th example phrase on the empty screen. */
     fun example(index: Int) = "example$index"
     /** The [index]th sitelen sitelen page. */

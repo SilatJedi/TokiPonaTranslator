@@ -21,7 +21,8 @@ to read it.
   your text starts a new column.
   - **Fit to message / Full page**: crop each page to its drawings, or show the whole sheet.
   - **Letter / A4** paper in **portrait or landscape** (shown with Full page).
-  - **Tap a sentence** to try its other layouts; long-press to reset it. The picture you send uses your picks.
+  - **Tap a sentence** to choose from a grid of its layouts; hover over or long-press one to see it larger
+    (green check uses it, red X goes back). Picks stay until you change the text, and the picture you send uses them.
   - **Captions** under each sentence: any mix of Latin, sitelen pona and English. The English caption is your
     original English when you wrote in English, otherwise a translation back from toki pona.
   - Words with no glyph are spelled out in syllables inside a cartoon cloud; names go in cartouches.
