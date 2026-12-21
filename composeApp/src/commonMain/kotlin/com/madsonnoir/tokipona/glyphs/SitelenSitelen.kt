@@ -1,7 +1,6 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
@@ -342,7 +341,7 @@ private fun PageOptions(
     captions: SsCaptions?,
     onCaptionsChange: (latin: Boolean, pona: Boolean, english: Boolean) -> Unit,
 ) {
-    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OptionLabel("Picture")
         Segmented(
             listOf(
@@ -389,7 +388,11 @@ private fun Segmented(segments: List<Segment>) {
                 onClick = seg.onClick,
                 shape = SegmentedButtonDefaults.itemShape(i, segments.size),
                 modifier = Modifier.testTag(seg.tag),
-                icon = { SegmentedButtonDefaults.Icon(seg.selected) { seg.icon?.let { Icon(it, null, Modifier.size(18.dp)) } } },
+                // Static icons (a check when selected, else the segment's own icon): settings switch instantly.
+                icon = {
+                    val icon = if (seg.selected) Icons.Default.Check else seg.icon
+                    if (icon != null) Icon(icon, null, Modifier.size(SegmentedButtonDefaults.IconSize))
+                },
                 label = { Text(seg.label, maxLines = 1) },
             )
         }

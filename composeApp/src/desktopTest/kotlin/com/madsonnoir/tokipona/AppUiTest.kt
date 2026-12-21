@@ -16,6 +16,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.geometry.Offset
+import com.madsonnoir.tokipona.glyphs.ssLayout
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.viewport
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
@@ -66,6 +69,7 @@ class AppUiTest {
         onNodeWithTag(UiTags.INPUT).performTextInput("You smell bad.")
         awaitOutput("kon sina li ike.")
         onNodeWithTag(UiTags.OUTPUT).assertTextEquals("kon sina li ike.")
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -75,6 +79,7 @@ class AppUiTest {
         type("I"); type("I love"); type("I love you.")
         awaitOutput("mi olin e sina.")
         assertEquals("mi olin e sina.", vm.state.value.result?.output)
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -88,6 +93,7 @@ class AppUiTest {
         // swapping straight back restores the original English, not a translation of the translation
         onNodeWithTag(UiTags.SWAP).performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.input == "I love you." && vm.state.value.result?.output == "mi olin e sina." }
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -97,6 +103,7 @@ class AppUiTest {
         awaitTag(UiTags.AUTO_NOTE)
         onNodeWithTag(UiTags.AUTO_NOTE).assertTextContains("Looks like toki pona", substring = true)
         awaitOutput("I love you.")
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -107,6 +114,7 @@ class AppUiTest {
         awaitTag(UiTags.GLYPH_NOTE)
         onNodeWithTag(UiTags.GLYPH_NOTE).assertTextContains("mi olin e sina", substring = true)
         awaitOutput("I love you.")
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -125,6 +133,7 @@ class AppUiTest {
         type("mi moku.")
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona.isNotBlank() && vm.state.value.tokiPona != "jan Jame li olin e jan Anjela." }
         assertTrue(vm.ssChoices.isEmpty(), "choices reset when the text changes")
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -145,6 +154,7 @@ class AppUiTest {
         assertEquals(FakePlatform.Kind.COPIED_IMAGE, copied.kind)
         assertEquals(vm.messageToSend(), copied.text)
         assertTrue(copied.png!!.isPng(), "the clipboard gets a PNG")
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -161,6 +171,7 @@ class AppUiTest {
         assertEquals(vm.messageToSend(), shared.text)
         assertTrue(shared.png!!.isPng())
         assertEquals("Shared image", vm.state.value.status)
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -174,6 +185,7 @@ class AppUiTest {
         val shared = platform.sent.single()
         assertEquals(FakePlatform.Kind.TEXT, shared.kind)
         assertEquals("mi olin e sina.", shared.text)
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -185,6 +197,7 @@ class AppUiTest {
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.status.startsWith("Couldn't") }
         assertEquals("Couldn't share (IllegalStateException)", vm.state.value.status)
         onNodeWithTag(UiTags.SEND).assertIsEnabled()
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     /** Whether the bytes start with the PNG signature. */
@@ -205,6 +218,7 @@ class AppUiTest {
         val next = TranslatorViewModel(platform).state.value
         assertEquals(SsFrame.FULL_PAGE, next.frame)
         assertTrue(next.captionEnglish)
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -218,8 +232,26 @@ class AppUiTest {
         // each tap redraws only the tapped sentence (cached drawings), so it must land quickly
         repeat(3) { n ->
             val before = vm.ssChoices.toMap()
-            onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.15f, height * 0.1f)) }
+            val target = switchableSentenceCenter(vm)
+            onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(target(width.toFloat(), height.toFloat())) }
             waitUntil("tap ${n + 1} registered within 1 s", timeoutMillis = 1_000) { vm.ssChoices.toMap() != before }
+        }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    /**
+     * Where to tap on page 0 to hit a sentence that has other layouts: the center of the first such sentence,
+     * worked out from the current layout (the page's scale depends on the window, so a fixed spot can miss).
+     * Returns a function of the page node's width and height, in pixels.
+     */
+    private fun switchableSentenceCenter(vm: TranslatorViewModel): (Float, Float) -> Offset {
+        val s = vm.state.value
+        val page = ssLayout(s.ssDoc!!.paragraphs(vm.ssChoices.toMap()), s.paper, null).first()
+        val p = page.placements.first { it.key != null && it.variantCount > 1 }
+        val view = page.viewport(s.frame)
+        return { w, h ->
+            val k = minOf(w / view.w, h / view.h).toFloat()
+            Offset(((p.x + p.w / 2 - view.x) * k).toFloat(), ((p.y + p.h / 2 - view.y) * k).toFloat())
         }
     }
 
@@ -244,6 +276,7 @@ class AppUiTest {
         assertEquals(FakePlatform.Kind.COPIED_TEXT, copied.kind)
         assertEquals("mi olin e sina.", copied.text)
         assertEquals("Copied", vm.state.value.status)
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -264,6 +297,7 @@ class AppUiTest {
         assertEquals(PaperSize.A4, vm.state.value.paper)
         assertEquals("A4", platform.settings["ssPaper"])
         assertEquals(PaperSize.A4, TranslatorViewModel(platform).state.value.paper) // remembered on the next launch
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -288,6 +322,7 @@ class AppUiTest {
         assertEquals(PaperSize.LETTER_LANDSCAPE, TranslatorViewModel(platform).state.value.paper)
         onNodeWithTag(UiTags.PORTRAIT).performScrollTo().performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.paper == PaperSize.LETTER }
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -312,6 +347,7 @@ class AppUiTest {
         waitUntil(timeoutMillis = timeoutMs) {
             listOf(UiTags.PAPER_A4, UiTags.LANDSCAPE).all { onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isEmpty() }
         }
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -326,6 +362,7 @@ class AppUiTest {
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.input.isEmpty() }
         awaitTag(UiTags.example(0))
         onNodeWithTag(UiTags.CLEAR).assertDoesNotExist()
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 
     @Test
@@ -338,5 +375,6 @@ class AppUiTest {
         awaitTag(UiTags.GLOSS)
         onNodeWithTag(UiTags.GLOSS_TOGGLE).performClick()
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.GLOSS)).fetchSemanticsNodes().isEmpty() }
+        waitForIdle() // let any running animation or layout finish before the test ends
     }
 }
