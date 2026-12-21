@@ -1,6 +1,8 @@
 package com.madsonnoir.tokipona
 
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PartKind
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsLayoutEngine
@@ -96,5 +98,21 @@ class SitelenSitelenTest {
         // one e around the whole phrase; the pieces inside carry no separator of their own
         assertTrue(e.parts!!.none { it.separator == "e" })
         assertEquals(listOf("an", "je", "la"), e.parts.single { it.separator == "cartouche" }.tokens)
+    }
+
+    @Test fun landscapeTurnsTheSheetSideways() {
+        for (sheet in listOf(PaperSize.LETTER, PaperSize.A4)) {
+            val wide = sheet.oriented(true)
+            assertTrue(wide.landscape && wide.widthIn > wide.heightIn, "$wide")
+            assertEquals(sheet.widthIn, wide.heightIn)
+            assertEquals(sheet.heightIn, wide.widthIn)
+            assertEquals(sheet, wide.sheet)
+            assertEquals(sheet, wide.oriented(false))
+        }
+    }
+
+    @Test fun landscapeColumnsAreWider() {
+        assertTrue(SsPageLayout.columnWidth(PaperSize.LETTER_LANDSCAPE) > SsPageLayout.columnWidth(PaperSize.LETTER))
+        assertTrue(SsPageLayout.columnWidth(PaperSize.A4_LANDSCAPE) > SsPageLayout.columnWidth(PaperSize.A4))
     }
 }

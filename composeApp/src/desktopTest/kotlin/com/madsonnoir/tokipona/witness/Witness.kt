@@ -261,14 +261,15 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         pause(2000)
     },
     WitnessCase(
-        "options", "Frame, paper and caption toggles",
+        "options", "Frame, paper, orientation and caption toggles",
         listOf(
-            "Fit to message crops tightly; Full page shows the whole sheet.",
+            "Fit to message crops tightly; Full page shows the whole sheet. Letter / A4 and Portrait / Landscape chips appear only with Full page.",
             "A4 makes the full page slightly taller and narrower than Letter; the drawings re-flow to fit.",
+            "Landscape turns the sheet sideways (wider than tall) for both Letter and A4; Portrait turns it back.",
             "Captions appear and disappear under each sentence, centered, without overlapping the drawing.",
             "English captions show the original English you typed.",
         ),
-        version = 2,
+        version = 5,
     ) {
         type("I love you. You smell bad.", cps = 30)
         waitForTranslation()
@@ -276,7 +277,9 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         waitFor { vm.state.value.ssDoc != null }; pause(1000)
         say("Full page"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(1500)
         say("A4 paper"); vm.onPaperChange(PaperSize.A4); pause(1500)
-        say("Letter paper"); vm.onPaperChange(PaperSize.LETTER); pause(1500)
+        say("A4 landscape"); vm.onPaperChange(PaperSize.A4_LANDSCAPE); pause(1500)
+        say("Letter landscape"); vm.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(1500)
+        say("Letter portrait"); vm.onPaperChange(PaperSize.LETTER); pause(1500)
         say("Fit to message"); vm.onFrameChange(SsFrame.FIT); pause(1500)
         say("Latin captions"); vm.onCaptionsChange(latin = true, pona = false, english = false); pause(1500)
         say("+ sitelen pona captions"); vm.onCaptionsChange(latin = true, pona = true, english = false); pause(1500)

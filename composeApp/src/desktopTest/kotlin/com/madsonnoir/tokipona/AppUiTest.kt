@@ -252,8 +252,9 @@ class AppUiTest {
         type("I love you.")
         awaitOutput("mi olin e sina.")
         onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
-        awaitTag(UiTags.PAPER_A4)
+        awaitTag(UiTags.FRAME_FULL)
         onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick() // the whole sheet, so its shape shows the paper
+        awaitTag(UiTags.PAPER_A4)
         val letter = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
         onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
         waitUntil(timeoutMillis = timeoutMs) {
@@ -263,5 +264,53 @@ class AppUiTest {
         assertEquals(PaperSize.A4, vm.state.value.paper)
         assertEquals("A4", platform.settings["ssPaper"])
         assertEquals(PaperSize.A4, TranslatorViewModel(platform).state.value.paper) // remembered on the next launch
+    }
+
+    @Test
+    fun landscapeTurnsThePageAndKeepsThePaper() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.FRAME_FULL)
+        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
+        awaitTag(UiTags.PAPER_A4)
+        onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
+        onNodeWithTag(UiTags.LANDSCAPE).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) {
+            val page = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
+            page.width > page.height // the sheet is wider than tall
+        }
+        assertEquals(PaperSize.A4_LANDSCAPE, vm.state.value.paper)
+        onNodeWithTag(UiTags.PAPER_LETTER).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.paper == PaperSize.LETTER_LANDSCAPE } // switching paper keeps the orientation
+        assertEquals("LETTER_LANDSCAPE", platform.settings["ssPaper"])
+        assertEquals(PaperSize.LETTER_LANDSCAPE, TranslatorViewModel(platform).state.value.paper)
+        onNodeWithTag(UiTags.PORTRAIT).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.paper == PaperSize.LETTER }
+    }
+
+    @Test
+    fun paperAndOrientationShowOnlyForFullPage() = runComposeUiTest {
+        launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.FRAME_FIT)
+        onNodeWithTag(UiTags.FRAME_FIT).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag(UiTags.PAPER_LETTER).assertDoesNotExist()
+        onNodeWithTag(UiTags.PAPER_A4).assertDoesNotExist()
+        onNodeWithTag(UiTags.PORTRAIT).assertDoesNotExist()
+        onNodeWithTag(UiTags.LANDSCAPE).assertDoesNotExist()
+        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
+        awaitTag(UiTags.PAPER_A4)
+        onNodeWithTag(UiTags.PAPER_LETTER).assertExists()
+        onNodeWithTag(UiTags.PORTRAIT).assertExists()
+        onNodeWithTag(UiTags.LANDSCAPE).assertExists()
+        onNodeWithTag(UiTags.FRAME_FIT).performScrollTo().performClick()
+        waitUntil(timeoutMillis = timeoutMs) {
+            listOf(UiTags.PAPER_A4, UiTags.LANDSCAPE).all { onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isEmpty() }
+        }
     }
 }

@@ -17,15 +17,15 @@ to read it.
   (Jonathan Gabel's script, drawn by a Kotlin port of Olaf Janssen's renderer).
 - **Send / Copy** shares or copies a PNG of the glyph view (with the text as a caption where the platform
   allows), or exactly the text in the Latin view.
-- **sitelen sitelen pages**: sentences flow down columns, then across, on Letter or A4 pages. A line break in
+- **sitelen sitelen pages**: sentences flow down columns, then across, on Letter or A4 pages, portrait or landscape. A line break in
   your text starts a new column.
   - **Fit to message / Full page**: crop each page to its drawings, or show the whole sheet.
-  - **Letter / A4** paper.
+  - **Letter / A4** paper in **portrait or landscape** (shown with Full page).
   - **Tap a sentence** to try its other layouts; long-press to reset it. The picture you send uses your picks.
   - **Captions** under each sentence: any mix of Latin, sitelen pona and English. The English caption is your
     original English when you wrote in English, otherwise a translation back from toki pona.
   - Words with no glyph are spelled out in syllables inside a cartoon cloud; names go in cartouches.
-- Frame, paper and caption choices are remembered between launches.
+- Frame, paper, orientation and caption choices are remembered between launches.
 
 ## How the glyph messages work
 sitelen pona is encoded in the UCSUR private-use block (U+F1900…). Most chat apps can't show those characters,

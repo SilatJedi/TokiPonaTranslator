@@ -82,11 +82,13 @@ class AndroidAppTest {
     fun choicesAreSavedToSharedPreferences() {
         translateILoveYou()
         rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        awaitTag(UiTags.FRAME_FULL)
+        rule.onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick() // paper sizes show only for a full page
         awaitTag(UiTags.PAPER_A4)
         rule.onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
-        rule.onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.LANDSCAPE).performScrollTo().performClick()
         rule.waitForIdle()
-        assertEquals("A4", prefs.getString("ssPaper", null))
+        assertEquals("A4_LANDSCAPE", prefs.getString("ssPaper", null))
         assertEquals("FULL_PAGE", prefs.getString("ssFrame", null))
     }
 }

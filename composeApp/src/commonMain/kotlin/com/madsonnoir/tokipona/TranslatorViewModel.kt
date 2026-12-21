@@ -64,7 +64,7 @@ data class UiState(
     val includeLatin: Boolean = false,
     /** How sitelen sitelen sentences are framed. */
     val frame: SsFrame = SsFrame.FIT,
-    /** Page size for the sitelen sitelen pages and the picture sent. */
+    /** Page size and orientation for the sitelen sitelen pages and the picture sent. */
     val paper: PaperSize = PaperSize.LETTER,
     /** Caption sitelen sitelen sentences in Latin letters. */
     val captionLatin: Boolean = false,

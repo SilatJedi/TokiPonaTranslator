@@ -261,6 +261,10 @@ object UiTags {
     const val PAPER_LETTER = "paperLetter"
     /** The "A4" paper chip. */
     const val PAPER_A4 = "paperA4"
+    /** The "Portrait" orientation chip. */
+    const val PORTRAIT = "portrait"
+    /** The "Landscape" orientation chip. */
+    const val LANDSCAPE = "landscape"
     /** The Latin caption chip. */
     const val CAPTION_LATIN = "captionLatin"
     /** The sitelen pona caption chip. */

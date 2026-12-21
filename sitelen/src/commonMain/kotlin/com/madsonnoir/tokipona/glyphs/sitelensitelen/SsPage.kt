@@ -2,12 +2,29 @@ package com.madsonnoir.tokipona.glyphs.sitelensitelen
 
 import kotlin.math.min
 
-/** Standard printer paper, in inches. Pages are portrait. */
-enum class PaperSize(val widthIn: Double, val heightIn: Double) {
-    /** US Letter. */
+/** Standard printer paper and its orientation; sizes in inches as the page is read. */
+enum class PaperSize(val widthIn: Double, val heightIn: Double, val landscape: Boolean = false) {
+    /** US Letter, portrait. */
     LETTER(8.5, 11.0),
-    /** ISO A4. */
+    /** ISO A4, portrait. */
     A4(8.27, 11.69),
+    /** US Letter turned sideways. */
+    LETTER_LANDSCAPE(11.0, 8.5, landscape = true),
+    /** ISO A4 turned sideways. */
+    A4_LANDSCAPE(11.69, 8.27, landscape = true),
+    ;
+
+    /** The sheet regardless of orientation: [LETTER] or [A4]. */
+    val sheet: PaperSize get() = when (this) {
+        LETTER, LETTER_LANDSCAPE -> LETTER
+        A4, A4_LANDSCAPE -> A4
+    }
+
+    /** This sheet turned to portrait or [landscape]. */
+    fun oriented(landscape: Boolean): PaperSize = when (sheet) {
+        LETTER -> if (landscape) LETTER_LANDSCAPE else LETTER
+        else -> if (landscape) A4_LANDSCAPE else A4
+    }
 }
 
 /** One sentence drawing placed on a page; all units are inches from the page's top-left corner. */

@@ -257,9 +257,14 @@ fun SitelenSitelenView(
                     FilterChip(frame == SsFrame.FIT, { onFrameChange(SsFrame.FIT) }, { Text("Fit to message") }, Modifier.testTag(UiTags.FRAME_FIT))
                     FilterChip(frame == SsFrame.FULL_PAGE, { onFrameChange(SsFrame.FULL_PAGE) }, { Text("Full page") }, Modifier.testTag(UiTags.FRAME_FULL))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(paper == PaperSize.LETTER, { onPaperChange(PaperSize.LETTER) }, { Text("Letter") }, Modifier.testTag(UiTags.PAPER_LETTER))
-                    FilterChip(paper == PaperSize.A4, { onPaperChange(PaperSize.A4) }, { Text("A4") }, Modifier.testTag(UiTags.PAPER_A4))
+                // The sheet's size and orientation only show in a full-page picture, so they're offered only then.
+                if (frame == SsFrame.FULL_PAGE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(paper.sheet == PaperSize.LETTER, { onPaperChange(PaperSize.LETTER.oriented(paper.landscape)) }, { Text("Letter") }, Modifier.testTag(UiTags.PAPER_LETTER))
+                    FilterChip(paper.sheet == PaperSize.A4, { onPaperChange(PaperSize.A4.oriented(paper.landscape)) }, { Text("A4") }, Modifier.testTag(UiTags.PAPER_A4))
+                }
+                if (frame == SsFrame.FULL_PAGE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!paper.landscape, { onPaperChange(paper.oriented(false)) }, { Text("Portrait") }, Modifier.testTag(UiTags.PORTRAIT))
+                    FilterChip(paper.landscape, { onPaperChange(paper.oriented(true)) }, { Text("Landscape") }, Modifier.testTag(UiTags.LANDSCAPE))
                 }
                 val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
                 Text("Under each sentence:", style = MaterialTheme.typography.bodySmall)
