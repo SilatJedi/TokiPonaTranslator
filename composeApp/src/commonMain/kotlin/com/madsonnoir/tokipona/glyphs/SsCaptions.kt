@@ -79,11 +79,15 @@ class SsCaptions(
             (parts.size - 1) * LINE_GAP_IN
     }
 
-    /** Draws [p]'s caption; [k] is px per inch and ([ox], [oy]) the page origin in px. */
+    /**
+     * Draws [p]'s caption; [k] is px per inch and ([ox], [oy]) the page origin in px. Lines that would be under
+     * [MIN_DRAW_PX] tall are skipped: on a tiny page they'd be unreadable, and text laid out at a size of 0 throws.
+     */
     fun DrawScope.draw(p: PagePlacement, k: Float, ox: Float, oy: Float) {
-        if (p.capH <= 0) return
+        if (p.capH <= 0 || !(k > 0f) || !k.isFinite()) return
         var y = oy + (p.capY * k).toFloat()
         for ((t, st) in lines(p.text)) {
+            if (st.fontSize.value * k < MIN_DRAW_PX) continue
             val r = measure(t, st, k, (p.capW * k).toFloat())
             drawText(r, topLeft = Offset(ox + (p.capX * k).toFloat(), y))
             y += r.size.height + (LINE_GAP_IN * k).toFloat()
@@ -99,5 +103,7 @@ class SsCaptions(
         const val PONA_IN = 0.2f
         /** Gap between caption lines, in inches. */
         const val LINE_GAP_IN = 0.02
+        /** Smallest caption text drawn, in pixels; smaller would be unreadable (and a size of 0 is invalid). */
+        private const val MIN_DRAW_PX = 1f
     }
 }

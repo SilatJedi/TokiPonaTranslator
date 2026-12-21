@@ -3,6 +3,7 @@ package com.madsonnoir.tokipona
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPicture
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PartKind
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsLayoutEngine
@@ -111,8 +112,54 @@ class SitelenSitelenTest {
         }
     }
 
-    @Test fun landscapeColumnsAreWider() {
-        assertTrue(SsPageLayout.columnWidth(PaperSize.LETTER_LANDSCAPE) > SsPageLayout.columnWidth(PaperSize.LETTER))
-        assertTrue(SsPageLayout.columnWidth(PaperSize.A4_LANDSCAPE) > SsPageLayout.columnWidth(PaperSize.A4))
+    @Test fun landscapeKeepsTheColumnWidthAndAddsColumns() {
+        for (sheet in listOf(PaperSize.LETTER, PaperSize.A4)) {
+            val portraitW = SsPageLayout.targetColumnWidth(sheet)
+            assertEquals(SsPageLayout.columnWidth(sheet), portraitW, 1e-9) // the original default
+            assertEquals(SsPageLayout.COLUMNS, SsPageLayout.columnsFor(sheet, portraitW)) // portrait unchanged
+            val wide = sheet.oriented(true)
+            assertEquals(portraitW, SsPageLayout.targetColumnWidth(wide), 1e-9, "landscape keeps the width")
+            assertTrue(SsPageLayout.columnsFor(wide, portraitW) > SsPageLayout.COLUMNS, "and fits more columns")
+        }
+    }
+
+    @Test fun columnScaleChangesTheWidthWithinLimits() {
+        val base = SsPageLayout.targetColumnWidth(PaperSize.LETTER)
+        assertEquals(base * 1.5, SsPageLayout.targetColumnWidth(PaperSize.LETTER, 1.5), 1e-9)
+        assertEquals(base * SsPageLayout.MIN_COLUMN_SCALE, SsPageLayout.targetColumnWidth(PaperSize.LETTER, 0.1), 1e-9)
+        assertEquals(base * SsPageLayout.MAX_COLUMN_SCALE, SsPageLayout.targetColumnWidth(PaperSize.LETTER, 9.0), 1e-9)
+        assertTrue(SsPageLayout.columnsFor(PaperSize.LETTER, SsPageLayout.targetColumnWidth(PaperSize.LETTER, 1.6)) < 4)
+        assertTrue(SsPageLayout.columnsFor(PaperSize.LETTER, SsPageLayout.targetColumnWidth(PaperSize.LETTER, 0.6)) > 4)
+        assertEquals(3..8, SsPageLayout.columnChoices(PaperSize.LETTER)) // up to two past the 60% count
+    }
+
+    @Test fun marginsAreHalfAnInchOnEverySheetOrientationAndWidth() {
+        // tall drawings: each one fills a column, so the pages use every column
+        val tall = (0 until 40).map { SsPicture(emptyList(), 0.0, 0.0, 1.0, 100.0) }
+        for (paper in PaperSize.entries) for (scale in listOf(0.6, 1.0, 1.3, 1.6)) {
+            val pages = SsPageLayout.layout(listOf(tall), paper, scale)
+            for (page in pages.dropLast(1)) {
+                val left = page.placements.minOf { it.capX }
+                val right = page.placements.maxOf { it.capX + it.capW }
+                val top = page.placements.minOf { it.y }
+                val bottom = page.placements.maxOf { it.y + it.h }
+                val m = SsPageLayout.MARGIN_IN
+                assertEquals(m, left, 1e-9, "left margin on $paper at $scale")
+                assertEquals(m, paper.widthIn - right, 1e-9, "right margin on $paper at $scale")
+                assertEquals(m, top, 1e-9, "top margin on $paper at $scale")
+                assertEquals(m, paper.heightIn - bottom, 1e-9, "bottom margin on $paper at $scale")
+            }
+        }
+    }
+
+    @Test fun everyColumnChoiceIsReachableAndDistinct() {
+        for (paper in PaperSize.entries) {
+            val choices = SsPageLayout.columnChoices(paper)
+            assertTrue(choices.first <= SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper)) && choices.last > choices.first, "$paper: $choices")
+            for (n in choices) {
+                val scale = SsPageLayout.scaleFor(paper, n)
+                assertEquals(n, SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper, scale)), "$paper: $n columns round-trips")
+            }
+        }
     }
 }

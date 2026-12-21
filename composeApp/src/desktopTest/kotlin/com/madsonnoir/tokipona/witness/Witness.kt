@@ -116,7 +116,7 @@ private class Ledger(private val file: File) {
 }
 
 /** The settings the harness resets before each case. */
-private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "capLatin", "capPona", "capEnglish")
+private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "ssColumnScale", "ssStrokeScale", "capLatin", "capPona", "capEnglish")
 
 // ------------------------------------------------------------------ cases
 
@@ -182,6 +182,117 @@ private const val LONG_ENGLISH =
 /** Every Witness case, in run order. */
 val WITNESS_CASES: List<WitnessCase> = listOf(
     WitnessCase(
+        "copyOnly", "Desktop offers Copy only",
+        listOf(
+            "There's no Send button on desktop: Copy fills the row, as the main (filled) button.",
+            "Copy puts the picture on the clipboard; paste it into a chat or document to check.",
+            "The note under it says glyphs are copied as a picture.",
+        ),
+    ) {
+        type("I love you.", cps = 30); waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        say("Press Copy, then paste somewhere"); pause(10000)
+    },
+    WitnessCase(
+        "writingLabels", "Writing control in a narrow window",
+        listOf(
+            "Narrow: the buttons read Latin, Pona and Sitelen; wide: Latin, Sitelen Pona, Sitelen Sitelen.",
+            "Every segmented button is capitalized (Fit to Message, Full Page, Letter, A4, Portrait, Landscape).",
+            "Nothing reads 'sitelen…' cut off; the buttons still switch the writing.",
+            "Widening the window brings the names back.",
+        ),
+        version = 3,
+    ) {
+        type("I love you.", cps = 30); waitForTranslation()
+        say("Make the window narrow (like a phone)"); pause(6000)
+        say("Tap sitelen pona, then sitelen sitelen"); pause(6000)
+        say("Widen the window again"); pause(5000)
+    },
+    WitnessCase(
+        "lineThickness", "Line thickness setting",
+        listOf(
+            "Line thickness starts at 100%; Thin goes to 50%, Thick to 150%, in 10% steps, every step visible.",
+            "The pages, the layout picker's thumbnails and preview, and the full-screen viewer all follow it.",
+            "Copied (or sent) pictures use the same thickness; 'Default' goes back to 100%.",
+        ),
+    ) {
+        type("I love you. You are my good friend.", cps = 30); waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        say("Thin lines (50%)"); vm.onStrokeScaleChange(0.5f); pause(2000)
+        say("Thick lines (150%)"); vm.onStrokeScaleChange(1.5f); pause(2000)
+        say("Open the layout picker and the full-screen viewer: same thickness"); pause(10000)
+        say("Try the slider, then Default"); pause(8000)
+        vm.onStrokeScaleChange(1f)
+    },
+    WitnessCase(
+        "columnWidth", "Column width setting",
+        listOf(
+            "Portrait pages look as before: four columns at the original width (100%).",
+            "Landscape fits more columns of about that width instead of stretching four.",
+            "Full page: the margins look the same (0.5 in) on all four sides, on Letter and A4, portrait and landscape, at any width.",
+            "The Column width slider makes columns thinner (more of them) or wider (fewer), in 10% steps.",
+            "'Default' puts it back to 100%; the setting is remembered.",
+        ),
+        version = 2,
+    ) {
+        paste(LONG_TOKI_PONA); waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }
+        vm.onFrameChange(SsFrame.FULL_PAGE); vm.onPaperChange(PaperSize.LETTER); pause(2000)
+        say("Letter landscape: same column width, more columns"); vm.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(2500)
+        say("Thinner columns (70%)"); vm.onColumnScaleChange(0.7f); pause(2000)
+        say("Wider columns (140%)"); vm.onColumnScaleChange(1.4f); pause(2000)
+        say("A4 landscape, then A4 portrait: same margins"); vm.onPaperChange(PaperSize.A4_LANDSCAPE); pause(2000)
+        vm.onPaperChange(PaperSize.A4); pause(2000)
+        say("Now try the slider yourself, then 'Default'"); pause(8000)
+        vm.onColumnScaleChange(1f); vm.onPaperChange(PaperSize.LETTER); vm.onFrameChange(SsFrame.FIT); pause(1000)
+    },
+    WitnessCase(
+        "pictureMode", "Picture mode and the full-screen viewer",
+        listOf(
+            "Narrow window, sitelen sitelen: nothing scrolls; the picture fills the space above Copy, whole.",
+            "The text box is one line until clicked, then grows while typing.",
+            "The translation is one line; tapping it unfolds the whole card, and the arrow folds it back.",
+            "'Page settings' opens the frame, paper, caption and Latin options; the picture shrinks to make room.",
+            "The full-screen button shows the page fitted to the window; + / - zoom, drag pans when zoomed; arrows change page.",
+            "Tapping a sentence in the viewer (not zoomed) opens the layout picker over it.",
+        ),
+    ) {
+        say("Make the window narrow, like a phone"); pause(5000)
+        type("I love you. You are my good friend.", cps = 30)
+        waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        say("Click the text box, unfold the translation, open Page settings"); pause(10000)
+        say("Open full screen (top right of the picture); zoom, pan, page, tap a sentence"); pause(15000)
+        say("A long text in full screen"); paste(LONG_TOKI_PONA); waitForTranslation(); pause(8000)
+    },
+    WitnessCase(
+        "wideLayout", "Wide layout for tablets and big landscape windows",
+        listOf(
+            "With the window large and landscape: text box across the top, tools on the left, translation and pictures on the right.",
+            "Writing, page settings, Copy and Include Latin are all in the left panel, each shown once.",
+            "Each panel scrolls on its own; the pictures use the remaining width.",
+            "Making the window narrow, small or tall switches to the single column; widening switches back, keeping everything.",
+            "The whole picture is always visible without scrolling, in Fit and Full page, at any window size.",
+            "A long text shows one page at a time with arrow buttons and 'Page n of m'.",
+        ),
+        version = 2,
+    ) {
+        say("Make the window large and landscape (e.g. maximize it)"); pause(5000)
+        type("I love you. You are my good friend.", cps = 30)
+        waitForTranslation()
+        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        say("Full page from the tools panel: the whole sheet fits"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(2500)
+        say("A long text: page through it with the arrows")
+        paste(LONG_TOKI_PONA + "\n" + LONG_TOKI_PONA); waitForTranslation(); pause(8000)
+        say("Now resize: narrow, then tall, then wide again"); pause(12000)
+        vm.onFrameChange(SsFrame.FIT); pause(1000)
+    },
+    WitnessCase(
         "layoutPicker", "Choosing a sentence's layout from a grid",
         listOf(
             "Tapping a sentence opens 'Choose a layout' with the sentence text and a grid of thumbnails.",
@@ -214,7 +325,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "The clear (X) button empties the box and the examples come back.",
             "The translation sits in a tinted card; 'Show word by word' unfolds the gloss smoothly.",
             "Latin / sitelen pona / sitelen sitelen is a segmented control; page settings are labelled groups.",
-            "Send and Copy share the width; the status shows with a check mark. Works in light and dark themes.",
+            "Copy fills the button row (desktop has no share sheet, so no Send); the status shows with a check mark. Works in light and dark themes.",
         ),
     ) {
         say("Empty screen with examples"); pause(2000)
@@ -316,19 +427,20 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "Landscape turns the sheet sideways (wider than tall) for both Letter and A4; Portrait turns it back.",
             "Captions appear and disappear under each sentence, centered, without overlapping the drawing.",
             "English captions show the original English you typed.",
+            "When one English sentence became several toki pona sentences, its English shows under the last of them.",
         ),
-        version = 5,
+        version = 6,
     ) {
         type("I love you. You smell bad.", cps = 30)
         waitForTranslation()
         vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
         waitFor { vm.state.value.ssDoc != null }; pause(1000)
-        say("Full page"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(1500)
+        say("Full Page"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(1500)
         say("A4 paper"); vm.onPaperChange(PaperSize.A4); pause(1500)
         say("A4 landscape"); vm.onPaperChange(PaperSize.A4_LANDSCAPE); pause(1500)
         say("Letter landscape"); vm.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(1500)
         say("Letter portrait"); vm.onPaperChange(PaperSize.LETTER); pause(1500)
-        say("Fit to message"); vm.onFrameChange(SsFrame.FIT); pause(1500)
+        say("Fit to Message"); vm.onFrameChange(SsFrame.FIT); pause(1500)
         say("Latin captions"); vm.onCaptionsChange(latin = true, pona = false, english = false); pause(1500)
         say("+ sitelen pona captions"); vm.onCaptionsChange(latin = true, pona = true, english = false); pause(1500)
         say("+ English captions"); vm.onCaptionsChange(latin = true, pona = true, english = true); pause(2000)

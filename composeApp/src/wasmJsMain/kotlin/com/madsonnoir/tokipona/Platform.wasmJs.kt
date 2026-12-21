@@ -45,3 +45,7 @@ actual fun copyText(text: String): String {
 
 actual fun loadSetting(key: String): String? = runCatching { jsGetItem(key) }.getOrNull()
 actual fun saveSetting(key: String, value: String) { runCatching { jsSetItem(key, value) } }
+
+actual fun isTabletDevice(): Boolean = false
+
+actual fun canShareNatively(): Boolean = runCatching { jsCanShareFiles() }.getOrDefault(false)

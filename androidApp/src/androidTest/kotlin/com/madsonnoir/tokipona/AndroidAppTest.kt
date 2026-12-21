@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -62,16 +63,16 @@ class AndroidAppTest {
     @Test
     fun sitelenSitelenGlyphDataLoads() {
         translateILoveYou()
-        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
     }
 
     @Test
     fun copyingThePictureGoesThroughTheFileProvider() {
         translateILoveYou()
-        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
-        rule.onNodeWithTag(UiTags.COPY).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
         // only reaches this status if the FileProvider (manifest entry + file_paths.xml) is wired up
         rule.waitUntil(timeoutMillis = timeoutMs) {
             rule.onAllNodes(hasTestTag(UiTags.STATUS) and hasText("Picture copied", substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -81,14 +82,21 @@ class AndroidAppTest {
     @Test
     fun choicesAreSavedToSharedPreferences() {
         translateILoveYou()
-        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        // on a phone, sitelen sitelen shows in picture mode with the page settings behind a button
+        awaitTag(UiTags.PAGE_SETTINGS_TOGGLE)
+        rule.onNodeWithTag(UiTags.PAGE_SETTINGS_TOGGLE).performClick()
         awaitTag(UiTags.FRAME_FULL)
-        rule.onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick() // paper sizes show only for a full page
+        rule.onNodeWithTag(UiTags.FRAME_FULL).scrollToIfNeeded().performClick() // paper sizes show only for a full page
         awaitTag(UiTags.PAPER_A4)
-        rule.onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
-        rule.onNodeWithTag(UiTags.LANDSCAPE).performScrollTo().performClick()
+        rule.onNodeWithTag(UiTags.PAPER_A4).scrollToIfNeeded().performClick()
+        rule.onNodeWithTag(UiTags.LANDSCAPE).scrollToIfNeeded().performClick()
         rule.waitForIdle()
         assertEquals("A4_LANDSCAPE", prefs.getString("ssPaper", null))
         assertEquals("FULL_PAGE", prefs.getString("ssFrame", null))
     }
+
+    /** Scrolls to this node when it is in a scrolling container; picture mode doesn't scroll (all of it is on screen). */
+    private fun SemanticsNodeInteraction.scrollToIfNeeded(): SemanticsNodeInteraction =
+        try { performScrollTo() } catch (_: AssertionError) { this }
 }

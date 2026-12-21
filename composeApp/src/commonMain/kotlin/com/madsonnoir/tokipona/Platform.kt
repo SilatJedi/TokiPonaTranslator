@@ -20,6 +20,15 @@ expect fun copyImage(png: ByteArray, caption: String): String
 /** Puts [text] on the system clipboard. Returns a short status line. */
 expect fun copyText(text: String): String
 
+/** Whether the app runs on a tablet (Android with a smallest width of 600 dp or more, or an iPad); false on desktop and web. */
+expect fun isTabletDevice(): Boolean
+
+/**
+ * Whether the device has a share sheet the app can send a picture through: Android, iOS, and browsers that can
+ * share files. Desktop (and browsers without sharing) only have the clipboard, so Send would just repeat Copy.
+ */
+expect fun canShareNatively(): Boolean
+
 /** Small persistent key/value settings (SharedPreferences / java.util.prefs / NSUserDefaults). */
 expect fun loadSetting(key: String): String?
 /** Saves a setting; read it back with [loadSetting]. */
@@ -30,6 +39,9 @@ expect fun saveSetting(key: String, value: String)
  * can check what would be shared or saved without opening a share sheet or touching real settings.
  */
 interface PlatformServices {
+    /** Whether there's a real share sheet; without one the Send button is left out (Copy does the same job). */
+    val canShare: Boolean get() = true
+
     /** Opens the share sheet with [text]; returns a short status line. */
     fun shareText(text: String): String
 
@@ -51,6 +63,8 @@ interface PlatformServices {
 
 /** The real platform: the share sheet, clipboard and settings store of the device the app runs on. */
 object SystemPlatform : PlatformServices {
+    override val canShare: Boolean by lazy { canShareNatively() }
+
     override fun shareText(text: String) = com.madsonnoir.tokipona.shareText(text)
 
     override fun shareImage(png: ByteArray, caption: String) = com.madsonnoir.tokipona.shareImage(png, caption)

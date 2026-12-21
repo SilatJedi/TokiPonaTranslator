@@ -16,17 +16,32 @@ to read it.
 - **Three views** of the toki pona: Latin letters, sitelen pona (bundled nasin nanpa font) and sitelen sitelen
   (Jonathan Gabel's script, drawn by a Kotlin port of Olaf Janssen's renderer).
 - **Send / Copy** shares or copies a PNG of the glyph view (with the text as a caption where the platform
-  allows), or exactly the text in the Latin view.
+  allows), or exactly the text in the Latin view. Send appears only where there's a share sheet (Android, iOS,
+  browsers that can share files); on desktop, Copy is the one button.
 - **sitelen sitelen pages**: sentences flow down columns, then across, on Letter or A4 pages, portrait or landscape. A line break in
   your text starts a new column.
-  - **Fit to message / Full page**: crop each page to its drawings, or show the whole sheet.
+  - **Fit to Message / Full Page**: crop each page to its drawings, or show the whole sheet.
   - **Letter / A4** paper in **portrait or landscape** (shown with Full page).
+  - **Column width**: a slider with one position per column count, from thin (many columns) to wide (few), e.g.
+    8 down to 3 on Letter portrait. The columns fill the page inside its margins, so landscape gets more columns
+    instead of stretched ones.
+  - **Line thickness**: 50% to 150% of the default, in 10% steps; used on screen and in the picture you send.
+  - **Margins** are always 0.5 in on every side, on Letter and A4, portrait or landscape.
   - **Tap a sentence** to choose from a grid of its layouts; hover over or long-press one to see it larger
     (green check uses it, red X goes back). Picks stay until you change the text, and the picture you send uses them.
   - **Captions** under each sentence: any mix of Latin, sitelen pona and English. The English caption is your
     original English when you wrote in English, otherwise a translation back from toki pona.
   - Words with no glyph are spelled out in syllables inside a cartoon cloud; names go in cartouches.
 - Frame, paper, orientation and caption choices are remembered between launches.
+- **Wide layout** for tablets and big landscape windows: the text box across the top, tools (writing, page
+  settings, Send/Copy) on the left, and the translation and pictures filling the rest. Tablets use it from 600 dp
+  wide; desktop and web only when the window is at least 840×480 dp and clearly landscape (width ≥ 1.2× height).
+  It switches live as you resize or rotate.
+- **Seeing the whole picture**: the wide layout fits each sitelen sitelen page into the space beside the tools,
+  one page at a time with page buttons. On phones and narrow windows, **picture mode** takes over while sitelen
+  sitelen is showing: the text box shrinks to one line (it grows while you type), the translation folds to one line,
+  page settings sit behind a button, and the picture fills the rest. The **full-screen viewer** (button at the top
+  right of the picture) fits pages to the screen, with swipe or arrows between pages and pinch or +/- to zoom.
 - **Material 3 interface** that follows the system light or dark theme: a language bar with a swap button,
   an input card with a clear button, example phrases to try on the empty screen, a result card with the
   word-by-word gloss folded away, segmented controls for the writing and page settings, and a centered,
@@ -55,8 +70,8 @@ Building needs JDK 17 or newer.
 |---|---|---|---|
 | Android | share sheet (picture via the FileProvider in `androidApp`) | clipboard | SharedPreferences |
 | iOS | UIActivityViewController | UIPasteboard | NSUserDefaults |
-| Desktop | saves the picture to ~/Pictures and copies the text | clipboard (picture + text) | java.util.prefs |
-| Web | Web Share where the browser can share files, else download + copy | async Clipboard API | localStorage |
+| Desktop | not shown (no share sheet; Copy does it) | clipboard (picture + text) | java.util.prefs |
+| Web | Web Share, shown only where the browser can share files | async Clipboard API | localStorage |
 
 On the web, the clipboard needs HTTPS (or localhost), and some browsers ask permission the first time.
 

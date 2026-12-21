@@ -1,6 +1,14 @@
 package com.madsonnoir.tokipona
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,11 +26,15 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.geometry.Offset
 import com.madsonnoir.tokipona.glyphs.ssLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.viewport
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,10 +59,13 @@ class AppUiTest {
     /** Stands in for the OS: nothing is really shared, and the developer's own settings are never touched. */
     private val platform = FakePlatform()
 
-    /** Shows the app with a fresh ViewModel on [platform]. */
-    private fun ComposeUiTest.launch(platform: FakePlatform = this@AppUiTest.platform): TranslatorViewModel {
+    /** Shows the app in [layout] with a fresh ViewModel on [platform]. */
+    private fun ComposeUiTest.launch(
+        platform: FakePlatform = this@AppUiTest.platform,
+        layout: AppLayout = AppLayout.COMPACT, // fixed, so tests don't depend on the test window's size
+    ): TranslatorViewModel {
         val vm = TranslatorViewModel(platform)
-        setContent { App(vm) }
+        setContent { App(vm, layout) }
         return vm
     }
 
@@ -62,6 +77,41 @@ class AppUiTest {
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.OUTPUT) and hasText(expected)).fetchSemanticsNodes().isNotEmpty() }
 
     /** Waits until a node tagged [tag] exists. */
+    /**
+     * Scrolls to this node when it sits in a scrolling container; picture mode doesn't scroll (everything is on
+     * screen already), where performScrollTo would fail for want of a scrollable parent.
+     */
+    private fun SemanticsNodeInteraction.scrollToIfNeeded(): SemanticsNodeInteraction =
+        try { performScrollTo() } catch (_: AssertionError) { this }
+
+    /**
+     * Opens picture mode's "Page settings" section if it is there and closed (compact layout with sitelen sitelen
+     * showing); the wide layout always shows the settings, so there it does nothing.
+     */
+    private fun ComposeUiTest.showPageSettings() {
+        val toggle = onAllNodes(hasTestTag(UiTags.PAGE_SETTINGS_TOGGLE)).fetchSemanticsNodes().isNotEmpty()
+        val open = onAllNodes(hasTestTag(UiTags.FRAME_FIT)).fetchSemanticsNodes().isNotEmpty()
+        if (toggle && !open) {
+            onNodeWithTag(UiTags.PAGE_SETTINGS_TOGGLE).performClick()
+            awaitTag(UiTags.FRAME_FIT)
+        }
+    }
+
+    /** A page-settings control, opening the settings section first if needed. */
+    private fun ComposeUiTest.setting(tag: String): SemanticsNodeInteraction {
+        showPageSettings()
+        return onNodeWithTag(tag)
+    }
+
+    /** Waits for the page settings (or picture mode's button for them), opens them, then waits for [tag]. */
+    private fun ComposeUiTest.awaitSetting(tag: String) {
+        waitUntil(timeoutMillis = timeoutMs) {
+            listOf(UiTags.PAGE_SETTINGS_TOGGLE, tag).any { onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isNotEmpty() }
+        }
+        showPageSettings()
+        awaitTag(tag)
+    }
+
     private fun ComposeUiTest.awaitTag(tag: String) =
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
@@ -125,10 +175,10 @@ class AppUiTest {
         type("jan Jame li olin e jan Anjela.")
         // toki pona typed on the English side is detected, so the output is the English
         awaitOutput("Jame loves Anjela.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
         // Fit to message crops the page to the drawing, so the middle of the page is the sentence
-        onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        onNodeWithTag(UiTags.ssPage(0)).scrollToIfNeeded().performTouchInput { click(center) }
         awaitTag(UiTags.LAYOUT_PICKER)
         onNodeWithTag(UiTags.layout(1)).performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.ssChoices.isNotEmpty() }
@@ -147,9 +197,9 @@ class AppUiTest {
         type("I love you.")
         awaitOutput("mi olin e sina.")
         // sitelen sitelen always has a picture (sitelen pona needs its font loaded first)
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
-        onNodeWithTag(UiTags.COPY).performScrollTo().assertIsEnabled().performClick()
+        onNodeWithTag(UiTags.COPY).scrollToIfNeeded().assertIsEnabled().performClick()
         // while the picture is built, both buttons are disabled
         if (vm.state.value.exporting) onNodeWithTag(UiTags.SEND).assertIsNotEnabled()
         waitUntil(timeoutMillis = timeoutMs) { !vm.state.value.exporting }
@@ -167,9 +217,9 @@ class AppUiTest {
         val vm = launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
-        onNodeWithTag(UiTags.SEND).performScrollTo().performClick()
+        onNodeWithTag(UiTags.SEND).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
         val shared = platform.sent.single()
         assertEquals(FakePlatform.Kind.IMAGE, shared.kind)
@@ -184,8 +234,8 @@ class AppUiTest {
         val vm = launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performScrollTo().performClick()
-        onNodeWithTag(UiTags.SEND).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).scrollToIfNeeded().performClick()
+        onNodeWithTag(UiTags.SEND).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
         val shared = platform.sent.single()
         assertEquals(FakePlatform.Kind.TEXT, shared.kind)
@@ -198,7 +248,7 @@ class AppUiTest {
         val vm = launch(FakePlatform(failure = IllegalStateException("no share sheet")))
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.SEND).performScrollTo().performClick()
+        onNodeWithTag(UiTags.SEND).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.status.startsWith("Couldn't") }
         assertEquals("Couldn't share (IllegalStateException)", vm.state.value.status)
         onNodeWithTag(UiTags.SEND).assertIsEnabled()
@@ -213,10 +263,10 @@ class AppUiTest {
         launch()
         type("mi moku.")
         awaitOutput("I eat.") // detected as toki pona: the output is the English
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
-        awaitTag(UiTags.FRAME_FULL)
-        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
-        onNodeWithTag(UiTags.CAPTION_ENGLISH).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.FRAME_FULL)
+        setting(UiTags.FRAME_FULL).scrollToIfNeeded().performClick()
+        setting(UiTags.CAPTION_ENGLISH).scrollToIfNeeded().performClick()
 
         assertEquals("FULL_PAGE", platform.settings["ssFrame"])
         // a fresh ViewModel on the same settings store is what the app gets on its next launch
@@ -231,14 +281,14 @@ class AppUiTest {
         val vm = launch()
         type(LONG_TOKI_PONA)
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona == LONG_TOKI_PONA }
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.ssDoc != null }
         awaitTag(UiTags.ssPage(0))
         // each pick redraws only that sentence (cached drawings), so it must land quickly
         repeat(3) { n ->
             val before = vm.ssChoices.toMap()
             val (target, key) = switchableSentenceCenter(vm)
-            onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(target(width.toFloat(), height.toFloat())) }
+            onNodeWithTag(UiTags.ssPage(0)).scrollToIfNeeded().performTouchInput { click(target(width.toFloat(), height.toFloat())) }
             awaitTag(UiTags.LAYOUT_PICKER)
             onNodeWithTag(UiTags.layout(((before[key] ?: 0) + 1) % 2)).performClick()
             waitUntil("pick ${n + 1} registered within 1 s", timeoutMillis = 1_000) { vm.ssChoices.toMap() != before }
@@ -253,7 +303,7 @@ class AppUiTest {
      */
     private fun switchableSentenceCenter(vm: TranslatorViewModel): Pair<(Float, Float) -> Offset, Pair<Int, Int>> {
         val s = vm.state.value
-        val page = ssLayout(s.ssDoc!!.paragraphs(vm.ssChoices.toMap()), s.paper, null).first()
+        val page = ssLayout(s.ssDoc!!.paragraphs(vm.ssChoices.toMap()), s.paper, null, s.columnScale).first()
         val p = page.placements.first { it.key != null && it.variantCount > 1 }
         val view = page.viewport(s.frame)
         val at = { w: Float, h: Float ->
@@ -277,8 +327,8 @@ class AppUiTest {
         val vm = launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performScrollTo().performClick()
-        onNodeWithTag(UiTags.COPY).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).scrollToIfNeeded().performClick()
+        onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
         val copied = platform.sent.single()
         assertEquals(FakePlatform.Kind.COPIED_TEXT, copied.kind)
@@ -292,12 +342,12 @@ class AppUiTest {
         val vm = launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
-        awaitTag(UiTags.FRAME_FULL)
-        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick() // the whole sheet, so its shape shows the paper
-        awaitTag(UiTags.PAPER_A4)
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.FRAME_FULL)
+        setting(UiTags.FRAME_FULL).scrollToIfNeeded().performClick() // the whole sheet, so its shape shows the paper
+        awaitSetting(UiTags.PAPER_A4)
         val letter = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
-        onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
+        setting(UiTags.PAPER_A4).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) {
             val a4 = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
             a4.height.toFloat() / a4.width > letter.height.toFloat() / letter.width // A4 is a taller, narrower sheet
@@ -313,22 +363,22 @@ class AppUiTest {
         val vm = launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
-        awaitTag(UiTags.FRAME_FULL)
-        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
-        awaitTag(UiTags.PAPER_A4)
-        onNodeWithTag(UiTags.PAPER_A4).performScrollTo().performClick()
-        onNodeWithTag(UiTags.LANDSCAPE).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.FRAME_FULL)
+        setting(UiTags.FRAME_FULL).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.PAPER_A4)
+        setting(UiTags.PAPER_A4).scrollToIfNeeded().performClick()
+        setting(UiTags.LANDSCAPE).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) {
             val page = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().size
             page.width > page.height // the sheet is wider than tall
         }
         assertEquals(PaperSize.A4_LANDSCAPE, vm.state.value.paper)
-        onNodeWithTag(UiTags.PAPER_LETTER).performScrollTo().performClick()
+        setting(UiTags.PAPER_LETTER).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.paper == PaperSize.LETTER_LANDSCAPE } // switching paper keeps the orientation
         assertEquals("LETTER_LANDSCAPE", platform.settings["ssPaper"])
         assertEquals(PaperSize.LETTER_LANDSCAPE, TranslatorViewModel(platform).state.value.paper)
-        onNodeWithTag(UiTags.PORTRAIT).performScrollTo().performClick()
+        setting(UiTags.PORTRAIT).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) { vm.state.value.paper == PaperSize.LETTER }
         waitForIdle() // let any running animation or layout finish before the test ends
     }
@@ -338,20 +388,20 @@ class AppUiTest {
         launch()
         type("I love you.")
         awaitOutput("mi olin e sina.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
-        awaitTag(UiTags.FRAME_FIT)
-        onNodeWithTag(UiTags.FRAME_FIT).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.FRAME_FIT)
+        setting(UiTags.FRAME_FIT).scrollToIfNeeded().performClick()
         waitForIdle()
-        onNodeWithTag(UiTags.PAPER_LETTER).assertDoesNotExist()
-        onNodeWithTag(UiTags.PAPER_A4).assertDoesNotExist()
-        onNodeWithTag(UiTags.PORTRAIT).assertDoesNotExist()
-        onNodeWithTag(UiTags.LANDSCAPE).assertDoesNotExist()
-        onNodeWithTag(UiTags.FRAME_FULL).performScrollTo().performClick()
-        awaitTag(UiTags.PAPER_A4)
-        onNodeWithTag(UiTags.PAPER_LETTER).assertExists()
-        onNodeWithTag(UiTags.PORTRAIT).assertExists()
-        onNodeWithTag(UiTags.LANDSCAPE).assertExists()
-        onNodeWithTag(UiTags.FRAME_FIT).performScrollTo().performClick()
+        setting(UiTags.PAPER_LETTER).assertDoesNotExist()
+        setting(UiTags.PAPER_A4).assertDoesNotExist()
+        setting(UiTags.PORTRAIT).assertDoesNotExist()
+        setting(UiTags.LANDSCAPE).assertDoesNotExist()
+        setting(UiTags.FRAME_FULL).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.PAPER_A4)
+        setting(UiTags.PAPER_LETTER).assertExists()
+        setting(UiTags.PORTRAIT).assertExists()
+        setting(UiTags.LANDSCAPE).assertExists()
+        setting(UiTags.FRAME_FIT).scrollToIfNeeded().performClick()
         waitUntil(timeoutMillis = timeoutMs) {
             listOf(UiTags.PAPER_A4, UiTags.LANDSCAPE).all { onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isEmpty() }
         }
@@ -391,10 +441,10 @@ class AppUiTest {
         val vm = launch()
         type("jan Jame li olin e jan Anjela.")
         awaitOutput("Jame loves Anjela.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
         fun openPicker() {
-            onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+            onNodeWithTag(UiTags.ssPage(0)).scrollToIfNeeded().performTouchInput { click(center) }
             awaitTag(UiTags.LAYOUT_PICKER)
         }
         openPicker()
@@ -407,8 +457,8 @@ class AppUiTest {
         assertEquals(1, vm.ssChoices[0 to 0], "cancel changes nothing")
 
         // switching views and back keeps the pick: only editing the text resets it
-        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performScrollTo().performClick()
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).scrollToIfNeeded().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
         assertEquals(1, vm.ssChoices[0 to 0])
 
@@ -423,9 +473,9 @@ class AppUiTest {
         val vm = launch()
         type("jan Jame li olin e jan Anjela.")
         awaitOutput("Jame loves Anjela.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
-        onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        onNodeWithTag(UiTags.ssPage(0)).scrollToIfNeeded().performTouchInput { click(center) }
         awaitTag(UiTags.LAYOUT_PICKER)
 
         // X closes the preview only: back to the grid, nothing picked
@@ -452,9 +502,9 @@ class AppUiTest {
         launch()
         type("jan Jame li olin e jan Anjela.")
         awaitOutput("Jame loves Anjela.")
-        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).performScrollTo().performClick()
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
         awaitTag(UiTags.ssPage(0))
-        onNodeWithTag(UiTags.ssPage(0)).performScrollTo().performTouchInput { click(center) }
+        onNodeWithTag(UiTags.ssPage(0)).scrollToIfNeeded().performTouchInput { click(center) }
         awaitTag(UiTags.LAYOUT_PICKER)
         onNodeWithTag(UiTags.layout(1)).performMouseInput { moveTo(center) }
         awaitTag(UiTags.LAYOUT_PREVIEW)
@@ -463,6 +513,252 @@ class AppUiTest {
         // with the mouse still resting there, the preview doesn't pop straight back up
         mainClock.advanceTimeBy(1_500)
         onNodeWithTag(UiTags.LAYOUT_PREVIEW).assertDoesNotExist()
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun wideLayoutPutsToolsOnTheLeftAndPicturesInTheRest() = runComposeUiTest {
+        val vm = launch(layout = AppLayout.WIDE)
+        awaitTag(UiTags.layoutRoot(AppLayout.WIDE))
+        awaitTag(UiTags.example(0)) // the empty screen's examples sit in the tools panel
+        onNodeWithTag(UiTags.TOOLS_PANEL).assertExists()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.ssPage(0))
+        awaitSetting(UiTags.FRAME_FULL)
+        val tools = onNodeWithTag(UiTags.TOOLS_PANEL).fetchSemanticsNode().boundsInRoot
+        val content = onNodeWithTag(UiTags.CONTENT_PANEL).fetchSemanticsNode().boundsInRoot
+        val frameChip = setting(UiTags.FRAME_FULL).fetchSemanticsNode().boundsInRoot
+        val send = onNodeWithTag(UiTags.SEND).fetchSemanticsNode().boundsInRoot
+        val page = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().boundsInRoot
+        val input = onNodeWithTag(UiTags.INPUT).fetchSemanticsNode().boundsInRoot
+        assertTrue(tools.right <= content.left, "tools panel is left of the content")
+        assertTrue(frameChip.right <= tools.right && send.right <= tools.right, "page settings and Send are in the tools panel")
+        assertTrue(page.left >= content.left, "the pictures are in the content panel")
+        assertTrue(input.bottom <= tools.top, "the text box is above both panels")
+        assertTrue(input.width > tools.width, "the text box spans the window")
+        // the page settings work from the tools panel
+        setting(UiTags.FRAME_FULL).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.PAPER_A4)
+        setting(UiTags.PAPER_A4).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.paper == PaperSize.A4 }
+        // and each setting shows only once
+        assertEquals(1, onAllNodes(hasTestTag(UiTags.FRAME_FULL)).fetchSemanticsNodes().size)
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun wideLayoutCopiesThePicture() = runComposeUiTest {
+        val vm = launch(layout = AppLayout.WIDE)
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.ssPage(0))
+        onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
+        val copied = platform.sent.single()
+        assertEquals(FakePlatform.Kind.COPIED_IMAGE, copied.kind)
+        assertTrue(copied.png!!.isPng())
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun wideLayoutFitsThePictureWithoutScrollingAndPagesThroughLongText() = runComposeUiTest {
+        val vm = launch(layout = AppLayout.WIDE)
+        type(LONG_TOKI_PONA)
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona == LONG_TOKI_PONA }
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.ssPage(0))
+        setting(UiTags.FRAME_FULL).scrollToIfNeeded().performClick() // a whole sheet: tall, so it must shrink to fit
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.frame == SsFrame.FULL_PAGE }
+        waitForIdle()
+        val content = onNodeWithTag(UiTags.CONTENT_PANEL).fetchSemanticsNode().boundsInRoot
+        val page = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().boundsInRoot
+        assertTrue(page.top >= content.top && page.bottom <= content.bottom, "the page fits the panel's height: $page in $content")
+        assertTrue(page.left >= content.left && page.right <= content.right, "the page fits the panel's width")
+
+        // more than one page: one at a time, with page buttons
+        if (onAllNodes(hasTestTag(UiTags.PAGE_NEXT)).fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithTag(UiTags.PAGE_PREV).assertIsNotEnabled()
+            onNodeWithTag(UiTags.PAGE_NEXT).performClick()
+            awaitTag(UiTags.ssPage(1))
+            onNodeWithTag(UiTags.ssPage(0)).assertDoesNotExist()
+            onNodeWithTag(UiTags.PAGE_LABEL).assertTextContains("Page 2 of", substring = true)
+            onNodeWithTag(UiTags.PAGE_PREV).performClick()
+            awaitTag(UiTags.ssPage(0))
+        }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun pictureModeFitsThePictureAndFoldsTheRest() = runComposeUiTest {
+        val vm = launch()
+        // toki pona in, so the translation has a word-by-word gloss to unfold
+        type("mi olin e sina. sina jan pona mi.")
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.result?.gloss?.isNotBlank() == true }
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.PICTURE_MODE)
+        awaitTag(UiTags.ssPage(0))
+        // the settings are folded away until asked for
+        onNodeWithTag(UiTags.FRAME_FIT).assertDoesNotExist()
+        onNodeWithTag(UiTags.PAGE_SETTINGS_TOGGLE).performClick()
+        awaitTag(UiTags.FRAME_FIT)
+        onNodeWithTag(UiTags.INCLUDE_LATIN).assertExists()
+        onNodeWithTag(UiTags.PAGE_SETTINGS_TOGGLE).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.FRAME_FIT)).fetchSemanticsNodes().isEmpty() }
+        // the page sits wholly on screen, above Send
+        waitForIdle()
+        val root = onNodeWithTag(UiTags.PICTURE_MODE).fetchSemanticsNode().boundsInRoot
+        val page = onNodeWithTag(UiTags.ssPage(0)).fetchSemanticsNode().boundsInRoot
+        val send = onNodeWithTag(UiTags.SEND).fetchSemanticsNode().boundsInRoot
+        assertTrue(page.top >= root.top && page.bottom <= send.top, "the page is fully visible above Send: $page, Send $send")
+        // the translation unfolds and folds back
+        onNodeWithTag(UiTags.RESULT_TOGGLE).performClick()
+        awaitTag(UiTags.GLOSS_TOGGLE)
+        onNodeWithTag(UiTags.RESULT_TOGGLE).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.GLOSS_TOGGLE)).fetchSemanticsNodes().isEmpty() }
+        // back to Latin: the normal scrolling column
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.PICTURE_MODE)).fetchSemanticsNodes().isEmpty() }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun viewerShowsThePictureFullScreenWithZoomAndPages() = runComposeUiTest {
+        val vm = launch()
+        type(LONG_TOKI_PONA)
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.tokiPona == LONG_TOKI_PONA }
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.FRAME_FULL)
+        setting(UiTags.FRAME_FULL).performClick() // whole sheets, so a long text spans pages
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.frame == SsFrame.FULL_PAGE }
+        awaitTag(UiTags.VIEWER_OPEN)
+        onNodeWithTag(UiTags.VIEWER_OPEN).performClick()
+        awaitTag(UiTags.VIEWER)
+        awaitTag(UiTags.viewerPage(0))
+        val screen = onNodeWithTag(UiTags.VIEWER).fetchSemanticsNode().boundsInRoot
+        val page = onNodeWithTag(UiTags.viewerPage(0)).fetchSemanticsNode().boundsInRoot
+        assertTrue(page.top >= screen.top && page.bottom <= screen.bottom && page.right <= screen.right, "the page fits the screen")
+        assertTrue(page.height > screen.height * 0.5f, "and uses most of it")
+        // zoom in and back out
+        onNodeWithTag(UiTags.VIEWER_ZOOM_OUT).assertIsNotEnabled()
+        onNodeWithTag(UiTags.VIEWER_ZOOM_IN).performClick()
+        onNodeWithTag(UiTags.VIEWER_ZOOM_OUT).assertIsEnabled().performClick()
+        onNodeWithTag(UiTags.VIEWER_ZOOM_OUT).assertIsNotEnabled()
+        // pages, when there is more than one
+        if (onAllNodes(hasTestTag(UiTags.VIEWER_NEXT)).fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithTag(UiTags.VIEWER_NEXT).performClick()
+            awaitTag(UiTags.viewerPage(1))
+        }
+        onNodeWithTag(UiTags.VIEWER_CLOSE).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.VIEWER)).fetchSemanticsNodes().isEmpty() }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun everyColumnWidthPositionChangesTheColumnsAndResets() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.COLUMN_WIDTH)
+        setting(UiTags.COLUMN_WIDTH_VALUE).assertTextEquals("4 columns · 1.65 in") // Letter portrait default
+        onNodeWithTag(UiTags.COLUMN_WIDTH_RESET).assertDoesNotExist()
+        val choices = SsPageLayout.columnChoices(PaperSize.LETTER)
+        // each slider position gives a different number of columns
+        val seen = mutableSetOf<Int>()
+        for (position in 0..(choices.last - choices.first)) {
+            setting(UiTags.COLUMN_WIDTH).scrollToIfNeeded().performSemanticsAction(SemanticsActions.SetProgress) { it(position.toFloat()) }
+            waitForIdle()
+            seen += SsPageLayout.columnsFor(PaperSize.LETTER, SsPageLayout.targetColumnWidth(PaperSize.LETTER, vm.state.value.columnScale.toDouble()))
+        }
+        assertEquals(choices.toSet(), seen, "every position is a different column count")
+        assertTrue(platform.settings["ssColumnScale"] != null, "the width is saved")
+        onNodeWithTag(UiTags.COLUMN_WIDTH_RESET).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.columnScale == 1f }
+        onNodeWithTag(UiTags.COLUMN_WIDTH_VALUE).assertTextEquals("4 columns · 1.65 in")
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun lineThicknessSliderStepsSavesAndResets() = runComposeUiTest {
+        val vm = launch()
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitSetting(UiTags.STROKE_WIDTH)
+        setting(UiTags.STROKE_WIDTH_VALUE).assertTextEquals("100%")
+        onNodeWithTag(UiTags.STROKE_WIDTH_RESET).assertDoesNotExist()
+        setting(UiTags.STROKE_WIDTH).scrollToIfNeeded().performSemanticsAction(SemanticsActions.SetProgress) { it(0.52f) }
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.strokeScale == 0.5f } // snapped to a 10% step
+        onNodeWithTag(UiTags.STROKE_WIDTH_VALUE).assertTextEquals("50%")
+        setting(UiTags.STROKE_WIDTH).performSemanticsAction(SemanticsActions.SetProgress) { it(1.5f) }
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.strokeScale == 1.5f }
+        assertEquals("1.5", platform.settings["ssStrokeScale"])
+        assertEquals(1.5f, TranslatorViewModel(platform).state.value.strokeScale) // remembered on the next launch
+        // the picture sent is drawn with the thicker lines too
+        onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { platform.sent.isNotEmpty() && !vm.state.value.exporting }
+        onNodeWithTag(UiTags.STROKE_WIDTH_RESET).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.strokeScale == 1f }
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun narrowWritingControlUsesShortLabels() = runComposeUiTest {
+        val vm = TranslatorViewModel(platform)
+        var narrow by mutableStateOf(true)
+        setContent { Box(Modifier.width(if (narrow) 320.dp else 700.dp)) { App(vm, AppLayout.COMPACT) } }
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        awaitTag(UiTags.style(GlyphStyle.SITELEN_PONA))
+        // narrow: "pona" and "sitelen" instead of two cut-off "sitelen…"; Latin keeps its name
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_PONA)).assertTextEquals("Pona")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).assertTextEquals("Sitelen")
+        onNodeWithTag(UiTags.style(GlyphStyle.LATIN)).assertTextEquals("Latin")
+        for (style in GlyphStyle.entries) onNodeWithTag(UiTags.style(style)).assertContentDescriptionContains(style.label)
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_PONA)).performClick()
+        waitUntil(timeoutMillis = timeoutMs) { vm.state.value.glyphStyle == GlyphStyle.SITELEN_PONA }
+        // wide enough: the full names come back
+        narrow = false
+        waitUntil(timeoutMillis = timeoutMs) {
+            onAllNodes(hasTestTag(UiTags.style(GlyphStyle.SITELEN_PONA)) and hasText("Sitelen Pona")).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).assertTextEquals("Sitelen Sitelen")
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun titleCaseCapitalizesWordsButNotJoiningWords() {
+        assertEquals("Sitelen Pona", titleCase("sitelen pona"))
+        assertEquals("Fit to Message", titleCase("Fit to message"))
+        assertEquals("To the End", titleCase("to the end")) // the first word is always capitalized
+        assertEquals("A4", titleCase("A4"))
+    }
+
+    @Test
+    fun withoutAShareSheetOnlyCopyIsOffered() = runComposeUiTest {
+        val desktopLike = FakePlatform(canShare = false)
+        val vm = launch(platform = desktopLike)
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.COPY)
+        onNodeWithTag(UiTags.SEND).assertDoesNotExist() // Send would only repeat Copy
+        onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeoutMs) { desktopLike.sent.isNotEmpty() && !vm.state.value.exporting }
+        assertEquals(FakePlatform.Kind.COPIED_IMAGE, desktopLike.sent.single().kind)
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun withAShareSheetSendIsOffered() = runComposeUiTest {
+        launch(platform = FakePlatform(canShare = true))
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        awaitTag(UiTags.SEND)
+        onNodeWithTag(UiTags.COPY).assertExists()
         waitForIdle() // let any running animation or layout finish before the test ends
     }
 }

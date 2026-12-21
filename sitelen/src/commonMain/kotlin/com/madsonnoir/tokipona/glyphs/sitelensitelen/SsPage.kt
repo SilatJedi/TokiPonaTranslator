@@ -1,6 +1,8 @@
 package com.madsonnoir.tokipona.glyphs.sitelensitelen
 
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Standard printer paper and its orientation; sizes in inches as the page is read. */
 enum class PaperSize(val widthIn: Double, val heightIn: Double, val landscape: Boolean = false) {
@@ -59,20 +61,54 @@ data class SsPage(val paper: PaperSize, val placements: List<PagePlacement>)
  * A line break in the text is a hard break: the next paragraph always starts at the top of a new column.
  */
 object SsPageLayout {
-    /** Blank border around the page, inches. */
+    /** Blank border on every side of the page, inches: the same on every sheet and orientation, never scaled. */
     const val MARGIN_IN = 0.5
     /** Space between columns, inches. */
     const val GUTTER_IN = 0.3
     /** Space between sentences in a column, inches. */
     const val SENTENCE_GAP_IN = 0.15
-    /** Columns per page. */
+    /** Columns on a portrait sheet at the default column width; that width is kept when the sheet turns. */
     const val COLUMNS = 4
+    /** Narrowest column-width setting accepted, as a share of the default width (room for [EXTRA_THIN_COLUMNS]). */
+    const val MIN_COLUMN_SCALE = 0.35
+    /** The share of the default width where the thin end of the column choices starts, before [EXTRA_THIN_COLUMNS]. */
+    const val THIN_COLUMN_SCALE = 0.6
+    /** Extra column counts offered past [THIN_COLUMN_SCALE] at the thin end. */
+    const val EXTRA_THIN_COLUMNS = 2
+    /** Widest column-width setting, as a share of the default width. */
+    const val MAX_COLUMN_SCALE = 1.6
     /** Space between a drawing and its caption, inches. */
     const val CAPTION_GAP_IN = 0.01
 
-    /** Width of one column on [paper], inches. */
+    /** Width of one column when [paper]'s width is split into [columns], inches. */
     fun columnWidth(paper: PaperSize, columns: Int = COLUMNS): Double =
         (paper.widthIn - 2 * MARGIN_IN - (columns - 1) * GUTTER_IN) / columns
+
+    /**
+     * The column width for [paper] at [scale]: the sheet's portrait column width (the original default, the same
+     * in landscape) times [scale], kept between the narrowest setting and the page's usable width.
+     */
+    fun targetColumnWidth(paper: PaperSize, scale: Double = 1.0): Double {
+        val usable = paper.widthIn - 2 * MARGIN_IN
+        return (columnWidth(paper.sheet) * scale.coerceIn(MIN_COLUMN_SCALE, MAX_COLUMN_SCALE)).coerceAtMost(usable)
+    }
+
+    /**
+     * The column counts the width setting can give on [paper], fewest (widest) first: from the widest setting to
+     * [EXTRA_THIN_COLUMNS] past the count at [THIN_COLUMN_SCALE].
+     */
+    fun columnChoices(paper: PaperSize): IntRange =
+        columnsFor(paper, targetColumnWidth(paper, MAX_COLUMN_SCALE))..
+            (columnsFor(paper, targetColumnWidth(paper, THIN_COLUMN_SCALE)) + EXTRA_THIN_COLUMNS)
+
+    /** The column-width setting that gives exactly [columns] on [paper] (their width over the sheet's default width). */
+    fun scaleFor(paper: PaperSize, columns: Int): Double = columnWidth(paper, columns) / columnWidth(paper.sheet)
+
+    /** How many columns fill [paper]'s width (inside the margins) best at about [colW] each: the nearest count, at least one. */
+    fun columnsFor(paper: PaperSize, colW: Double): Int {
+        val usable = paper.widthIn - 2 * MARGIN_IN
+        return max(1, ((usable + GUTTER_IN) / (colW + GUTTER_IN)).roundToInt())
+    }
 
     /**
      * Flows plain drawings (one list per paragraph) onto pages; [layoutSentences] does the same with captions and tap info.
@@ -80,20 +116,25 @@ object SsPageLayout {
     fun layout(
         paragraphs: List<List<SsPicture>>,
         paper: PaperSize = PaperSize.LETTER,
-        columns: Int = COLUMNS,
-    ): List<SsPage> = layoutSentences(paragraphs.map { p -> p.map { SsSentencePic(it, -1 to -1, 0, 1) } }, paper, columns)
+        columnScale: Double = 1.0,
+    ): List<SsPage> = layoutSentences(paragraphs.map { p -> p.map { SsSentencePic(it, -1 to -1, 0, 1) } }, paper, columnScale)
 
     /**
      * [paragraphs]: one list of sentence pictures per line of text.
+     * [columnScale]: the column width as a share of the sheet's default (portrait) column width. It sets how many
+     * columns go across; they then fill the page exactly inside its [MARGIN_IN] margins, so every sheet and
+     * orientation has the same margins, and a landscape sheet gets more columns rather than wider ones.
      * [captionHeight]: height in inches of the caption for a sentence set in a column this wide (0 = none).
      */
     fun layoutSentences(
         paragraphs: List<List<SsSentencePic>>,
         paper: PaperSize = PaperSize.LETTER,
-        columns: Int = COLUMNS,
+        columnScale: Double = 1.0,
         captionHeight: (SsSentencePic, Double) -> Double = { _, _ -> 0.0 },
     ): List<SsPage> {
-        val colW = columnWidth(paper, columns)
+        val columns = columnsFor(paper, targetColumnWidth(paper, columnScale))
+        val colW = columnWidth(paper, columns) // the columns share the width inside the margins exactly
+        val left = MARGIN_IN
         val colH = paper.heightIn - 2 * MARGIN_IN
         val pages = mutableListOf<SsPage>()
         var current = mutableListOf<PagePlacement>()
@@ -123,7 +164,7 @@ object SsPageLayout {
                 val needed = if (y > 0.0) SENTENCE_GAP_IN + total else total
                 if (y > 0.0 && y + needed > colH) nextColumn()
                 val top = if (y > 0.0) y + SENTENCE_GAP_IN else 0.0
-                val colX = MARGIN_IN + col * (colW + GUTTER_IN)
+                val colX = left + col * (colW + GUTTER_IN)
                 val x = colX + (colW - w) / 2
                 current += PagePlacement(
                     pic, x, MARGIN_IN + top, w, h, sp.key, sp.variant, sp.variantCount,

@@ -37,6 +37,11 @@ internal fun jsShareImage(bytes: JsAny, name: String, text: String): Boolean = j
         " navigator.share({ files: [f], text: text }).catch(function (e) { console.log(e); }); return true;" +
         " } catch (e) { return false; } })()"
 )
+/** Whether the browser can share a PNG file through its share sheet (mostly mobile browsers). */
+internal fun jsCanShareFiles(): Boolean = js(
+    "(function () { try { var f = new File([new Uint8Array(1)], 'a.png', { type: 'image/png' });" +
+        " return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } })()"
+)
 /** A value from localStorage, or null if missing. */
 internal fun jsGetItem(key: String): String? = js("window.localStorage.getItem(key)")
 /** Saves a value to localStorage. */

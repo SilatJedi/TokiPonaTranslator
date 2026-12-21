@@ -1,6 +1,16 @@
 package com.madsonnoir.tokipona
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import com.madsonnoir.tokipona.glyphs.PageOptions
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +90,7 @@ import com.madsonnoir.tokipona.glyphs.SitelenSitelen
 import com.madsonnoir.tokipona.glyphs.SsCaptions
 import com.madsonnoir.tokipona.glyphs.rememberSitelenPonaFont
 import com.madsonnoir.tokipona.glyphs.ssLayout
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
 
 /** The app's dark color scheme: soft violet and sky accents on a deep plum background. */
 private val DarkScheme = darkColorScheme(
@@ -113,16 +124,33 @@ private val LightScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE8DFE8),
 )
 
+/** Title case for segmented-button labels: each word capitalized except short joining words ("Fit to Message"). */
+internal fun titleCase(text: String): String = text.split(' ').mapIndexed { i, w ->
+    if (i > 0 && w in TITLE_CASE_SMALL_WORDS) w else w.replaceFirstChar { it.uppercaseChar() }
+}.joinToString(" ")
+
+/** Words left in lowercase by [titleCase] unless they come first. */
+private val TITLE_CASE_SMALL_WORDS = setOf("a", "an", "and", "of", "or", "the", "to")
+
+/** Below this width the Writing control shows short labels ("pona", "sitelen") instead of cut-off names. */
+private val COMPACT_WRITING_WIDTH = 380.dp
+
+/** Width of the wide layout's tools panel. */
+private val WIDE_TOOLS_WIDTH = 340.dp
+
 /** Widest the content grows on desktop and web, so lines stay readable. */
 private val MAX_CONTENT_WIDTH = 720.dp
 
 /** Phrases offered on the empty screen, so a first-time user can see the app work with one tap. */
 private val EXAMPLES = listOf("I love you.", "Good morning, my friend!", "mi olin e sina.", "sina pona mute.")
 
-/** The translator screen. All state and work live in [TranslatorViewModel]; this only draws it. */
+/**
+ * The translator screen. All state and work live in [TranslatorViewModel]; this only draws it. [layout] forces
+ * an arrangement (tests); null picks one from the window size with [chooseLayout].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }) {
+fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }, layout: AppLayout? = null) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
         val s by vm.state.collectAsState()
         val font = rememberSitelenPonaFont()
@@ -146,26 +174,129 @@ fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }) {
                 CenterAlignedTopAppBar(title = { Text("Toki Pona Translator", fontWeight = FontWeight.SemiBold) })
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-                Column(
-                    Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    LanguageBar(s.effective, vm::onSwapDirection)
-                    InputCard(s, vm::onInputChange)
-
-                    if (s.input.isBlank()) Examples(vm::onInputChange)
-
-                    s.result?.let { ResultCard(s, it) }
-
-                    if (s.tokiPona.isNotBlank()) {
-                        GlyphCard(s, vm, font, captions)
-                        Actions(s, vm)
+            val tablet = remember { isTabletDevice() }
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                val chosen = layout ?: chooseLayout(maxWidth.value, maxHeight.value, tablet)
+                Box(Modifier.fillMaxSize().testTag(UiTags.layoutRoot(chosen))) {
+                    when (chosen) {
+                        AppLayout.COMPACT -> CompactLayout(s, vm, font, captions)
+                        AppLayout.WIDE -> WideLayout(s, vm, font, captions)
                     }
-                    Spacer(Modifier.size(8.dp))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Phones and narrow windows: everything in one centered, scrolling column. While a sitelen sitelen picture is
+ * showing it switches to [CompactPictureLayout], so the picture is seen whole.
+ */
+@Composable
+private fun CompactLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
+    if (s.tokiPona.isNotBlank() && s.glyphStyle == GlyphStyle.SITELEN_SITELEN) {
+        CompactPictureLayout(s, vm, font, captions)
+        return
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            LanguageBar(s.effective, vm::onSwapDirection)
+            InputCard(s, vm::onInputChange)
+
+            if (s.input.isBlank()) Examples(vm::onInputChange)
+
+            s.result?.let { ResultCard(s, it) }
+
+            if (s.tokiPona.isNotBlank()) {
+                GlyphCard(s, vm, font, captions)
+                Actions(s, vm)
+            }
+            Spacer(Modifier.size(8.dp))
+        }
+    }
+}
+
+/**
+ * The compact layout while a sitelen sitelen picture is showing: nothing scrolls, and the picture fills what's
+ * left. The text box shrinks to one line (it grows while you type), the translation folds to one line, and the
+ * page settings sit behind a button.
+ */
+@Composable
+private fun CompactPictureLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
+    Box(Modifier.fillMaxSize().testTag(UiTags.PICTURE_MODE), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LanguageBar(s.effective, vm::onSwapDirection)
+            InputCard(s, vm::onInputChange, minLines = 1, collapsible = true)
+            s.result?.let { ResultCard(s, it, foldable = true) }
+            GlyphCard(s, vm, font, captions, controls = true, fit = true, settingsFolded = true, modifier = Modifier.weight(1f))
+            Actions(s, vm, compact = true)
+        }
+    }
+}
+
+/**
+ * Tablets and big landscape windows: the language bar and text box across the top; below, a tools panel on the
+ * left (writing, page settings, send and copy) and the translation and pictures filling the rest.
+ */
+@Composable
+private fun WideLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        LanguageBar(s.effective, vm::onSwapDirection)
+        InputCard(s, vm::onInputChange, minLines = 3)
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            // tools
+            Column(
+                Modifier.width(WIDE_TOOLS_WIDTH).fillMaxHeight().testTag(UiTags.TOOLS_PANEL)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (s.input.isBlank()) Examples(vm::onInputChange)
+                if (s.tokiPona.isNotBlank()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                        Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            WritingSelector(s, vm)
+                            if (s.glyphStyle == GlyphStyle.SITELEN_SITELEN && s.ssDoc != null) {
+                                PageOptions(s.frame, vm::onFrameChange, s.paper, vm::onPaperChange, captions, vm::onCaptionsChange, s.columnScale, vm::onColumnScaleChange, s.strokeScale, vm::onStrokeScaleChange)
+                            }
+                        }
+                    }
+                    Actions(s, vm)
+                }
+                Spacer(Modifier.size(8.dp))
+            }
+            // translation and pictures. A sitelen sitelen picture is fitted into the space left under the
+            // translation, so it is always seen whole; the text views (Latin, sitelen pona) scroll if long.
+            val fitPicture = s.tokiPona.isNotBlank() && s.glyphStyle == GlyphStyle.SITELEN_SITELEN
+            Column(
+                Modifier.weight(1f).fillMaxHeight().testTag(UiTags.CONTENT_PANEL)
+                    .then(if (fitPicture) Modifier else Modifier.verticalScroll(rememberScrollState())),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                s.result?.let { ResultCard(s, it) }
+                if (fitPicture) {
+                    GlyphCard(s, vm, font, captions, controls = false, fit = true, modifier = Modifier.weight(1f))
+                } else if (s.tokiPona.isNotBlank()) {
+                    GlyphCard(s, vm, font, captions, controls = false)
+                } else if (s.result == null) {
+                    Text(
+                        "Your translation and glyphs will appear here.",
+                        Modifier.padding(top = 24.dp).fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!fitPicture) Spacer(Modifier.size(8.dp))
             }
         }
     }
@@ -191,15 +322,21 @@ private fun LanguageBar(direction: Direction, onSwap: () -> Unit) {
     }
 }
 
-/** The text box in a card, with a clear button and any notes about how the text was read. */
+/**
+ * The text box in a card, with a clear button and any notes about how the text was read. [collapsible] keeps it to
+ * one line until it has focus (picture mode).
+ */
 @Composable
-private fun InputCard(s: UiState, onInputChange: (String) -> Unit) {
+private fun InputCard(s: UiState, onInputChange: (String) -> Unit, minLines: Int = 4, collapsible: Boolean = false) {
+    // A collapsible box is one line until it has focus, then grows so the text can be read while editing.
+    var focused by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         TextField(
             value = s.input,
             onValueChange = onInputChange,
-            modifier = Modifier.fillMaxWidth().testTag(UiTags.INPUT),
-            minLines = 4,
+            modifier = Modifier.fillMaxWidth().testTag(UiTags.INPUT).onFocusChanged { focused = it.isFocused },
+            minLines = if (collapsible && focused) 3 else minLines,
+            maxLines = if (collapsible && !focused) 1 else Int.MAX_VALUE,
             textStyle = MaterialTheme.typography.titleMedium,
             placeholder = {
                 Text(if (s.effective == Direction.EN_TO_TP) "Type English" else "Type or paste toki pona (Latin or glyphs)")
@@ -257,16 +394,47 @@ private fun Examples(onPick: (String) -> Unit) {
     }
 }
 
-/** The translation, with the word-by-word gloss folded away and unknown words flagged. */
+/**
+ * The translation, with the word-by-word gloss folded away and unknown words flagged. [foldable] (picture mode)
+ * shows it as one line until tapped.
+ */
 @Composable
-private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translation) {
+private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translation, foldable: Boolean = false) {
     var showGloss by rememberSaveable { mutableStateOf(false) }
+    var folded by rememberSaveable { mutableStateOf(true) }
     Card(
         Modifier.animateContentSize(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
+        if (foldable && folded) {
+            // one line: the language, the translation cut short, and a button to unfold it
+            Row(
+                Modifier.fillMaxWidth().clickable { folded = false }.testTag(UiTags.RESULT_TOGGLE)
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(s.effective.to, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(
+                    result.output, Modifier.weight(1f).testTag(UiTags.OUTPUT), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Icon(Icons.Default.ExpandMore, contentDescription = "Show the whole translation", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            return@Card
+        }
         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(s.effective.to, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    s.effective.to, Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                if (foldable) {
+                    IconButton(onClick = { folded = true }, modifier = Modifier.size(32.dp).testTag(UiTags.RESULT_TOGGLE)) {
+                        Icon(Icons.Default.ExpandLess, contentDescription = "Fold the translation", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+            }
             Text(
                 result.output, Modifier.testTag(UiTags.OUTPUT),
                 style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -293,14 +461,72 @@ private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translat
     }
 }
 
-/** How the toki pona is written (segmented control) and the writing itself, with its options. */
+/**
+ * The toki pona in the chosen writing. With [controls] (compact layout) the card also holds the writing selector
+ * and page settings; the wide layout shows those in its tools panel instead. With [fit] the card fills
+ * [modifier]'s height and the sitelen sitelen picture is scaled to fit inside it; [settingsFolded] puts the page
+ * settings and Latin switch behind a "Page settings" button (picture mode).
+ */
+@Composable
+private fun GlyphCard(
+    s: UiState,
+    vm: TranslatorViewModel,
+    font: FontFamily?,
+    captions: SsCaptions,
+    controls: Boolean = true,
+    fit: Boolean = false,
+    settingsFolded: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(
+            Modifier.padding(16.dp).fillMaxWidth().then(if (fit) Modifier.fillMaxHeight() else Modifier),
+            verticalArrangement = Arrangement.spacedBy(if (settingsFolded) 8.dp else 16.dp),
+        ) {
+            if (controls) WritingSelector(s, vm)
+            if (settingsFolded) {
+                // picture mode: page settings and the Latin switch behind a button, so the picture gets the room
+                TextButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.testTag(UiTags.PAGE_SETTINGS_TOGGLE)) {
+                    Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (settingsOpen) "Hide page settings" else "Page settings")
+                    Icon(if (settingsOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                }
+                if (settingsOpen && s.ssDoc != null) Column(
+                    // the open settings share the card with the picture and scroll within their part, so the
+                    // picture and its header (full-screen button) always stay on screen
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    PageOptions(s.frame, vm::onFrameChange, s.paper, vm::onPaperChange, captions, vm::onCaptionsChange, s.columnScale, vm::onColumnScaleChange, s.strokeScale, vm::onStrokeScaleChange)
+                    IncludeLatinSwitch(s, vm)
+                }
+            }
+            GlyphText(
+                s.tokiPona, s.glyphStyle, font, s.ssGlyphs, s.ssDoc, vm.ssChoices,
+                s.frame, vm::onFrameChange, captions, vm::onCaptionsChange,
+                s.paper, vm::onPaperChange, ssShowOptions = controls && !settingsFolded, ssFitToSpace = fit,
+                ssColumnScale = s.columnScale, onSsColumnScaleChange = vm::onColumnScaleChange,
+                ssStrokeScale = s.strokeScale, onSsStrokeScaleChange = vm::onStrokeScaleChange,
+                modifier = if (fit) Modifier.weight(1f) else Modifier,
+            )
+        }
+    }
+}
+
+/**
+ * "Writing" and the Latin / sitelen pona / sitelen sitelen segmented control. When it is too narrow for the
+ * names (both would read "sitelen…"), the two scripts use the word that tells them apart: "pona" and "sitelen".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GlyphCard(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Writing", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val styles = GlyphStyle.entries
+private fun WritingSelector(s: UiState, vm: TranslatorViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Writing", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val styles = GlyphStyle.entries
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < COMPACT_WRITING_WIDTH
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 styles.forEachIndexed { i, style ->
                     SegmentedButton(
@@ -308,67 +534,89 @@ private fun GlyphCard(s: UiState, vm: TranslatorViewModel, font: FontFamily?, ca
                         onClick = { vm.onGlyphStyleChange(style) },
                         shape = SegmentedButtonDefaults.itemShape(i, styles.size),
                         enabled = style.available,
-                        modifier = Modifier.testTag(UiTags.style(style)),
-                        label = { Text(style.label, maxLines = 1) },
+                        modifier = Modifier.testTag(UiTags.style(style)).semantics { contentDescription = style.label },
+                        label = { Text(titleCase(if (compact) style.shortLabel else style.label), maxLines = 1) },
                     )
                 }
             }
-            GlyphText(
-                s.tokiPona, s.glyphStyle, font, s.ssGlyphs, s.ssDoc, vm.ssChoices,
-                s.frame, vm::onFrameChange, captions, vm::onCaptionsChange,
-                s.paper, vm::onPaperChange,
-            )
         }
     }
 }
 
-/** Send and Copy, the Latin-text switch, the result of the last send or copy, and how glyphs travel. */
+/**
+ * Send and Copy, the Latin-text switch, the result of the last send or copy, and how glyphs travel. [compact]
+ * (picture mode) keeps just the buttons and status; the switch is in the page settings there.
+ */
 @Composable
-private fun Actions(s: UiState, vm: TranslatorViewModel) {
+private fun Actions(s: UiState, vm: TranslatorViewModel, compact: Boolean = false) {
     val glyphs = s.glyphStyle != GlyphStyle.LATIN
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = { vm.requestExport(copy = false) },
-                enabled = !s.exporting,
-                modifier = Modifier.weight(1f).testTag(UiTags.SEND),
-            ) {
-                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(if (glyphs) "Send picture" else "Send text")
-            }
-            OutlinedButton(
-                onClick = { vm.requestExport(copy = true) },
-                enabled = !s.exporting,
-                modifier = Modifier.weight(1f).testTag(UiTags.COPY),
-            ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text("Copy")
+            // Send only where there's a share sheet; elsewhere it would just repeat Copy, which then takes the row
+            if (vm.canShare) {
+                Button(
+                    onClick = { vm.requestExport(copy = false) },
+                    enabled = !s.exporting,
+                    modifier = Modifier.weight(1f).testTag(UiTags.SEND),
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (glyphs) "Send picture" else "Send text")
+                }
+                OutlinedButton(
+                    onClick = { vm.requestExport(copy = true) },
+                    enabled = !s.exporting,
+                    modifier = Modifier.weight(1f).testTag(UiTags.COPY),
+                ) { CopyLabel() }
+            } else {
+                Button(
+                    onClick = { vm.requestExport(copy = true) },
+                    enabled = !s.exporting,
+                    modifier = Modifier.weight(1f).testTag(UiTags.COPY),
+                ) { CopyLabel() }
             }
         }
         if (s.status.isNotBlank()) {
             Note(Icons.Default.CheckCircle, s.status, UiTags.STATUS, color = MaterialTheme.colorScheme.primary)
         }
-        if (glyphs) {
+        if (glyphs && !compact) {
             HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Include Latin toki pona", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Adds the letters under the glyphs",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = s.includeLatin, onCheckedChange = vm::onIncludeLatinChange, modifier = Modifier.testTag(UiTags.INCLUDE_LATIN))
-            }
+            IncludeLatinSwitch(s, vm)
             Note(
                 Icons.Outlined.Info,
-                "Glyphs are sent as a picture, with the sitelen pona text as its caption. " +
-                    "Paste the caption into this app to read and translate it.",
+                if (vm.canShare) {
+                    "Glyphs are sent as a picture, with the sitelen pona text as its caption. " +
+                        "Paste the caption into this app to read and translate it."
+                } else {
+                    "Glyphs are copied as a picture, with the sitelen pona text alongside where the app accepts it. " +
+                        "Paste that text into this app to read and translate it."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** The Copy button's icon and text. */
+@Composable
+private fun CopyLabel() {
+    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.size(8.dp))
+    Text("Copy")
+}
+
+/** The "Include Latin toki pona" switch with its description. */
+@Composable
+private fun IncludeLatinSwitch(s: UiState, vm: TranslatorViewModel) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Include Latin toki pona", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Adds the letters under the glyphs",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = s.includeLatin, onCheckedChange = vm::onIncludeLatinChange, modifier = Modifier.testTag(UiTags.INCLUDE_LATIN))
     }
 }
 
@@ -390,8 +638,8 @@ private fun pictureBuilder(
     return when {
         s.glyphStyle == GlyphStyle.SITELEN_SITELEN && glyphs != null -> {
             {
-                val pages = ssLayout((doc ?: glyphs.document(tokiPona)).paragraphs(choices), s.paper, captions)
-                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, s.frame, captions)) }
+                val pages = ssLayout((doc ?: glyphs.document(tokiPona)).paragraphs(choices), s.paper, captions, s.columnScale)
+                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, s.frame, captions, RenderConfig.DEFAULT.withStrokeScale(s.strokeScale.toDouble()))) }
             }
         }
         s.glyphStyle == GlyphStyle.SITELEN_PONA && font != null -> {
@@ -427,9 +675,9 @@ object UiTags {
     const val COPY = "copy"
     /** The status line after sending or copying. */
     const val STATUS = "status"
-    /** The "Fit to message" chip. */
+    /** The "Fit to Message" button. */
     const val FRAME_FIT = "frameFit"
-    /** The "Full page" chip. */
+    /** The "Full Page" button. */
     const val FRAME_FULL = "frameFull"
     /** The "Letter" paper chip. */
     const val PAPER_LETTER = "paperLetter"
@@ -447,6 +695,52 @@ object UiTags {
     const val CAPTION_ENGLISH = "captionEnglish"
     /** The chip that picks [style]. */
     fun style(style: GlyphStyle) = "style_${style.name}"
+    /** The wide layout's tools panel (writing, page settings, send and copy). */
+    const val TOOLS_PANEL = "toolsPanel"
+    /** The column-width slider in the page settings. */
+    const val COLUMN_WIDTH = "columnWidth"
+    /** The column count and width shown above the slider. */
+    const val COLUMN_WIDTH_VALUE = "columnWidthValue"
+    /** The button that puts the column width back to the default. */
+    const val COLUMN_WIDTH_RESET = "columnWidthReset"
+    /** The line-thickness slider in the page settings. */
+    const val STROKE_WIDTH = "strokeWidth"
+    /** The line thickness as a percentage of the default. */
+    const val STROKE_WIDTH_VALUE = "strokeWidthValue"
+    /** The button that puts the line thickness back to the default. */
+    const val STROKE_WIDTH_RESET = "strokeWidthReset"
+    /** The compact layout's picture mode (sitelen sitelen showing, nothing scrolls). */
+    const val PICTURE_MODE = "pictureMode"
+    /** Picture mode's fold/unfold button (or row) for the translation. */
+    const val RESULT_TOGGLE = "resultToggle"
+    /** Picture mode's "Page settings" button. */
+    const val PAGE_SETTINGS_TOGGLE = "pageSettingsToggle"
+    /** The button that opens the full-screen picture viewer. */
+    const val VIEWER_OPEN = "viewerOpen"
+    /** The full-screen picture viewer. */
+    const val VIEWER = "viewer"
+    /** The viewer's close button. */
+    const val VIEWER_CLOSE = "viewerClose"
+    /** The viewer's zoom-in button. */
+    const val VIEWER_ZOOM_IN = "viewerZoomIn"
+    /** The viewer's zoom-out button. */
+    const val VIEWER_ZOOM_OUT = "viewerZoomOut"
+    /** The viewer's previous-page button. */
+    const val VIEWER_PREV = "viewerPrev"
+    /** The viewer's next-page button. */
+    const val VIEWER_NEXT = "viewerNext"
+    /** Page [index] in the full-screen viewer. */
+    fun viewerPage(index: Int) = "viewerPage$index"
+    /** The previous-page button when pages are shown one at a time. */
+    const val PAGE_PREV = "pagePrev"
+    /** The next-page button when pages are shown one at a time. */
+    const val PAGE_NEXT = "pageNext"
+    /** "Page n of m" when pages are shown one at a time. */
+    const val PAGE_LABEL = "pageLabel"
+    /** The wide layout's translation and pictures panel. */
+    const val CONTENT_PANEL = "contentPanel"
+    /** The root of the screen in [layout], so tests can see which arrangement is showing. */
+    fun layoutRoot(layout: AppLayout) = "layout_${layout.name}"
     /** The layout picker dialog for a sitelen sitelen sentence. */
     const val LAYOUT_PICKER = "layoutPicker"
     /** The picker's Cancel button. */

@@ -63,3 +63,8 @@ actual fun copyText(text: String): String {
 
 actual fun loadSetting(key: String): String? = platform.Foundation.NSUserDefaults.standardUserDefaults.stringForKey(key)
 actual fun saveSetting(key: String, value: String) { platform.Foundation.NSUserDefaults.standardUserDefaults.setObject(value, key) }
+
+actual fun isTabletDevice(): Boolean =
+    platform.UIKit.UIDevice.currentDevice.userInterfaceIdiom == platform.UIKit.UIUserInterfaceIdiomPad
+
+actual fun canShareNatively(): Boolean = true

@@ -1,6 +1,32 @@
 package com.madsonnoir.tokipona.glyphs
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,6 +42,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -137,6 +164,7 @@ object SitelenSitelen {
     ) {
         drawRect(background)
         val k = min(size.width / pic.viewW, size.height / pic.viewH)
+        if (!(k > 0.0) || !k.isFinite()) return // nothing to draw into
         val fit = Affine(k, k, (size.width - pic.viewW * k) / 2 - pic.viewX * k, -pic.viewY * k)
         // the original renderer uses a fixed (non-scaling) stroke; keep it proportional to the picture width.
         // Doubled from upstream's 1/200 so the lines read like inked art and hold up at small sizes.
@@ -201,6 +229,7 @@ object SitelenSitelen {
     ) {
         drawRect(Color.White)
         val k = min(size.width / view.w, size.height / view.h).toFloat()
+        if (!(k > 0f) || !k.isFinite()) return // no room to draw (a window squeezed to nothing): leave it blank
         for (p in page.placements) {
             val l = ((p.x - view.x) * k).toFloat(); val t = ((p.y - view.y) * k).toFloat()
             val r = size.width - l - (p.w * k).toFloat(); val b = size.height - t - (p.h * k).toFloat()
@@ -250,21 +279,26 @@ fun rememberSsPages(
     choices: Map<Pair<Int, Int>, Int>,
     paper: PaperSize = PaperSize.LETTER,
     captions: SsCaptions? = null,
+    columnScale: Float = 1f,
 ): List<SsPage> {
     val snapshot = choices.toMap()
     val paras by produceState<List<List<SsSentencePic>>>(emptyList(), doc, snapshot) {
         value = if (doc == null) emptyList() else withContext(Dispatchers.Default) { doc.paragraphs(snapshot) }
     }
-    return remember(paras, paper, captions) { ssLayout(paras, paper, captions) }
+    return remember(paras, paper, captions, columnScale) { ssLayout(paras, paper, captions, columnScale) }
 }
 
-/** Flows sentence drawings onto pages, leaving room under each for its [captions]. */
-fun ssLayout(paras: List<List<SsSentencePic>>, paper: PaperSize, captions: SsCaptions?): List<SsPage> =
-    SsPageLayout.layoutSentences(paras, paper) { sp, colW -> if (captions?.enabled == true) captions.height(sp, colW) else 0.0 }
+/** Flows sentence drawings onto pages in columns [columnScale] times the default width, leaving room for [captions]. */
+fun ssLayout(paras: List<List<SsSentencePic>>, paper: PaperSize, captions: SsCaptions?, columnScale: Float = 1f): List<SsPage> =
+    SsPageLayout.layoutSentences(paras, paper, columnScale.toDouble()) { sp, colW ->
+        if (captions?.enabled == true) captions.height(sp, colW) else 0.0
+    }
 
 /**
- * The sitelen sitelen pages. Tap a sentence to switch it to its next layout variant; [choices] holds the
- * picks (shared with the send/copy button so the picture you send is the one you see).
+ * The sitelen sitelen pages, with their page settings unless [showOptions] is false (the wide layout shows them
+ * in its tools panel). Tap a sentence to choose another layout from a grid; [choices] holds the picks (shared
+ * with the send/copy button so the picture you send is the one you see). With [fitToSpace] (the wide layout,
+ * whose [modifier] gives a bounded height) one page shows at a time, scaled to fit entirely, with page buttons.
  */
 // The state vars set in click handlers are read on recomposition, which the IDE inspection can't see.
 @Suppress("AssignedValueIsNeverRead")
@@ -281,72 +315,113 @@ fun SitelenSitelenView(
     modifier: Modifier = Modifier,
     paper: PaperSize = PaperSize.LETTER,
     onPaperChange: (PaperSize) -> Unit = {},
+    showOptions: Boolean = true,
+    fitToSpace: Boolean = false,
+    columnScale: Float = 1f,
+    onColumnScaleChange: (Float) -> Unit = {},
+    strokeScale: Float = 1f,
+    onStrokeScaleChange: (Float) -> Unit = {},
 ) {
-    val pages = rememberSsPages(doc, choices, paper, captions)
-    // The sentence whose layouts are being chosen from, or null when the picker is closed.
-    var picking by remember(doc) { mutableStateOf<Pair<Int, Int>?>(null) }
-    val pickingKey = picking
-    if (doc != null && glyphs != null && pickingKey != null) {
-        LayoutPicker(
-            doc, glyphs, pickingKey,
-            selected = choices[pickingKey] ?: 0,
-            onPick = { v -> if (v == 0) choices.remove(pickingKey) else choices[pickingKey] = v; picking = null },
-            onDismiss = { picking = null },
-        )
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        when {
-            glyphs == null -> Text("Loading sitelen sitelen glyphs…", style = MaterialTheme.typography.bodySmall)
-            doc == null || pages.isEmpty() -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
-            else -> {
-                PageOptions(frame, onFrameChange, paper, onPaperChange, captions, onCaptionsChange)
-                if (pages.any { p -> p.placements.any { it.variantCount > 1 } }) {
+    val drawConfig = remember(strokeScale) { RenderConfig.DEFAULT.withStrokeScale(strokeScale.toDouble()) }
+    CompositionLocalProvider(LocalDrawConfig provides drawConfig) {
+        val pages = rememberSsPages(doc, choices, paper, captions, columnScale)
+        // The page shown when pages are shown one at a time (fitToSpace), and the viewer's starting page when open.
+        var shown by remember(pages.size) { mutableIntStateOf(0) }
+        var viewing by remember(doc) { mutableStateOf<Int?>(null) }
+        val viewingStart = viewing
+        // The sentence whose layouts are being chosen from, or null when the picker is closed.
+        var picking by remember(doc) { mutableStateOf<Pair<Int, Int>?>(null) }
+        val pickingKey = picking
+        if (doc != null && glyphs != null && pickingKey != null) {
+            LayoutPicker(
+                doc, glyphs, pickingKey,
+                selected = choices[pickingKey] ?: 0,
+                onPick = { v -> if (v == 0) choices.remove(pickingKey) else choices[pickingKey] = v; picking = null },
+                onDismiss = { picking = null },
+            )
+        }
+        if (glyphs != null && viewingStart != null && pages.isNotEmpty()) {
+            PictureViewer(pages, frame, glyphs, captions, viewingStart, onPick = { picking = it }, onClose = { viewing = null })
+        }
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                glyphs == null -> Text("Loading sitelen sitelen glyphs…", style = MaterialTheme.typography.bodySmall)
+                doc == null || pages.isEmpty() -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
+                else -> {
+                    if (showOptions) {
+                        PageOptions(
+                            frame, onFrameChange, paper, onPaperChange, captions, onCaptionsChange,
+                            columnScale, onColumnScaleChange, strokeScale, onStrokeScaleChange,
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(
-                            Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "Tap a sentence to choose another layout",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (pages.any { p -> p.placements.any { it.variantCount > 1 } }) {
+                            Icon(
+                                Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "Tap a sentence to choose another layout", Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        IconButton(onClick = { viewing = shown.coerceIn(0, pages.lastIndex) }, modifier = Modifier.testTag(UiTags.VIEWER_OPEN)) {
+                            Icon(Icons.Default.Fullscreen, contentDescription = "Full screen")
+                        }
                     }
-                }
-                pages.forEachIndexed { i, page ->
-                    val view = page.viewport(frame)
-                    Canvas(
-                        Modifier.testTag(UiTags.ssPage(i)).fillMaxWidth().aspectRatio((view.w / view.h).toFloat())
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                            .pointerInput(page, view) {
-                                fun hit(o: Offset): PagePlacement? {
-                                    val k = min(size.width / view.w, size.height / view.h)
-                                    return page.sentenceAt(o.x / k + view.x, o.y / k + view.y)?.takeIf { it.key != null }
+                    val pickAt: (Pair<Int, Int>) -> Unit = { picking = it }
+                    if (fitToSpace) {
+                        // One page at a time, scaled to fit both the width and the height left for it: no scrolling.
+                        val index = shown.coerceIn(0, pages.lastIndex)
+                        val page = pages[index]
+                        val view = page.viewport(frame)
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            val ratio = (view.w / view.h).toFloat()
+                            val fitsByHeight = constraints.hasBoundedHeight && maxWidth / maxHeight > ratio
+                            val size = if (fitsByHeight) Modifier.size(maxHeight * ratio, maxHeight)
+                            else Modifier.fillMaxWidth().aspectRatio(ratio)
+                            PageCanvas(page, index, view, glyphs, captions, pickAt, size)
+                        }
+                        if (pages.size > 1) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { shown = index - 1 }, enabled = index > 0, modifier = Modifier.testTag(UiTags.PAGE_PREV)) {
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous page")
                                 }
-                                detectTapGestures(
-                                    onTap = { o -> hit(o)?.takeIf { it.variantCount > 1 }?.let { picking = it.key } },
+                                Text(
+                                    "Page ${index + 1} of ${pages.size}", Modifier.testTag(UiTags.PAGE_LABEL),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            },
-                    ) {
-                        with(SitelenSitelen) { drawPage(page, glyphs, view, captions) }
-                    }
-                    if (pages.size > 1) {
-                        Text(
-                            "Page ${i + 1} of ${pages.size}", Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                                IconButton(onClick = { shown = index + 1 }, enabled = index < pages.lastIndex, modifier = Modifier.testTag(UiTags.PAGE_NEXT)) {
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next page")
+                                }
+                            }
+                        }
+                    } else {
+                        pages.forEachIndexed { i, page ->
+                            val view = page.viewport(frame)
+                            PageCanvas(page, i, view, glyphs, captions, pickAt, Modifier.fillMaxWidth().aspectRatio((view.w / view.h).toFloat()))
+                            if (pages.size > 1) {
+                                Text(
+                                    "Page ${i + 1} of ${pages.size}", Modifier.fillMaxWidth(),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-        val clouded = doc?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
-        if (clouded.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Cloud, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    "Spelled out in a cloud (no glyph): ${clouded.joinToString(", ")}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val clouded = doc?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
+            if (clouded.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Cloud, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Spelled out in a cloud (no glyph): ${clouded.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -354,24 +429,28 @@ fun SitelenSitelenView(
 
 /**
  * The page settings: crop to the message or show the whole sheet; for a whole sheet, its size and
- * orientation (they don't show otherwise, so they're offered only then); and the captions under each sentence.
+ * orientation (they don't show otherwise, so they're offered only then); the column width; the line thickness; and the captions under each sentence.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun PageOptions(
+internal fun PageOptions(
     frame: SsFrame,
     onFrameChange: (SsFrame) -> Unit,
     paper: PaperSize,
     onPaperChange: (PaperSize) -> Unit,
     captions: SsCaptions?,
     onCaptionsChange: (latin: Boolean, pona: Boolean, english: Boolean) -> Unit,
+    columnScale: Float,
+    onColumnScaleChange: (Float) -> Unit,
+    strokeScale: Float,
+    onStrokeScaleChange: (Float) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OptionLabel("Picture")
         Segmented(
             listOf(
-                Segment("Fit to message", UiTags.FRAME_FIT, frame == SsFrame.FIT) { onFrameChange(SsFrame.FIT) },
-                Segment("Full page", UiTags.FRAME_FULL, frame == SsFrame.FULL_PAGE) { onFrameChange(SsFrame.FULL_PAGE) },
+                Segment("Fit to Message", UiTags.FRAME_FIT, frame == SsFrame.FIT) { onFrameChange(SsFrame.FIT) },
+                Segment("Full Page", UiTags.FRAME_FULL, frame == SsFrame.FULL_PAGE) { onFrameChange(SsFrame.FULL_PAGE) },
             ),
         )
         if (frame == SsFrame.FULL_PAGE) {
@@ -389,6 +468,8 @@ private fun PageOptions(
                 ),
             )
         }
+        ColumnWidthSlider(paper, columnScale, onColumnScaleChange)
+        StrokeWidthSlider(strokeScale, onStrokeScaleChange)
         val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
         OptionLabel("Captions under each sentence")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -633,6 +714,7 @@ private fun LayoutPreview(
  */
 @Composable
 private fun FittedPicture(pic: SsPicture, glyphs: SsGlyphs, modifier: Modifier = Modifier) {
+    val config = LocalDrawConfig.current
     Canvas(modifier.clipToBounds()) {
         val mx = size.width * FIT_MARGIN; val my = size.height * FIT_MARGIN
         val w = size.width - 2 * mx; val h = size.height - 2 * my
@@ -640,7 +722,7 @@ private fun FittedPicture(pic: SsPicture, glyphs: SsGlyphs, modifier: Modifier =
         val drawnW = (pic.viewW * k).toFloat(); val drawnH = (pic.viewH * k).toFloat()
         val left = mx + (w - drawnW) / 2; val top = my + (h - drawnH) / 2
         inset(left, top, size.width - left - drawnW, size.height - top - drawnH) {
-            with(SitelenSitelen) { drawPicture(pic, glyphs) }
+            with(SitelenSitelen) { drawPicture(pic, glyphs, config = config) }
         }
     }
 }
@@ -659,3 +741,231 @@ private val CANCEL_RED = Color(0xFFD32F2F)
 
 /** The preview's confirm button. */
 private val OK_GREEN = Color(0xFF2E7D32)
+
+/** Page [index], showing its [view], drawn into [modifier]'s box; tapping a sentence with other layouts calls [onPick]. */
+@Composable
+private fun PageCanvas(
+    page: SsPage,
+    index: Int,
+    view: InchRect,
+    glyphs: SsGlyphs,
+    captions: SsCaptions?,
+    onPick: (Pair<Int, Int>) -> Unit,
+    modifier: Modifier,
+    tag: String = UiTags.ssPage(index),
+) {
+    val config = LocalDrawConfig.current
+    Canvas(
+        modifier.testTag(tag)
+            .background(Color.White, RoundedCornerShape(4.dp))
+            .pointerInput(page, view) {
+                fun hit(o: Offset): PagePlacement? {
+                    val k = min(size.width / view.w, size.height / view.h)
+                    return page.sentenceAt(o.x / k + view.x, o.y / k + view.y)?.takeIf { it.key != null }
+                }
+                detectTapGestures(onTap = { o -> hit(o)?.takeIf { it.variantCount > 1 }?.let { onPick(it.key!!) } })
+            },
+    ) {
+        with(SitelenSitelen) { drawPage(page, glyphs, view, captions, config) }
+    }
+}
+
+/**
+ * The pictures full screen: each page fitted to the screen. Swipe or use the arrows to change page; pinch, or the
+ * + and - buttons, to zoom, and drag to pan while zoomed. Tapping a sentence (when not zoomed) calls [onPick].
+ */
+// scale and offset are set in gesture and button handlers and read on recomposition (see SitelenSitelenView).
+@Suppress("AssignedValueIsNeverRead")
+@Composable
+private fun PictureViewer(
+    pages: List<SsPage>,
+    frame: SsFrame,
+    glyphs: SsGlyphs,
+    captions: SsCaptions?,
+    startPage: Int,
+    onPick: (Pair<Int, Int>) -> Unit,
+    onClose: () -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = startPage.coerceIn(0, pages.lastIndex)) { pages.size }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(pager.currentPage) { scale = 1f; offset = Offset.Zero } // a new page starts unzoomed
+    val scope = rememberCoroutineScope()
+    val zoomed = scale > 1.01f
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().background(VIEWER_BACKDROP).testTag(UiTags.VIEWER)
+                .pointerInput(Unit) {
+                    // Pinch (two fingers) zooms, and dragging pans once zoomed. Read before the pager sees the
+                    // events, so a pinch doesn't also turn the page; one-finger swipes still reach the pager.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.size > 1 || scale > 1.01f) {
+                                scale = (scale * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
+                                offset = if (scale > 1.01f) offset + event.calculatePan() else Offset.Zero
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
+                },
+        ) {
+            HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { i ->
+                val page = pages[i]
+                val view = page.viewport(frame)
+                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 72.dp), contentAlignment = Alignment.Center) {
+                    val ratio = (view.w / view.h).toFloat()
+                    val size = if (maxWidth / maxHeight > ratio) Modifier.size(maxHeight * ratio, maxHeight)
+                    else Modifier.size(maxWidth, maxWidth / ratio)
+                    val zoom = if (i == pager.currentPage) {
+                        Modifier.graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y)
+                    } else Modifier
+                    PageCanvas(
+                        page, i, view, glyphs, captions,
+                        onPick = { if (scale <= 1.01f) onPick(it) },
+                        modifier = size.then(zoom), tag = UiTags.viewerPage(i),
+                    )
+                }
+            }
+            // top bar: close, page number, zoom
+            Row(
+                Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViewerButton(Icons.Default.Close, "Close", UiTags.VIEWER_CLOSE, onClick = onClose)
+                Text(
+                    if (pages.size > 1) "Page ${pager.currentPage + 1} of ${pages.size}" else "",
+                    Modifier.weight(1f), color = Color.White, textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                ViewerButton(Icons.Default.ZoomOut, "Zoom out", UiTags.VIEWER_ZOOM_OUT, enabled = zoomed) {
+                    scale = (scale / ZOOM_STEP).coerceAtLeast(1f); if (scale <= 1.01f) offset = Offset.Zero
+                }
+                ViewerButton(Icons.Default.ZoomIn, "Zoom in", UiTags.VIEWER_ZOOM_IN, enabled = scale < MAX_ZOOM) {
+                    scale = (scale * ZOOM_STEP).coerceAtMost(MAX_ZOOM)
+                }
+            }
+            // page arrows, for a mouse (or anyone who prefers buttons to swiping)
+            if (pages.size > 1) {
+                Row(
+                    Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    ViewerButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous page", UiTags.VIEWER_PREV, enabled = pager.currentPage > 0) {
+                        scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+                    }
+                    Spacer(Modifier.size(48.dp))
+                    ViewerButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next page", UiTags.VIEWER_NEXT, enabled = pager.currentPage < pages.lastIndex) {
+                        scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A round button for the [PictureViewer]'s controls: black icon and black outline on white, greyed when disabled. */
+@Composable
+private fun ViewerButton(icon: ImageVector, description: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick, enabled = enabled,
+        modifier = Modifier.size(48.dp).testTag(tag)
+            .border(2.dp, if (enabled) Color.Black else Color.Black.copy(alpha = 0.3f), CircleShape),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = Color.White, contentColor = Color.Black,
+            disabledContainerColor = Color.White.copy(alpha = 0.6f), disabledContentColor = Color.Black.copy(alpha = 0.35f),
+        ),
+    ) { Icon(icon, contentDescription = description) }
+}
+
+/** Darkened backdrop behind the full-screen pictures. */
+private val VIEWER_BACKDROP = Color(0xF0101014)
+
+/** How far the viewer zooms in. */
+private const val MAX_ZOOM = 5f
+
+/** How much one press of the viewer's zoom buttons zooms. */
+private const val ZOOM_STEP = 1.5f
+
+/**
+ * "Column width": a slider with one position per column count possible on [paper], from thin (more columns) to
+ * wide (fewer), so every position changes the page. Shows the count and width, and a button back to the default
+ * when the count differs from it. The choice is passed on as a width setting ([onChange]), so it carries over
+ * roughly when the paper or orientation changes.
+ */
+@Composable
+private fun ColumnWidthSlider(paper: PaperSize, scale: Float, onChange: (Float) -> Unit) {
+    val choices = SsPageLayout.columnChoices(paper)
+    val columns = SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper, scale.toDouble())).coerceIn(choices)
+    val defaultColumns = SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper))
+    val positions = choices.last - choices.first // the slider's last index: position 0 = most columns (thinnest)
+    val width = SsPageLayout.columnWidth(paper, columns)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OptionLabel("Column width")
+            Spacer(Modifier.weight(1f))
+            Text(
+                "$columns columns · ${(width * 100).roundToInt() / 100.0} in", Modifier.testTag(UiTags.COLUMN_WIDTH_VALUE),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (columns != defaultColumns) {
+                TextButton(onClick = { onChange(1f) }, modifier = Modifier.testTag(UiTags.COLUMN_WIDTH_RESET)) { Text("Default") }
+            }
+        }
+        if (positions > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Thin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(
+                    value = (choices.last - columns).toFloat(),
+                    onValueChange = { v ->
+                        val picked = choices.last - v.roundToInt().coerceIn(0, positions)
+                        if (picked != columns) onChange(SsPageLayout.scaleFor(paper, picked).toFloat())
+                    },
+                    valueRange = 0f..positions.toFloat(),
+                    steps = positions - 1,
+                    modifier = Modifier.weight(1f).testTag(UiTags.COLUMN_WIDTH),
+                )
+                Text("Wide", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The drawing look for the pictures below it (the line thickness setting); provided by [SitelenSitelenView]. */
+internal val LocalDrawConfig = staticCompositionLocalOf { RenderConfig.DEFAULT }
+
+/**
+ * "Line thickness": a slider from thin to thick in 10% steps, 50% to 150% of the default ([scale] 1 = 100%), with a
+ * button back to the default.
+ */
+@Composable
+private fun StrokeWidthSlider(scale: Float, onChange: (Float) -> Unit) {
+    val min = RenderConfig.MIN_STROKE_SCALE.toFloat(); val max = RenderConfig.MAX_STROKE_SCALE.toFloat()
+    val percent = (scale * 100).roundToInt()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OptionLabel("Line thickness")
+            Spacer(Modifier.weight(1f))
+            Text(
+                "$percent%", Modifier.testTag(UiTags.STROKE_WIDTH_VALUE),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (percent != 100) {
+                TextButton(onClick = { onChange(1f) }, modifier = Modifier.testTag(UiTags.STROKE_WIDTH_RESET)) { Text("Default") }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Thin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Slider(
+                value = scale,
+                onValueChange = { onChange((it * 10).roundToInt() / 10f) }, // snap to the 10% steps
+                valueRange = min..max,
+                steps = ((max - min) * 10).roundToInt() - 1,
+                modifier = Modifier.weight(1f).testTag(UiTags.STROKE_WIDTH),
+            )
+            Text("Thick", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

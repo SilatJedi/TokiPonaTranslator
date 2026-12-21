@@ -80,3 +80,8 @@ actual fun copyText(text: String): String {
 private val prefs get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
 actual fun loadSetting(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
 actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit { putString(key, value) } } }
+
+actual fun isTabletDevice(): Boolean =
+    runCatching { appContext.resources.configuration.smallestScreenWidthDp >= 600 }.getOrDefault(false)
+
+actual fun canShareNatively(): Boolean = true

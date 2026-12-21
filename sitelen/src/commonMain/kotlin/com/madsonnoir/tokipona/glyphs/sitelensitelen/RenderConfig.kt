@@ -36,8 +36,18 @@ data class RenderConfig(
     /** Most a glyph may be stretched in one direction to close a gap (1.3 = 30%). */
     val maxGapStretch: Double = 1.3,
 ) {
+    /** This look with lines [scale] times as thick (kept between [MIN_STROKE_SCALE] and [MAX_STROKE_SCALE]). */
+    fun withStrokeScale(scale: Double): RenderConfig {
+        val k = scale.coerceIn(MIN_STROKE_SCALE, MAX_STROKE_SCALE)
+        return copy(strokeDivisor = strokeDivisor / k, minStrokePx = (minStrokePx * k).toFloat())
+    }
+
     companion object {
         /** The settings the app uses. */
         val DEFAULT = RenderConfig()
+        /** Thinnest line-thickness setting, as a share of the default. */
+        const val MIN_STROKE_SCALE = 0.5
+        /** Thickest line-thickness setting, as a share of the default. */
+        const val MAX_STROKE_SCALE = 1.5
     }
 }

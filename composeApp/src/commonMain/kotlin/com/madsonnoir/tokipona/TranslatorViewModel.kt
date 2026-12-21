@@ -13,6 +13,8 @@ import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.SitelenPona
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import com.madsonnoir.tokipona.resources.Res
@@ -64,6 +66,10 @@ data class UiState(
     val includeLatin: Boolean = false,
     /** How sitelen sitelen sentences are framed. */
     val frame: SsFrame = SsFrame.FIT,
+    /** sitelen sitelen column width as a share of the sheet's default (portrait) column width; 1 = the default. */
+    val columnScale: Float = 1f,
+    /** sitelen sitelen line thickness as a share of the default; 1 = the default. */
+    val strokeScale: Float = 1f,
     /** Page size and orientation for the sitelen sitelen pages and the picture sent. */
     val paper: PaperSize = PaperSize.LETTER,
     /** Caption sitelen sitelen sentences in Latin letters. */
@@ -88,6 +94,9 @@ data class UiState(
  */
 /** [platform]: the OS services (sharing, clipboard, settings); tests pass a fake. */
 class TranslatorViewModel(private val platform: PlatformServices = SystemPlatform) : ViewModel() {
+    /** Whether to offer Send: only where there's a share sheet (see [PlatformServices.canShare]). */
+    val canShare: Boolean get() = platform.canShare
+
     /** The toki pona -> English translator. */
     private val tpToEn = TokiPonaToEnglish()
     /** The English -> toki pona translator. */
@@ -101,6 +110,10 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         UiState(
             frame = SsFrame.entries.firstOrNull { it.name == platform.loadSetting(KEY_FRAME) } ?: SsFrame.FIT,
             paper = PaperSize.entries.firstOrNull { it.name == platform.loadSetting(KEY_PAPER) } ?: PaperSize.LETTER,
+            strokeScale = platform.loadSetting(KEY_STROKE_SCALE)?.toFloatOrNull()
+                ?.coerceIn(RenderConfig.MIN_STROKE_SCALE.toFloat(), RenderConfig.MAX_STROKE_SCALE.toFloat()) ?: 1f,
+            columnScale = platform.loadSetting(KEY_COLUMN_SCALE)?.toFloatOrNull()
+                ?.coerceIn(SsPageLayout.MIN_COLUMN_SCALE.toFloat(), SsPageLayout.MAX_COLUMN_SCALE.toFloat()) ?: 1f,
             captionLatin = platform.loadSetting(KEY_CAP_LATIN) == "true",
             captionPona = platform.loadSetting(KEY_CAP_PONA) == "true",
             captionEnglish = platform.loadSetting(KEY_CAP_ENGLISH) == "true",
@@ -177,6 +190,20 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     fun onPaperChange(paper: PaperSize) {
         _state.update { it.copy(paper = paper) }
         platform.saveSetting(KEY_PAPER, paper.name)
+    }
+
+    /** Makes sitelen sitelen columns wider or thinner (a share of the default width); remembered for next time. */
+    fun onColumnScaleChange(scale: Float) {
+        val s = scale.coerceIn(SsPageLayout.MIN_COLUMN_SCALE.toFloat(), SsPageLayout.MAX_COLUMN_SCALE.toFloat())
+        _state.update { it.copy(columnScale = s) }
+        platform.saveSetting(KEY_COLUMN_SCALE, "$s")
+    }
+
+    /** Makes sitelen sitelen lines thinner or thicker (a share of the default); remembered for next time. */
+    fun onStrokeScaleChange(scale: Float) {
+        val s = scale.coerceIn(RenderConfig.MIN_STROKE_SCALE.toFloat(), RenderConfig.MAX_STROKE_SCALE.toFloat())
+        _state.update { it.copy(strokeScale = s) }
+        platform.saveSetting(KEY_STROKE_SCALE, "$s")
     }
 
     /** Which captions go under each sitelen sitelen sentence; remembered for next time. */
@@ -341,6 +368,10 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         const val KEY_FRAME = "ssFrame"
         /** Setting key: paper size. */
         const val KEY_PAPER = "ssPaper"
+        /** Setting key: column width. */
+        const val KEY_COLUMN_SCALE = "ssColumnScale"
+        /** Setting key: line thickness. */
+        const val KEY_STROKE_SCALE = "ssStrokeScale"
         /** Setting key: Latin captions. */
         const val KEY_CAP_LATIN = "capLatin"
         /** Setting key: sitelen pona captions. */
@@ -355,13 +386,22 @@ internal fun captionKey(tp: String) = tp.lowercase().replace(NON_LETTERS_RE, " "
 
 /**
  * Maps each toki pona sentence to the English sentence the user wrote. When one English sentence became
- * several toki pona sentences, the English goes under the first and the rest get none (empty caption).
+ * several toki pona sentences, the English goes under the last of them, so it reads after the whole group,
+ * and the others get none (empty caption). A toki pona sentence that appears more than once keeps its first
+ * English, unless that was empty.
  */
 internal fun englishBySentence(sources: List<Pair<String, String>>): Map<String, String> {
     val map = HashMap<String, String>()
     for ((tp, en) in sources) {
         val parts = SENTENCE_PART_RE.findAll(tp).map { it.value.trim() }.filter { it.isNotEmpty() }.toList()
-        parts.forEachIndexed { i, part -> map.getOrPut(captionKey(part)) { if (i == 0) en else "" } }
+        parts.forEachIndexed { i, part ->
+            val key = captionKey(part)
+            if (i == parts.lastIndex) {
+                if (map[key].isNullOrEmpty()) map[key] = en
+            } else {
+                map.getOrPut(key) { "" }
+            }
+        }
     }
     return map
 }

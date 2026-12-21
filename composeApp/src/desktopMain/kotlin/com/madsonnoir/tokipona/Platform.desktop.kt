@@ -57,3 +57,7 @@ actual fun copyText(text: String): String {
 private val prefs by lazy { java.util.prefs.Preferences.userRoot().node("com/madsonnoir/tokipona") }
 actual fun loadSetting(key: String): String? = runCatching { prefs.get(key, null) }.getOrNull()
 actual fun saveSetting(key: String, value: String) { runCatching { prefs.put(key, value); prefs.flush() } }
+
+actual fun isTabletDevice(): Boolean = false
+
+actual fun canShareNatively(): Boolean = false

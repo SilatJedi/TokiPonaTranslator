@@ -7,6 +7,8 @@ class FakePlatform(
     settings: Map<String, String> = emptyMap(),
     /** When set, every share/copy throws this, as a failing share sheet or clipboard would. */
     private val failure: Throwable? = null,
+    /** Whether the fake has a share sheet (phones, sharing browsers) or only a clipboard (desktop). */
+    override val canShare: Boolean = true,
 ) : PlatformServices {
     enum class Kind { TEXT, IMAGE, COPIED_IMAGE, COPIED_TEXT }
 

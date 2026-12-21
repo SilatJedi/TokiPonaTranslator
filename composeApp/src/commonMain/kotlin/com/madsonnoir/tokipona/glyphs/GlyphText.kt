@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,14 +21,17 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import com.madsonnoir.tokipona.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
-/** How the toki pona side is shown. [available] = false would hide a style that can't be drawn on this platform. */
-enum class GlyphStyle(val label: String, val available: Boolean) {
+/**
+ * How the toki pona side is shown. [shortLabel] is used where there's no room for [label]; [available] = false would
+ * hide a style that can't be drawn on this platform.
+ */
+enum class GlyphStyle(val label: String, val shortLabel: String, val available: Boolean) {
     /** Plain Latin letters. */
-    LATIN("Latin", true),
+    LATIN("Latin", "Latin", true),
     /** sitelen pona glyphs from the font. */
-    SITELEN_PONA("sitelen pona", true),
+    SITELEN_PONA("sitelen pona", "pona", true),
     /** sitelen sitelen drawings. */
-    SITELEN_SITELEN("sitelen sitelen", true),
+    SITELEN_SITELEN("sitelen sitelen", "sitelen", true),
 }
 
 /** Loads composeResources/files/sitelen_pona.otf if present; null if the font hasn't been added. */
@@ -43,7 +47,7 @@ fun rememberSitelenPonaFont(): FontFamily? {
 
 /**
  * Shows [tokiPona] in [style]: Latin text, sitelen pona with [font] (or a note while it loads), or the sitelen
- * sitelen pages with their frame, paper and caption controls. The ss* parameters are the sitelen sitelen state, owned
+ * sitelen pages with their frame, paper and caption controls (left out when [ssShowOptions] is false; [ssFitToSpace] fits one page at a time into [modifier]'s bounded box). The ss* parameters are the sitelen sitelen state, owned
  * by the ViewModel.
  */
 @Composable
@@ -60,6 +64,13 @@ fun GlyphText(
     onSsCaptionsChange: (Boolean, Boolean, Boolean) -> Unit = { _, _, _ -> },
     ssPaper: PaperSize = PaperSize.LETTER,
     onSsPaperChange: (PaperSize) -> Unit = {},
+    ssShowOptions: Boolean = true,
+    ssFitToSpace: Boolean = false,
+    ssColumnScale: Float = 1f,
+    onSsColumnScaleChange: (Float) -> Unit = {},
+    ssStrokeScale: Float = 1f,
+    onSsStrokeScaleChange: (Float) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     when {
         tokiPona.isBlank() -> Unit
@@ -75,7 +86,10 @@ fun GlyphText(
         }
         style == GlyphStyle.SITELEN_SITELEN -> SitelenSitelenView(
             tokiPona, ssGlyphs, ssDoc, ssChoices, ssFrame, onSsFrameChange, ssCaptions, onSsCaptionsChange,
-            paper = ssPaper, onPaperChange = onSsPaperChange,
+            modifier = modifier, paper = ssPaper, onPaperChange = onSsPaperChange,
+            showOptions = ssShowOptions, fitToSpace = ssFitToSpace,
+            columnScale = ssColumnScale, onColumnScaleChange = onSsColumnScaleChange,
+            strokeScale = ssStrokeScale, onStrokeScaleChange = onSsStrokeScaleChange,
         )
         else -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
     }

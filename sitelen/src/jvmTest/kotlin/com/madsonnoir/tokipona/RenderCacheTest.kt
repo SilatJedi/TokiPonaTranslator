@@ -1,5 +1,6 @@
 package com.madsonnoir.tokipona
 
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
 import kotlin.test.Test
@@ -69,5 +70,14 @@ class RenderCacheTest {
         assertSame(d.variant(key, 1), d.variant(key, 1 + d.variantCount(key)), "variants wrap around")
         assertEquals(null, d.variant(99 to 99, 0))
         assertTrue(d.text(key).isNotBlank())
+    }
+
+    @Test fun strokeScaleThickensOrThinsLinesWithinLimits() {
+        val d = RenderConfig.DEFAULT
+        assertEquals(d.strokeDivisor / 1.5, d.withStrokeScale(1.5).strokeDivisor, 1e-9)
+        assertEquals(d.minStrokePx * 0.5f, d.withStrokeScale(0.5).minStrokePx, 1e-6f)
+        assertEquals(d.withStrokeScale(RenderConfig.MAX_STROKE_SCALE), d.withStrokeScale(9.0)) // capped
+        assertEquals(d.withStrokeScale(RenderConfig.MIN_STROKE_SCALE), d.withStrokeScale(0.0))
+        assertEquals(d, d.withStrokeScale(1.0))
     }
 }
