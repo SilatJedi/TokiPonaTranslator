@@ -54,14 +54,17 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
                 if (hit != null) { items += hit; i += len; matched = true; break }
             }
             if (matched) continue
-            items += tagWord(t, i == 0, items.lastOrNull(), unknown)
+            items += tagWord(t, i == 0, items.lastOrNull(), unknown, rawTokens.getOrNull(i + 1))
             i++
         }
         return items
     }
 
-    /** Tags one word, using its neighbour ([prev]) and position to tell apart words like "her" and "like". */
-    internal fun tagWord(t: String, sentenceStart: Boolean, prev: Item?, unknown: MutableList<String>): Item {
+    /**
+     * Tags one word, using its neighbours ([prev], and the raw [next] token) and position to tell apart words like
+     * "her" and "like", or a name from a rare noun at the start of a sentence.
+     */
+    internal fun tagWord(t: String, sentenceStart: Boolean, prev: Item?, unknown: MutableList<String>, next: String? = null): Item {
         if (t == ",") return Item(t, "", K.COMMA)
         if (t == "'s") return Item(t, "", K.POSS) // resolved later
         val w = t.lowercase()
@@ -100,12 +103,26 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
             return Item(t, tokiponize(t), K.NAME)
         }
 
+        // A capitalized first word that only the big frequency list knows, followed straight away by a verb
+        // ("Mark is...", "Mark loves..."), is far more likely a name than a rare noun: jan Ma, not "sitelen".
+        if (looksLikeName && sentenceStart && startsClause(next) &&
+            lookupCurated(w) == null && stems(w).none { lookupCurated(it) != null }
+        ) {
+            return Item(t, tokiponize(t), K.NAME)
+        }
+
         lookupContent(w)?.let { return it }
         for (stem in stems(w)) lookupContent(stem)?.let { return it.copy(en = w) }
 
         if (looksLikeName) return Item(t, tokiponize(t), K.NAME)
         if (w !in unknown) unknown += w
         return Item(w, "[$w]", K.UNKNOWN)
+    }
+
+    /** Whether [t] begins a predicate: a copula ("is"), an auxiliary or modal ("has", "will"), or a verb. */
+    private fun startsClause(t: String?): Boolean {
+        val w = t?.lowercase() ?: return false
+        return w in copulas || w in aux || modals.containsKey(w) || nextIsVerb(w)
     }
 
     /** Whether [t] is (a form of) a known verb. */
@@ -118,13 +135,19 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
      * The tag for a content word: a feeling, verb, noun or adjective, in that order of preference; null if unknown.
      */
     internal fun lookupContent(w: String): Item? {
+        lookupCurated(w)?.let { return it }
+        // last resort: the tokipona.org frequency lists ("bank" -> "tomo mani", "pizza" -> "mulapisu")
+        TokiPonaOrg.ENGLISH[w]?.let { return Item(w, it, K.NOUN) }
+        return null
+    }
+
+    /** [lookupContent] without the frequency-list fallback: only the app's own word tables and toki pona words. */
+    internal fun lookupCurated(w: String): Item? {
         feelingAdjectives[w]?.let { return Item(w, it, K.ADJ) }
         verbs[w]?.let { return Item(w, it, K.VERB) }
         nouns[w]?.let { return Item(w, it, K.NOUN) }
         adjectives[w]?.let { return if (it.isEmpty()) Item(w, "", K.DROP) else Item(w, it, K.ADJ) }
         if (w in Lexicon.CORE && w !in Lexicon.PARTICLES) return Item(w, w, K.NOUN) // already toki pona
-        // last resort: the tokipona.org frequency lists ("bank" -> "tomo mani", "pizza" -> "mulapisu")
-        TokiPonaOrg.ENGLISH[w]?.let { return Item(w, it, K.NOUN) }
         return null
     }
 

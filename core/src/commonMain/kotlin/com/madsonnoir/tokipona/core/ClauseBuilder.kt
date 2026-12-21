@@ -303,6 +303,10 @@ internal object ClauseBuilder {
         val single = mutableListOf<String>()
         val multi = mutableListOf<String>()
         for (m in (nounMods + adjs).reversed()) if (' ' in m && m != "nanpa wan" && m != "nanpa tu") multi += m else single += m
+        // "good friend": "friend" is already "jan pona", so "good" adds nothing (not "jan pona pona").
+        // Only for a two-word head of different words, so "luka luka" (ten) and "sitelen sitelen" are kept.
+        val headWords = head.split(' ')
+        if (headWords.size == 2 && headWords[0] != headWords[1]) single.removeAll { it == headWords[1] }
         val parts = mutableListOf(head)
         parts += single
         parts += nums

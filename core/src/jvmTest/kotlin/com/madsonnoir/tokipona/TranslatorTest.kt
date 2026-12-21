@@ -28,6 +28,17 @@ class TranslatorTest {
         ).forEach { (input, expected) -> assertEquals(expected, tp.translate(input).output, input) }
     }
 
+    @Test fun capitalizedFirstWordKnownOnlyToTheFrequencyListIsAName() {
+        assertEquals("jan Ma li jan pona.", en.translate("Mark is a good friend").output)
+        assertEquals("jan Ma li jan pona.", en.translate("Mark is a good friend.").output)
+        // a word the app's own tables know is still a word at the start of a sentence
+        assertEquals("moku li pona.", en.translate("Food is good").output)
+    }
+
+    @Test fun anAdjectiveAlreadyInTheNounIsNotRepeated() {
+        assertEquals("ona li jan pona.", en.translate("she is a good friend").output)
+    }
+
     @Test fun englishToTokiPona() {
         mapOf(
             "I love you" to "mi olin e sina.",
