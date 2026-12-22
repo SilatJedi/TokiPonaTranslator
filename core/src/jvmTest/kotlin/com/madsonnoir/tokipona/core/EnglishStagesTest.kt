@@ -32,8 +32,8 @@ class EnglishStagesTest {
     fun taggerTagsWordsAndCollectsUnknowns() {
         val unknown = mutableListOf<String>()
         val items = EnglishTagger(emptyMap()).tag("i love glorbs", unknown)
-        assertEquals(listOf(K.PRON, K.VERB, K.UNKNOWN), items.map { it.k })
-        assertEquals(listOf("mi", "olin", "[glorbs]"), items.map { it.tp })
+        assertEquals(listOf(K.PRON, K.VERB, K.UNKNOWN), items.map { it.kind })
+        assertEquals(listOf("mi", "olin", "[glorbs]"), items.map { it.tokiPona })
         assertEquals(listOf("glorbs"), unknown)
     }
 
@@ -46,10 +46,10 @@ class EnglishStagesTest {
     @Test
     fun builderMakesClausesFromTaggedWords() {
         val tagger = EnglishTagger(emptyMap())
-        fun build(s: String, q: Boolean = false) = ClauseBuilder.clause(tagger.tag(s, mutableListOf()), q)
+        fun build(sentence: String, question: Boolean = false) = ClauseBuilder.clause(tagger.tag(sentence, mutableListOf()), question)
         assertEquals("mi olin e sina", build("i love you"))
         assertEquals("soweli li moku e moku", build("the dog eats food"))
-        assertEquals("sina olin ala olin e mi", build("do you love me", q = true))
+        assertEquals("sina olin ala olin e mi", build("do you love me", question = true))
     }
 
     @Test

@@ -7,7 +7,7 @@ data class Entry(
     /** Gloss when the word heads a noun phrase ("jan" -> "person"). */
     val noun: String,
     /** Gloss when the word modifies another ("jan" -> "human"). */
-    val mod: String,
+    val modifier: String,
     /** Transitive gloss, used when the predicate has an "e" object ("moku" -> "eat"). */
     val verb: String,
     /**
@@ -24,8 +24,8 @@ object Lexicon {
     /** Every word: toki-pona-words.txt (word | noun | modifier | transitive verb | intransitive verb). */
     val entries: Map<String, Entry> by lazy {
         Dictionary.lines("toki-pona-words.txt").associate { line ->
-            val p = line.split('|').map { it.trim() } + List(5) { "" }
-            p[0] to Entry(p[0], p[1], p[2], p[3], p[4])
+            val parts = line.split('|').map { it.trim() } + List(5) { "" }
+            parts[0] to Entry(parts[0], parts[1], parts[2], parts[3], parts[4])
         }
     }
 

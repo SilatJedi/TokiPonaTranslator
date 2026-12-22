@@ -54,7 +54,7 @@ internal object EnglishVocabulary {
     internal val possessives: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "possessives") }
 
     /** Question words -> toki pona (what -> seme, who -> jan seme). */
-    internal val wh: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "wh") }
+    internal val questionWords: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "wh") }
 
     /** Time words and phrases -> toki pona time phrases (tomorrow -> tenpo suno kama), plus this/next/last + unit. */
     internal val timeWords: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "time-words") + timePhrases() }
@@ -67,7 +67,7 @@ internal object EnglishVocabulary {
             "month" to "tenpo mun", "year" to "tenpo sike", "time" to "tenpo",
         )
         val which = mapOf("this" to "ni", "next" to "kama", "last" to "pini")
-        return buildMap { for ((w, tw) in which) for ((u, tu) in units) put("$w$u", "$tu $tw") }
+        return buildMap { for ((whichWord, whichTokiPona) in which) for ((unit, unitTokiPona) in units) put("$whichWord$unit", "$unitTokiPona $whichTokiPona") }
     }
 
     /** Verbs (base form) -> toki pona. */
@@ -89,7 +89,7 @@ internal object EnglishVocabulary {
     internal val dropWords: Set<String> by lazy { Dictionary.words("english-words.txt", "drop-words") }
 
     /** Auxiliary verbs with no toki pona word (do, will, been). */
-    internal val aux: Set<String> by lazy { Dictionary.words("english-words.txt", "auxiliaries") }
+    internal val auxiliaries: Set<String> by lazy { Dictionary.words("english-words.txt", "auxiliaries") }
 
     /** Forms of "to be". */
     internal val copulas: Set<String> by lazy { Dictionary.words("english-words.txt", "copulas") }
@@ -98,7 +98,7 @@ internal object EnglishVocabulary {
     internal val modals: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "modals") }
 
     /** Prepositions -> toki pona (in -> lon, to -> tawa). */
-    internal val preps: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "prepositions") }
+    internal val prepositions: Map<String, String> by lazy { Dictionary.pairs("english-words.txt", "prepositions") }
 
     // ------------------------------------------------------------------ public
 
@@ -108,17 +108,17 @@ internal object EnglishVocabulary {
     /**
      * Possible base forms of an inflected English word ("eating" -> eat, "loved" -> love, "dogs" -> dog), most likely first.
      */
-    internal fun stems(w: String): List<String> {
+    internal fun stems(word: String): List<String> {
         val out = mutableListOf<String>()
-        if (w.endsWith("ies")) out += w.dropLast(3) + "y"
-        if (w.endsWith("es")) out += w.dropLast(2)
-        if (w.endsWith("s")) out += w.dropLast(1)
-        if (w.endsWith("ied")) out += w.dropLast(3) + "y"
-        if (w.endsWith("ed")) { out += w.dropLast(2); out += w.dropLast(1); out += w.dropLast(3) }
-        if (w.endsWith("ing")) { out += w.dropLast(3); out += w.dropLast(3) + "e"; out += w.dropLast(4) }
-        if (w.endsWith("ly")) out += w.dropLast(2)
-        if (w.endsWith("er")) { out += w.dropLast(2); out += w.dropLast(1) }
-        if (w.endsWith("est")) out += w.dropLast(3)
+        if (word.endsWith("ies")) out += word.dropLast(3) + "y"
+        if (word.endsWith("es")) out += word.dropLast(2)
+        if (word.endsWith("s")) out += word.dropLast(1)
+        if (word.endsWith("ied")) out += word.dropLast(3) + "y"
+        if (word.endsWith("ed")) { out += word.dropLast(2); out += word.dropLast(1); out += word.dropLast(3) }
+        if (word.endsWith("ing")) { out += word.dropLast(3); out += word.dropLast(3) + "e"; out += word.dropLast(4) }
+        if (word.endsWith("ly")) out += word.dropLast(2)
+        if (word.endsWith("er")) { out += word.dropLast(2); out += word.dropLast(1) }
+        if (word.endsWith("est")) out += word.dropLast(3)
         val irregular = mapOf(
             "went" to "go", "gone" to "go", "ate" to "eat", "eaten" to "eat", "saw" to "see", "seen" to "see",
             "had" to "have", "has" to "have", "made" to "make", "said" to "say", "told" to "tell",
@@ -129,7 +129,7 @@ internal object EnglishVocabulary {
             "kept" to "keep", "met" to "meet", "taught" to "teach", "children" to "child", "men" to "man",
             "women" to "woman", "feet" to "foot", "better" to "good", "worse" to "bad", "loving" to "love",
         )
-        irregular[w]?.let { out.add(0, it) }
+        irregular[word]?.let { out.add(0, it) }
         return out
     }
 
@@ -141,12 +141,12 @@ internal object EnglishVocabulary {
     )
 
     /** nasin nanpa pona: ale=100, mute=20, luka=5, tu=2, wan=1. */
-    internal fun number(n: Int): String {
-        if (n <= 0) return "ala"
-        var r = n
+    internal fun number(value: Int): String {
+        if (value <= 0) return "ala"
+        var remaining = value
         val parts = mutableListOf<String>()
-        for ((v, word) in listOf(100 to "ale", 20 to "mute", 5 to "luka", 2 to "tu", 1 to "wan")) {
-            while (r >= v) { parts += word; r -= v }
+        for ((amount, word) in listOf(100 to "ale", 20 to "mute", 5 to "luka", 2 to "tu", 1 to "wan")) {
+            while (remaining >= amount) { parts += word; remaining -= amount }
         }
         return parts.joinToString(" ")
     }
@@ -214,7 +214,7 @@ internal enum class K {
 }
 
 /** One tagged English word and its toki pona. */
-internal data class Item(val en: String, val tp: String, val k: K)
+internal data class Item(val english: String, val tokiPona: String, val kind: K)
 
     // ------------------------------------------------------------------ vocabulary
 

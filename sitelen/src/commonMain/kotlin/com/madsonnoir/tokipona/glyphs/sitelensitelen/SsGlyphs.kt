@@ -20,14 +20,14 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
         /** Outlined. */
         val stroke: Boolean,
         /** SVG path data. */
-        val d: String,
+        val pathData: String,
         /** Round line ends (SVG default is flat). */
         val roundCap: Boolean = false,
         /** Round corners (SVG default is mitred). */
         val roundJoin: Boolean = false,
     )
     /** One sprite: its SVG viewBox and the paths that draw it. */
-    data class Symbol(val vbX: Double, val vbY: Double, val vbW: Double, val vbH: Double, val elements: List<Element>)
+    data class Symbol(val viewBoxX: Double, val viewBoxY: Double, val viewBoxWidth: Double, val viewBoxHeight: Double, val elements: List<Element>)
 
     /** Overlap control: see [SsOcclusion]; limits come from [RenderConfig]. */
     val occlusion: SsOcclusion by lazy { SsOcclusion(this) }
@@ -44,12 +44,12 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
             for (line in text.lineSequence()) {
                 if (line.isBlank() || line.startsWith("#")) continue
                 val parts = line.split('|')
-                val vb = parts[1].split(' ').map { it.toDouble() }
-                val els = parts.drop(2).filter { ':' in it }.map { p ->
-                    val kind = p.substringBefore(':')
-                    Element('W' in kind, 'F' in kind, 'S' in kind, p.substringAfter(':'), 'r' in kind, 'j' in kind)
+                val viewBox = parts[1].split(' ').map { it.toDouble() }
+                val elements = parts.drop(2).filter { ':' in it }.map { part ->
+                    val kind = part.substringBefore(':')
+                    Element('W' in kind, 'F' in kind, 'S' in kind, part.substringAfter(':'), 'r' in kind, 'j' in kind)
                 }
-                map[parts[0]] = Symbol(vb[0], vb[1], vb[2], vb[3], els)
+                map[parts[0]] = Symbol(viewBox[0], viewBox[1], viewBox[2], viewBox[3], elements)
             }
             return SsGlyphs(map)
         }
@@ -85,10 +85,10 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
             val captions = if (texts.size == sentences.size) texts
             // quoted speech folds sentences together: put the whole line under its last drawing
             else List(sentences.size) { i -> if (i == sentences.lastIndex) texts.joinToString(" ") else "" }
-            sentences.mapIndexed { i, s -> layoutSentenceVariants(engine, s, minGlyph = minGlyph) to captions[i] }
+            sentences.mapIndexed { i, sentence -> layoutSentenceVariants(engine, sentence, minGlyph = minGlyph) to captions[i] }
                 .filter { it.first.isNotEmpty() }
         }.filter { it.isNotEmpty() }
-        val keyed = paras.mapIndexed { p, para -> para.mapIndexed { i, (c, text) -> SsSentenceVariants(p to i, c, text) } }
+        val keyed = paras.mapIndexed { paragraphIndex, para -> para.mapIndexed { i, (compounds, text) -> SsSentenceVariants(paragraphIndex to i, compounds, text) } }
         return SsDocument(this, keyed, warnings, config)
     }
 
@@ -113,12 +113,12 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
 /** All layout choices for one sentence; [key] is (paragraph index, sentence index). */
 class SsSentenceVariants(val key: Pair<Int, Int>, val compounds: List<List<LOption>>, val text: String = "") {
     /** Number of different pictures: every combination of the compounds' options, capped. */
-    val count: Int = compounds.fold(1) { acc, c -> (acc * c.size).coerceAtMost(MAX_VARIANTS) }
+    val count: Int = compounds.fold(1) { accumulated, compound -> (accumulated * compound.size).coerceAtMost(MAX_VARIANTS) }
 
-    /** The compounds for variant [v] (wraps around); variant 0 is the engine's own pick. */
-    fun pick(v: Int): List<LOption> {
-        var r = v.mod(count)
-        return compounds.map { c -> c[r % c.size].also { r /= c.size } }
+    /** The compounds for variant [variant] (wraps around); variant 0 is the engine's own pick. */
+    fun pick(variant: Int): List<LOption> {
+        var remainder = variant.mod(count)
+        return compounds.map { compound -> compound[remainder % compound.size].also { remainder /= compound.size } }
     }
 
     /** Most layouts offered per sentence; more would make tapping through them tedious. */
@@ -128,7 +128,7 @@ class SsSentenceVariants(val key: Pair<Int, Int>, val compounds: List<List<LOpti
 /** A rendered sentence plus what's needed to switch it to another variant. */
 data class SsSentencePic(
     /** The drawing. */
-    val pic: SsPicture,
+    val picture: SsPicture,
     /** (paragraph, sentence) index of the sentence in the document. */
     val key: Pair<Int, Int>,
     /** Which layout variant is shown. */
@@ -163,10 +163,10 @@ class SsDocument(
 
     /** Renders every sentence with the variant in [choices] (missing key = default layout). */
     fun paragraphs(choices: Map<Pair<Int, Int>, Int>): List<List<SsSentencePic>> = sentences.map { para ->
-        para.map { s ->
-            val v = (choices[s.key] ?: 0).mod(s.count)
-            val pic = renders.getOrPut(s.key to v) { glyphs.render(s.pick(v), config) }
-            SsSentencePic(pic, s.key, v, s.count, s.text)
+        para.map { sentence ->
+            val variant = (choices[sentence.key] ?: 0).mod(sentence.count)
+            val picture = renders.getOrPut(sentence.key to variant) { glyphs.render(sentence.pick(variant), config) }
+            SsSentencePic(picture, sentence.key, variant, sentence.count, sentence.text)
         }
     }
 
@@ -175,9 +175,9 @@ class SsDocument(
      * null for an unknown key. Cached with the page drawings, so picking a shown variant draws nothing new.
      */
     fun variant(key: Pair<Int, Int>, variant: Int): SsPicture? {
-        val s = sentences.getOrNull(key.first)?.getOrNull(key.second) ?: return null
-        val v = variant.mod(s.count)
-        return renders.getOrPut(key to v) { glyphs.render(s.pick(v), config) }
+        val sentence = sentences.getOrNull(key.first)?.getOrNull(key.second) ?: return null
+        val wrappedVariant = variant.mod(sentence.count)
+        return renders.getOrPut(key to wrappedVariant) { glyphs.render(sentence.pick(wrappedVariant), config) }
     }
 
     /** The sentence at [key] in Latin letters (empty for an unknown key), for the layout picker's title. */

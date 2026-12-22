@@ -32,23 +32,23 @@ enum class PaperSize(val widthIn: Double, val heightIn: Double, val landscape: B
 /** One sentence drawing placed on a page; all units are inches from the page's top-left corner. */
 data class PagePlacement(
     /** The drawing. */
-    val pic: SsPicture,
+    val picture: SsPicture,
     /** Left edge. */
     val x: Double,
     /** Top edge. */
     val y: Double,
     /** Width. */
-    val w: Double,
+    val width: Double,
     /** Height. */
-    val h: Double,
+    val height: Double,
     /** Which sentence this is, (paragraph, sentence), and how many layouts it can switch between. */
     val key: Pair<Int, Int>? = null, val variant: Int = 0, val variantCount: Int = 1,
     /** Caption under the drawing: its text and the box it's drawn in (inches; height 0 = no caption). */
-    val text: String = "", val capX: Double = 0.0, val capY: Double = 0.0, val capW: Double = 0.0, val capH: Double = 0.0,
+    val text: String = "", val captionX: Double = 0.0, val captionY: Double = 0.0, val captionWidth: Double = 0.0, val captionHeight: Double = 0.0,
 ) {
     /** Whether the point (inches) is on this drawing or its caption, for taps. */
-    fun contains(px: Double, py: Double) = px in x..(x + w) && py in y..(y + h) ||
-        (capH > 0 && px in capX..(capX + capW) && py in capY..(capY + capH))
+    fun contains(px: Double, pointY: Double) = px in x..(x + width) && pointY in y..(y + height) ||
+        (captionHeight > 0 && px in captionX..(captionX + captionWidth) && pointY in captionY..(captionY + captionHeight))
 }
 
 /** One printed page and the sentence drawings on it. */
@@ -104,10 +104,10 @@ object SsPageLayout {
     /** The column-width setting that gives exactly [columns] on [paper] (their width over the sheet's default width). */
     fun scaleFor(paper: PaperSize, columns: Int): Double = columnWidth(paper, columns) / columnWidth(paper.sheet)
 
-    /** How many columns fill [paper]'s width (inside the margins) best at about [colW] each: the nearest count, at least one. */
-    fun columnsFor(paper: PaperSize, colW: Double): Int {
+    /** How many columns fill [paper]'s width (inside the margins) best at about [columnWidth] each: the nearest count, at least one. */
+    fun columnsFor(paper: PaperSize, columnWidth: Double): Int {
         val usable = paper.widthIn - 2 * MARGIN_IN
-        return max(1, ((usable + GUTTER_IN) / (colW + GUTTER_IN)).roundToInt())
+        return max(1, ((usable + GUTTER_IN) / (columnWidth + GUTTER_IN)).roundToInt())
     }
 
     /**
@@ -117,7 +117,7 @@ object SsPageLayout {
         paragraphs: List<List<SsPicture>>,
         paper: PaperSize = PaperSize.LETTER,
         columnScale: Double = 1.0,
-    ): List<SsPage> = layoutSentences(paragraphs.map { p -> p.map { SsSentencePic(it, -1 to -1, 0, 1) } }, paper, columnScale)
+    ): List<SsPage> = layoutSentences(paragraphs.map { paragraph -> paragraph.map { SsSentencePic(it, -1 to -1, 0, 1) } }, paper, columnScale)
 
     /**
      * [paragraphs]: one list of sentence pictures per line of text.
@@ -133,42 +133,42 @@ object SsPageLayout {
         captionHeight: (SsSentencePic, Double) -> Double = { _, _ -> 0.0 },
     ): List<SsPage> {
         val columns = columnsFor(paper, targetColumnWidth(paper, columnScale))
-        val colW = columnWidth(paper, columns) // the columns share the width inside the margins exactly
+        val columnWidthIn = columnWidth(paper, columns) // the columns share the width inside the margins exactly
         val left = MARGIN_IN
-        val colH = paper.heightIn - 2 * MARGIN_IN
+        val columnHeightIn = paper.heightIn - 2 * MARGIN_IN
         val pages = mutableListOf<SsPage>()
         var current = mutableListOf<PagePlacement>()
-        var col = 0
+        var column = 0
         var y = 0.0 // used height of the current column
 
         fun nextColumn() {
-            col++; y = 0.0
-            if (col >= columns) {
-                pages += SsPage(paper, current); current = mutableListOf(); col = 0
+            column++; y = 0.0
+            if (column >= columns) {
+                pages += SsPage(paper, current); current = mutableListOf(); column = 0
             }
         }
 
         for (para in paragraphs) {
             if (para.isEmpty()) continue
             if (y > 0.0) nextColumn() // line break: start a fresh column
-            for (sp in para) {
-                val pic = sp.pic
-                if (pic.viewW <= 0 || pic.viewH <= 0) continue
-                val capH = captionHeight(sp, colW).coerceIn(0.0, colH / 2)
-                val capGap = if (capH > 0) CAPTION_GAP_IN else 0.0
+            for (sentence in para) {
+                val picture = sentence.picture
+                if (picture.viewWidth <= 0 || picture.viewHeight <= 0) continue
+                val captionHeightIn = captionHeight(sentence, columnWidthIn).coerceIn(0.0, columnHeightIn / 2)
+                val captionGap = if (captionHeightIn > 0) CAPTION_GAP_IN else 0.0
                 // fill the column width; a sentence taller than a whole column is shrunk to fit it
-                val k = min(colW / pic.viewW, (colH - capH - capGap) / pic.viewH)
-                val w = pic.viewW * k
-                val h = pic.viewH * k
-                val total = h + capGap + capH
+                val scale = min(columnWidthIn / picture.viewWidth, (columnHeightIn - captionHeightIn - captionGap) / picture.viewHeight)
+                val width = picture.viewWidth * scale
+                val height = picture.viewHeight * scale
+                val total = height + captionGap + captionHeightIn
                 val needed = if (y > 0.0) SENTENCE_GAP_IN + total else total
-                if (y > 0.0 && y + needed > colH) nextColumn()
+                if (y > 0.0 && y + needed > columnHeightIn) nextColumn()
                 val top = if (y > 0.0) y + SENTENCE_GAP_IN else 0.0
-                val colX = left + col * (colW + GUTTER_IN)
-                val x = colX + (colW - w) / 2
+                val columnX = left + column * (columnWidthIn + GUTTER_IN)
+                val x = columnX + (columnWidthIn - width) / 2
                 current += PagePlacement(
-                    pic, x, MARGIN_IN + top, w, h, sp.key, sp.variant, sp.variantCount,
-                    sp.text, colX, MARGIN_IN + top + h + capGap, colW, capH,
+                    picture, x, MARGIN_IN + top, width, height, sentence.key, sentence.variant, sentence.variantCount,
+                    sentence.text, columnX, MARGIN_IN + top + height + captionGap, columnWidthIn, captionHeightIn,
                 )
                 y = top + total
             }
@@ -179,10 +179,10 @@ object SsPageLayout {
 }
 
 /** The page (index) and sentence under a point given in inches on that page, if any. */
-fun SsPage.sentenceAt(xIn: Double, yIn: Double): PagePlacement? = placements.firstOrNull { it.contains(xIn, yIn) }
+fun SsPage.sentenceAt(xInches: Double, yInches: Double): PagePlacement? = placements.firstOrNull { it.contains(xInches, yInches) }
 
 /** A rectangle on a page, in inches. */
-data class InchRect(val x: Double, val y: Double, val w: Double, val h: Double)
+data class InchRect(val x: Double, val y: Double, val width: Double, val height: Double)
 
 /** How a page is framed: the whole sheet of paper, or cropped to just the drawings on it. */
 enum class SsFrame { FIT, FULL_PAGE }
@@ -190,9 +190,9 @@ enum class SsFrame { FIT, FULL_PAGE }
 /** The part of the page to show for [frame]. FIT keeps a small margin around the drawings. */
 fun SsPage.viewport(frame: SsFrame, marginIn: Double = 0.2): InchRect {
     if (frame == SsFrame.FULL_PAGE || placements.isEmpty()) return InchRect(0.0, 0.0, paper.widthIn, paper.heightIn)
-    val x0 = placements.minOf { if (it.capH > 0) minOf(it.x, it.capX) else it.x } - marginIn
+    val x0 = placements.minOf { if (it.captionHeight > 0) minOf(it.x, it.captionX) else it.x } - marginIn
     val y0 = placements.minOf { it.y } - marginIn
-    val x1 = placements.maxOf { if (it.capH > 0) maxOf(it.x + it.w, it.capX + it.capW) else it.x + it.w } + marginIn
-    val y1 = placements.maxOf { maxOf(it.y + it.h, it.capY + it.capH) } + marginIn
+    val x1 = placements.maxOf { if (it.captionHeight > 0) maxOf(it.x + it.width, it.captionX + it.captionWidth) else it.x + it.width } + marginIn
+    val y1 = placements.maxOf { maxOf(it.y + it.height, it.captionY + it.captionHeight) } + marginIn
     return InchRect(x0, y0, x1 - x0, y1 - y0)
 }

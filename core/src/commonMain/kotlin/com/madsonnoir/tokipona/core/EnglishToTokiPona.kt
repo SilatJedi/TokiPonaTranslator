@@ -50,14 +50,14 @@ class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
         val unknown = mutableListOf<String>()
         val out = mutableListOf<String>()
         val sources = mutableListOf<Pair<String, String>>()
-        SENTENCE_RE.findAll(text).forEach { m ->
-            val chunk = m.value.trim()
+        SENTENCE_RE.findAll(text).forEach { match ->
+            val chunk = match.value.trim()
             if (chunk.isEmpty()) return@forEach
             val question = chunk.endsWith("?")
             val exclaim = chunk.endsWith("!")
-            val tp = translateSentence(chunk.trimEnd('.', '!', '?'), question, exclaim, unknown)
-            out += tp
-            sources += tp to chunk
+            val tokiPona = translateSentence(chunk.trimEnd('.', '!', '?'), question, exclaim, unknown)
+            out += tokiPona
+            sources += tokiPona to chunk
         }
         return Translation(out.joinToString(" "), "", unknown, sources)
     }
@@ -77,18 +77,18 @@ class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
         sentenceIdioms[key]?.let { return it }
 
         // "you smell bad" -> "your smell is bad" -> "kon sina li ike" (toki pona says it with a noun)
-        if (!rewritten) senseRewrite(expanded.trim())?.let { r ->
-            val out = translateSentence(r.text, question, exclaim, unknown, rewritten = true)
+        if (!rewritten) senseRewrite(expanded.trim())?.let { rewrite ->
+            val out = translateSentence(rewrite.text, question, exclaim, unknown, rewritten = true)
             // "looks" = "is ... to the eye": put lukin after the description, before the end mark
             val body = out.trimEnd('.', '!', '?')
-            return if (!r.looking || body.endsWith(" lukin")) out else "$body lukin" + out.substring(body.length)
+            return if (!rewrite.looking || body.endsWith(" lukin")) out else "$body lukin" + out.substring(body.length)
         }
 
         // "hello honey", "hi, how are you?", "good morning my love": greeting + pet name or + sentence
-        for (g in greetings.keys.sortedByDescending { it.length }) {
-            if (!key.startsWith("$g ")) continue
-            val greeting = greetings.getValue(g)
-            val rest = expanded.trim().split(WHITESPACE_RE).drop(g.split(" ").size).joinToString(" ").trimStart(',', ' ')
+        for (englishGreeting in greetings.keys.sortedByDescending { it.length }) {
+            if (!key.startsWith("$englishGreeting ")) continue
+            val greeting = greetings.getValue(englishGreeting)
+            val rest = expanded.trim().split(WHITESPACE_RE).drop(greeting.split(" ").size).joinToString(" ").trimStart(',', ' ')
             if (rest.isBlank()) return greeting
             tagger.vocativeOf(rest.trimEnd('.', '!', '?', ','))?.let { return "$it o, $greeting" }
             return greeting + " " + translateSentence(rest.trimEnd('.', '!', '?'), question, exclaim, unknown)
@@ -96,27 +96,27 @@ class EnglishToTokiPona(customNames: Map<String, String> = emptyMap()) {
         // "Good morning, my love" / "Sarah, I love you": idiom plus vocative
         val commaParts = expanded.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         if (commaParts.size == 2) {
-            for ((a, b) in listOf(commaParts[0] to commaParts[1], commaParts[1] to commaParts[0])) {
-                val idiom = sentenceIdioms[a.lowercase().replace(NON_WORD_RE, " ").replace(WHITESPACE_RE, " ").trim()] ?: continue
-                val v = tagger.vocativeOf(b) ?: continue
-                return "$v o, $idiom"
+            for ((first, second) in listOf(commaParts[0] to commaParts[1], commaParts[1] to commaParts[0])) {
+                val idiom = sentenceIdioms[first.lowercase().replace(NON_WORD_RE, " ").replace(WHITESPACE_RE, " ").trim()] ?: continue
+                val vocative = tagger.vocativeOf(second) ?: continue
+                return "$vocative o, $idiom"
             }
         }
         sentenceIdioms[key.removeSuffix(" too").removeSuffix(" so much")]?.let { if (key.endsWith(" too")) return it.replace("mi ", "mi kin ") }
 
         val items = tagger.tag(expanded, unknown)
         // "but" splits sentences: "X but Y" -> "X. taso Y"
-        val butIdx = items.indexOfFirst { it.k == K.BUT }
-        if (butIdx > 0) {
-            val a = clause(items.subList(0, butIdx), false)
-            val b = clause(items.subList(butIdx + 1, items.size), question)
-            return "$a. taso $b" + if (question) "?" else "."
+        val butIndex = items.indexOfFirst { it.kind == K.BUT }
+        if (butIndex > 0) {
+            val before = clause(items.subList(0, butIndex), false)
+            val after = clause(items.subList(butIndex + 1, items.size), question)
+            return "$before. taso $after" + if (question) "?" else "."
         }
         val andSplit = clauseAndIndex(items)
         if (andSplit > 0) {
-            val a = clause(items.subList(0, andSplit), false)
-            val b = clause(items.subList(andSplit + 1, items.size), question)
-            return "$a. $b" + if (question) "?" else if (exclaim) "!" else "."
+            val before = clause(items.subList(0, andSplit), false)
+            val after = clause(items.subList(andSplit + 1, items.size), question)
+            return "$before. $after" + if (question) "?" else if (exclaim) "!" else "."
         }
         val end = when { question -> "?"; exclaim -> "!"; else -> "." }
         return clause(items, question) + end

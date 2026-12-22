@@ -120,10 +120,10 @@ object ContainerArt {
 
     /** Art id for a separator, picked by the shape of its content (as the original renderer does). */
     fun idFor(separator: String, content: SSize): String {
-        val r = content.ratio
+        val ratio = content.ratio
         return when {
-            r > 1.5 -> "tp-c-$separator-wide"
-            r < 0.667 -> "tp-c-$separator-tall"
+            ratio > 1.5 -> "tp-c-$separator-wide"
+            ratio < 0.667 -> "tp-c-$separator-tall"
             else -> "tp-c-$separator"
         }
     }
@@ -135,7 +135,7 @@ object ContainerArt {
 
     /** Outer size the container needs so its content fits exactly in the clear body. */
     fun outerSize(id: String, content: SSize): SSize {
-        val b = BODIES[id] ?: return content
-        return SSize(content.width / (b[2] - b[0]), content.height / (b[3] - b[1]))
+        val body = BODIES[id] ?: return content
+        return SSize(content.width / (body[2] - body[0]), content.height / (body[3] - body[1]))
     }
 }

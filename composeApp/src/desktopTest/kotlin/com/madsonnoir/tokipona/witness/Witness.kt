@@ -77,7 +77,7 @@ fun main(args: Array<String>) {
     println("Witness: running ${cases.size} case(s)" + if (skipped > 0) ", skipping $skipped already passed" else "")
     // cases change settings for real (frame, captions); put the developer's own back afterward
     val saved = SETTING_KEYS.associateWith { loadSetting(it) }
-    Runtime.getRuntime().addShutdownHook(Thread { saved.forEach { (k, v) -> saveSetting(k, v ?: "") } })
+    Runtime.getRuntime().addShutdownHook(Thread { saved.forEach { (key, value) -> saveSetting(key, value ?: "") } })
     SETTING_KEYS.forEach { saveSetting(it, "") }
     application {
         Window(
@@ -135,34 +135,34 @@ class WitnessCase(
 )
 
 /** What a script can do: drive the ViewModel like a user would, and narrate. */
-class WitnessScope(val vm: TranslatorViewModel, private val narrate: (String) -> Unit) {
+class WitnessScope(val viewModel: TranslatorViewModel, private val narrate: (String) -> Unit) {
     /** Shows [step] as the current narration. */
     fun say(step: String) = narrate(step)
-    /** Waits [ms] so the watcher can see. */
-    suspend fun pause(ms: Long) = delay(ms)
+    /** Waits [milliseconds] so the watcher can see. */
+    suspend fun pause(milliseconds: Long) = delay(milliseconds)
 
-    /** Types one character at a time, [cps] characters per second, like a person on a keyboard. */
-    suspend fun type(text: String, cps: Int = 14, append: Boolean = false) {
-        var current = if (append) vm.state.value.input else ""
-        if (!append) vm.onInputChange("")
-        for (c in text) {
-            current += c
-            vm.onInputChange(current)
-            delay(1000L / cps)
+    /** Types one character at a time, [charactersPerSecond] characters per second, like a person on a keyboard. */
+    suspend fun type(text: String, charactersPerSecond: Int = 14, append: Boolean = false) {
+        var current = if (append) viewModel.state.value.input else ""
+        if (!append) viewModel.onInputChange("")
+        for (character in text) {
+            current += character
+            viewModel.onInputChange(current)
+            delay(1000L / charactersPerSecond)
         }
     }
 
     /** Pastes all at once. */
-    fun paste(text: String) = vm.onInputChange(text)
+    fun paste(text: String) = viewModel.onInputChange(text)
 
-    /** Waits until [condition] holds, or [timeoutMs] passes. */
-    suspend fun waitFor(timeoutMs: Long = 10_000, condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + timeoutMs
+    /** Waits until [condition] holds, or [timeoutMillis] passes. */
+    suspend fun waitFor(timeoutMillis: Long = 10_000, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMillis
         while (!condition() && System.currentTimeMillis() < end) delay(50)
     }
 
     /** Waits until a translation is shown. */
-    suspend fun waitForTranslation() = waitFor { vm.state.value.result != null }
+    suspend fun waitForTranslation() = waitFor { viewModel.state.value.result != null }
 }
 
 /** A few paragraphs of toki pona for the long-text cases. */
@@ -189,9 +189,9 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "The note under it says glyphs are copied as a picture.",
         ),
     ) {
-        type("I love you.", cps = 30); waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        type("I love you.", charactersPerSecond = 30); waitForTranslation()
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1500)
         say("Press Copy, then paste somewhere"); pause(10000)
     },
     WitnessCase(
@@ -204,7 +204,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
         version = 3,
     ) {
-        type("I love you.", cps = 30); waitForTranslation()
+        type("I love you.", charactersPerSecond = 30); waitForTranslation()
         say("Make the window narrow (like a phone)"); pause(6000)
         say("Tap sitelen pona, then sitelen sitelen"); pause(6000)
         say("Widen the window again"); pause(5000)
@@ -217,14 +217,14 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "Copied (or sent) pictures use the same thickness; 'Default' goes back to 100%.",
         ),
     ) {
-        type("I love you. You are my good friend.", cps = 30); waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1500)
-        say("Thin lines (50%)"); vm.onStrokeScaleChange(0.5f); pause(2000)
-        say("Thick lines (150%)"); vm.onStrokeScaleChange(1.5f); pause(2000)
+        type("I love you. You are my good friend.", charactersPerSecond = 30); waitForTranslation()
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1500)
+        say("Thin lines (50%)"); viewModel.onStrokeScaleChange(0.5f); pause(2000)
+        say("Thick lines (150%)"); viewModel.onStrokeScaleChange(1.5f); pause(2000)
         say("Open the layout picker and the full-screen viewer: same thickness"); pause(10000)
         say("Try the slider, then Default"); pause(8000)
-        vm.onStrokeScaleChange(1f)
+        viewModel.onStrokeScaleChange(1f)
     },
     WitnessCase(
         "columnWidth", "Column width setting",
@@ -238,16 +238,16 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         version = 2,
     ) {
         paste(LONG_TOKI_PONA); waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }
-        vm.onFrameChange(SsFrame.FULL_PAGE); vm.onPaperChange(PaperSize.LETTER); pause(2000)
-        say("Letter landscape: same column width, more columns"); vm.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(2500)
-        say("Thinner columns (70%)"); vm.onColumnScaleChange(0.7f); pause(2000)
-        say("Wider columns (140%)"); vm.onColumnScaleChange(1.4f); pause(2000)
-        say("A4 landscape, then A4 portrait: same margins"); vm.onPaperChange(PaperSize.A4_LANDSCAPE); pause(2000)
-        vm.onPaperChange(PaperSize.A4); pause(2000)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }
+        viewModel.onFrameChange(SsFrame.FULL_PAGE); viewModel.onPaperChange(PaperSize.LETTER); pause(2000)
+        say("Letter landscape: same column width, more columns"); viewModel.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(2500)
+        say("Thinner columns (70%)"); viewModel.onColumnScaleChange(0.7f); pause(2000)
+        say("Wider columns (140%)"); viewModel.onColumnScaleChange(1.4f); pause(2000)
+        say("A4 landscape, then A4 portrait: same margins"); viewModel.onPaperChange(PaperSize.A4_LANDSCAPE); pause(2000)
+        viewModel.onPaperChange(PaperSize.A4); pause(2000)
         say("Now try the slider yourself, then 'Default'"); pause(8000)
-        vm.onColumnScaleChange(1f); vm.onPaperChange(PaperSize.LETTER); vm.onFrameChange(SsFrame.FIT); pause(1000)
+        viewModel.onColumnScaleChange(1f); viewModel.onPaperChange(PaperSize.LETTER); viewModel.onFrameChange(SsFrame.FIT); pause(1000)
     },
     WitnessCase(
         "pictureMode", "Picture mode and the full-screen viewer",
@@ -261,10 +261,10 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
     ) {
         say("Make the window narrow, like a phone"); pause(5000)
-        type("I love you. You are my good friend.", cps = 30)
+        type("I love you. You are my good friend.", charactersPerSecond = 30)
         waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1500)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1500)
         say("Click the text box, unfold the translation, open Page settings"); pause(10000)
         say("Open full screen (top right of the picture); zoom, pan, page, tap a sentence"); pause(15000)
         say("A long text in full screen"); paste(LONG_TOKI_PONA); waitForTranslation(); pause(8000)
@@ -282,15 +282,15 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         version = 2,
     ) {
         say("Make the window large and landscape (e.g. maximize it)"); pause(5000)
-        type("I love you. You are my good friend.", cps = 30)
+        type("I love you. You are my good friend.", charactersPerSecond = 30)
         waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1500)
-        say("Full page from the tools panel: the whole sheet fits"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(2500)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1500)
+        say("Full page from the tools panel: the whole sheet fits"); viewModel.onFrameChange(SsFrame.FULL_PAGE); pause(2500)
         say("A long text: page through it with the arrows")
         paste(LONG_TOKI_PONA + "\n" + LONG_TOKI_PONA); waitForTranslation(); pause(8000)
         say("Now resize: narrow, then tall, then wide again"); pause(12000)
-        vm.onFrameChange(SsFrame.FIT); pause(1000)
+        viewModel.onFrameChange(SsFrame.FIT); pause(1000)
     },
     WitnessCase(
         "layoutPicker", "Choosing a sentence's layout from a grid",
@@ -306,16 +306,16 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
         version = 2,
     ) {
-        type("jan Jame li olin e jan Anjela. mi wile moku e kili.", cps = 30)
+        type("jan Jame li olin e jan Anjela. mi wile moku e kili.", charactersPerSecond = 30)
         waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1000)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1000)
         say("Tap a sentence, scroll the grid, and pick a layout"); pause(8000)
         say("Open it again; rest the mouse on a layout, try X, then the check"); pause(12000)
         say("Tap it again: your pick is checked. Press Cancel"); pause(6000)
-        say("Switching views keeps the pick"); vm.onGlyphStyleChange(GlyphStyle.LATIN); pause(1200)
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN); pause(2000)
-        say("Editing the text resets it"); type(" sina pona.", cps = 14, append = true); pause(2500)
+        say("Switching views keeps the pick"); viewModel.onGlyphStyleChange(GlyphStyle.LATIN); pause(1200)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN); pause(2000)
+        say("Editing the text resets it"); type(" sina pona.", charactersPerSecond = 14, append = true); pause(2500)
     },
     WitnessCase(
         "redesign", "Modern layout: language bar, input card, result card, writing card, actions",
@@ -329,16 +329,16 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
     ) {
         say("Empty screen with examples"); pause(2000)
-        say("Tap an example"); vm.onInputChange("I love you."); waitForTranslation(); pause(2000)
-        say("Clear"); vm.onInputChange(""); pause(1500)
+        say("Tap an example"); viewModel.onInputChange("I love you."); waitForTranslation(); pause(2000)
+        say("Clear"); viewModel.onInputChange(""); pause(1500)
         say("Type toki pona"); type("sina pona mute. mi olin e sina."); waitForTranslation(); pause(1500)
         say("Open 'Show word by word' yourself, then close it"); pause(4000)
-        say("sitelen pona"); vm.onGlyphStyleChange(GlyphStyle.SITELEN_PONA); pause(1500)
-        say("sitelen sitelen"); vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1500)
-        say("Full page shows paper settings"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(2000)
-        say("Back to fit"); vm.onFrameChange(SsFrame.FIT); pause(1500)
-        say("Copy"); vm.requestExport(copy = true); pause(2000)
+        say("sitelen pona"); viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_PONA); pause(1500)
+        say("sitelen sitelen"); viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1500)
+        say("Full page shows paper settings"); viewModel.onFrameChange(SsFrame.FULL_PAGE); pause(2000)
+        say("Back to fit"); viewModel.onFrameChange(SsFrame.FIT); pause(1500)
+        say("Copy"); viewModel.requestExport(copy = true); pause(2000)
     },
     WitnessCase(
         "typing", "Typing stays smooth",
@@ -349,7 +349,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
     ) {
         say("Typing a long paragraph at a fast, steady speed…")
-        type(LONG_ENGLISH, cps = 22)
+        type(LONG_ENGLISH, charactersPerSecond = 22)
         say("Done typing. The translation should settle within a moment.")
         pause(2000)
     },
@@ -362,7 +362,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
     ) {
         for (chunk in listOf("I love you", " and our cat", ". We eat fish", " tonight.")) {
             say("Typing \"${chunk.trim()}\"… then pausing")
-            type(chunk, cps = 10, append = true)
+            type(chunk, charactersPerSecond = 10, append = true)
             pause(1500)
         }
     },
@@ -377,9 +377,9 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         type("I will see you this week.")
         waitForTranslation(); pause(1200)
         say("Swapping direction")
-        vm.onSwapDirection(); pause(2000)
+        viewModel.onSwapDirection(); pause(2000)
         say("Swapping back")
-        vm.onSwapDirection(); pause(2000)
+        viewModel.onSwapDirection(); pause(2000)
     },
     WitnessCase(
         "detect", "Language auto-detect and glyph paste",
@@ -389,7 +389,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
     ) {
         say("Typing toki pona while the toggle says English")
-        type("soweli mi li pona", cps = 12)
+        type("soweli mi li pona", charactersPerSecond = 12)
         pause(2000)
         say("Pasting a sitelen pona glyph message")
         paste("\uDB86\uDD34 \uDB86\uDD45 \uDB86\uDD09 \uDB86\uDD5E")
@@ -404,19 +404,19 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
     ) {
         say("Typing two sentences")
-        type("jan Jame li olin e jan Anjela. mi wile moku e mulapisu.", cps = 30)
+        type("jan Jame li olin e jan Anjela. mi wile moku e mulapisu.", charactersPerSecond = 30)
         waitForTranslation()
         say("Switching to sitelen sitelen")
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1200)
-        val count = vm.state.value.ssDoc?.variantCount(0 to 0) ?: 1
-        for (v in 1 until minOf(count, 6)) {
-            say("First sentence: layout ${v + 1} of $count")
-            vm.ssChoices[0 to 0] = v
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1200)
+        val count = viewModel.state.value.sitelenSitelenDocument?.variantCount(0 to 0) ?: 1
+        for (variant in 1 until minOf(count, 6)) {
+            say("First sentence: layout ${variant + 1} of $count")
+            viewModel.sitelenSitelenChoices[0 to 0] = variant
             pause(900)
         }
         say("Editing the text: layouts should reset")
-        type(" sina pona.", cps = 14, append = true)
+        type(" sina pona.", charactersPerSecond = 14, append = true)
         pause(2000)
     },
     WitnessCase(
@@ -431,20 +431,20 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         ),
         version = 6,
     ) {
-        type("I love you. You smell bad.", cps = 30)
+        type("I love you. You smell bad.", charactersPerSecond = 30)
         waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1000)
-        say("Full Page"); vm.onFrameChange(SsFrame.FULL_PAGE); pause(1500)
-        say("A4 paper"); vm.onPaperChange(PaperSize.A4); pause(1500)
-        say("A4 landscape"); vm.onPaperChange(PaperSize.A4_LANDSCAPE); pause(1500)
-        say("Letter landscape"); vm.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(1500)
-        say("Letter portrait"); vm.onPaperChange(PaperSize.LETTER); pause(1500)
-        say("Fit to Message"); vm.onFrameChange(SsFrame.FIT); pause(1500)
-        say("Latin captions"); vm.onCaptionsChange(latin = true, pona = false, english = false); pause(1500)
-        say("+ sitelen pona captions"); vm.onCaptionsChange(latin = true, pona = true, english = false); pause(1500)
-        say("+ English captions"); vm.onCaptionsChange(latin = true, pona = true, english = true); pause(2000)
-        say("Captions off"); vm.onCaptionsChange(latin = false, pona = false, english = false); pause(1200)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1000)
+        say("Full Page"); viewModel.onFrameChange(SsFrame.FULL_PAGE); pause(1500)
+        say("A4 paper"); viewModel.onPaperChange(PaperSize.A4); pause(1500)
+        say("A4 landscape"); viewModel.onPaperChange(PaperSize.A4_LANDSCAPE); pause(1500)
+        say("Letter landscape"); viewModel.onPaperChange(PaperSize.LETTER_LANDSCAPE); pause(1500)
+        say("Letter portrait"); viewModel.onPaperChange(PaperSize.LETTER); pause(1500)
+        say("Fit to Message"); viewModel.onFrameChange(SsFrame.FIT); pause(1500)
+        say("Latin captions"); viewModel.onCaptionsChange(latin = true, pona = false, english = false); pause(1500)
+        say("+ sitelen pona captions"); viewModel.onCaptionsChange(latin = true, pona = true, english = false); pause(1500)
+        say("+ English captions"); viewModel.onCaptionsChange(latin = true, pona = true, english = true); pause(2000)
+        say("Captions off"); viewModel.onCaptionsChange(latin = false, pona = false, english = false); pause(1200)
     },
     WitnessCase(
         "export", "Sending a long text stays responsive",
@@ -457,12 +457,12 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         say("Pasting a long text")
         paste(LONG_ENGLISH)
         waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1000)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1000)
         say("Pressing Copy (the picture is built in the background)")
-        vm.requestExport(copy = true)
-        waitFor(30_000) { !vm.state.value.exporting }
-        say("Export finished: ${vm.state.value.status}")
+        viewModel.requestExport(copy = true)
+        waitFor(30_000) { !viewModel.state.value.exporting }
+        say("Export finished: ${viewModel.state.value.status}")
         pause(2000)
     },
     WitnessCase(
@@ -476,22 +476,22 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         say("Pasting a long text")
         paste(LONG_TOKI_PONA)
         waitForTranslation()
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        waitFor { vm.state.value.ssDoc != null }; pause(1200)
-        val doc = vm.state.value.ssDoc
-        val keys = doc?.sentences?.flatten()?.filter { it.count > 1 }?.map { it.key }.orEmpty()
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null }; pause(1200)
+        val document = viewModel.state.value.sitelenSitelenDocument
+        val keys = document?.sentences?.flatten()?.filter { it.count > 1 }?.map { it.key }.orEmpty()
         for (key in listOfNotNull(keys.firstOrNull(), keys.getOrNull(keys.size / 2), keys.lastOrNull()).distinct()) {
-            val count = doc?.variantCount(key) ?: 1
-            for (v in 1 until minOf(count, 5)) {
-                say("Sentence ${key.second + 1} of line ${key.first + 1}: layout ${v + 1} of $count")
-                vm.ssChoices[key] = v
+            val count = document?.variantCount(key) ?: 1
+            for (variant in 1 until minOf(count, 5)) {
+                say("Sentence ${key.second + 1} of line ${key.first + 1}: layout ${variant + 1} of $count")
+                viewModel.sitelenSitelenChoices[key] = variant
                 pause(500)
             }
         }
         say("Pressing Copy: drawings are reused, so this should be quick")
-        vm.requestExport(copy = true)
-        waitFor(30_000) { !vm.state.value.exporting }
-        say("Export finished: ${vm.state.value.status}")
+        viewModel.requestExport(copy = true)
+        waitFor(30_000) { !viewModel.state.value.exporting }
+        say("Export finished: ${viewModel.state.value.status}")
         pause(1500)
     },
     WitnessCase(
@@ -502,17 +502,17 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "Containers that touch meet cleanly, with no double gaps.",
         ),
     ) {
-        vm.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
-        for (s in listOf(
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        for (sentence in listOf(
             "jan Jame li olin e jan Anjela.",
             "mi wile moku e mulapisu.",
             "o pana e tenpo lili mi mute luka luka.",
             "sina moku kepeken ilo lon tomo.",
             "soweli lili li lape lon tomo mi.",
         )) {
-            say(s)
-            paste(s)
-            waitFor { vm.state.value.ssDoc != null && vm.state.value.tokiPona == s }
+            say(sentence)
+            paste(sentence)
+            waitFor { viewModel.state.value.sitelenSitelenDocument != null && viewModel.state.value.tokiPona == sentence }
             pause(2500)
         }
     },
@@ -571,13 +571,13 @@ private fun WitnessHarness(cases: List<WitnessCase>, ledger: Ledger, skipped: In
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0A8C0),
                 )
                 HorizontalDivider()
-                results.forEachIndexed { i, r ->
-                    val mark = when (r.verdict) {
+                results.forEachIndexed { i, result ->
+                    val mark = when (result.verdict) {
                         Verdict.PASS -> "✓"; Verdict.FAIL -> "✗"; Verdict.SKIPPED -> "–"
                         Verdict.PENDING -> if (i == index) "▶" else "·"
                     }
                     Text(
-                        "$mark  ${r.case.title}",
+                        "$mark  ${result.case.title}",
                         color = if (i == index) Color.White else Color(0xFF9A93A8),
                         fontWeight = if (i == index) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -614,13 +614,13 @@ private fun WitnessHarness(cases: List<WitnessCase>, ledger: Ledger, skipped: In
             // ---- the app under test: a fresh ViewModel for every run, so cases don't leak into each other
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 if (current != null) key(index, run) {
-                    val vm = remember { TranslatorViewModel() }
-                    App(vm)
+                    val viewModel = remember { TranslatorViewModel() }
+                    App(viewModel)
                     LaunchedEffect(started) {
                         if (!started) return@LaunchedEffect
                         running = true
                         delay(600) // let the window settle and the glyphs load before acting
-                        WitnessScope(vm) { step = it }.apply { current.case.script(this) }
+                        WitnessScope(viewModel) { step = it }.apply { current.case.script(this) }
                         running = false
                         finished = true
                     }
@@ -646,7 +646,7 @@ private fun writeReport(results: List<Result>, stamp: String) {
         appendLine()
         appendLine("| Case | Verdict | Notes |")
         appendLine("|---|---|---|")
-        for (r in results) appendLine("| ${r.case.title} | ${r.verdict.name.lowercase()} | ${r.notes.replace("|", "\\|").replace("\n", " ")} |")
+        for (result in results) appendLine("| ${result.case.title} | ${result.verdict.name.lowercase()} | ${result.notes.replace("|", "\\|").replace("\n", " ")} |")
     }
     runFile.writeText(text)
     latest.writeText(text)

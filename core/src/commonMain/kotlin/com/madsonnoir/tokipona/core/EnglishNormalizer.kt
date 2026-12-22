@@ -5,8 +5,8 @@ internal object EnglishNormalizer {
     /**
      * Expands contractions ("I'm" -> "I am"), joins phrases that act as one word ("ice cream", "next week") and splits off possessive 's.
      */
-    internal fun expandContractions(s: String): String {
-        var r = s.replace('’', '\'').replace(ICE_CREAM_RE, "icecream")
+    internal fun expandContractions(text: String): String {
+        var result = text.replace('’', '\'').replace(ICE_CREAM_RE, "icecream")
             .replace(TIME_PHRASE_RE) {
                 (it.groupValues[1] + it.groupValues[2]).lowercase()
             }
@@ -18,8 +18,8 @@ internal object EnglishNormalizer {
             "she's" to "she is", "there's" to "there is", "y'all" to "yall", "gonna" to "going to",
             "wanna" to "want to", "gotta" to "have to",
         )
-        for ((a, b) in rules) r = r.replace(a, b, ignoreCase = true)
-        return r.replace(POSSESSIVE_RE) { "${it.groupValues[1]} 's" } // possessive marker
+        for ((contraction, expansion) in rules) result = result.replace(contraction, expansion, ignoreCase = true)
+        return result.replace(POSSESSIVE_RE) { "${it.groupValues[1]} 's" } // possessive marker
     }
 
     // ------------------------------------------------------------------ tagging

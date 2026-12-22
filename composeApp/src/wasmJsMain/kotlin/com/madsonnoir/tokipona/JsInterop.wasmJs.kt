@@ -8,15 +8,15 @@ package com.madsonnoir.tokipona
 
 /** Copies [bytes] into a JavaScript Uint8Array, for the Web APIs below. */
 internal fun toUint8Array(bytes: ByteArray): JsAny {
-    val a = jsNewUint8Array(bytes.size)
-    for (i in bytes.indices) jsSetByte(a, i, bytes[i].toInt() and 0xFF)
-    return a
+    val array = jsNewUint8Array(bytes.size)
+    for (i in bytes.indices) jsSetByte(array, i, bytes[i].toInt() and 0xFF)
+    return array
 }
 
 /** A new, zero-filled Uint8Array of [size] bytes. */
 internal fun jsNewUint8Array(size: Int): JsAny = js("new Uint8Array(size)")
-/** Sets byte [i] of Uint8Array [a] to [v]. */
-internal fun jsSetByte(a: JsAny, i: Int, v: Int): Unit = js("a[i] = v")
+/** Sets byte [i] of Uint8Array [array] to [value]. */
+internal fun jsSetByte(array: JsAny, i: Int, value: Int): Unit = js("array[i] = value")
 /** Puts [text] on the clipboard (errors are logged to the browser console). */
 internal fun jsCopyText(text: String): Unit = js("navigator.clipboard.writeText(text).catch(function (e) { console.log(e); })")
 /** Puts PNG [bytes] on the clipboard as an image. */

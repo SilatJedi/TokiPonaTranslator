@@ -77,7 +77,7 @@ data class LOption(
 /** Packs parsed sentences into layout options (see the port note at the top of this file). */
 class SsLayoutEngine {
     /** Tolerance for comparing sizes. */
-    private val eps = 1e-6
+    private val epsilon = 1e-6
     /** Options more than this many times the smallest area are dropped. */
     private val maxSurfaceRatio = 2.0
 
@@ -111,16 +111,16 @@ class SsLayoutEngine {
     private fun combine(index: Int, entries: List<Entry>, units: List<LUnit>, out: MutableList<LOption>) {
         val entry = entries[index]
         for (option in entry.options) {
-            val sep = entry.separator
-            val art = if (sep != null && entry.type == LayoutType.CONTAINER && sep in ContainerArt.DECORATED) {
-                ContainerArt.idFor(sep, option.size).takeIf { ContainerArt.body(it) != null }
+            val separator = entry.separator
+            val art = if (separator != null && entry.type == LayoutType.CONTAINER && separator in ContainerArt.DECORATED) {
+                ContainerArt.idFor(separator, option.size).takeIf { ContainerArt.body(it) != null }
             } else null
             val outer = if (art != null) ContainerArt.outerSize(art, option.size) else option.size
-            val next = units + LUnit.Container(option.state.units, outer, sep, entry.type, art, option.size)
+            val next = units + LUnit.Container(option.state.units, outer, separator, entry.type, art, option.size)
             if (index + 1 < entries.size) {
                 combine(index + 1, entries, next, out)
             } else {
-                for (opt in layoutContainer(next)) out += opt.copy(separator = null, type = entry.type)
+                for (combined in layoutContainer(next)) out += combined.copy(separator = null, type = entry.type)
             }
         }
     }
@@ -138,68 +138,68 @@ class SsLayoutEngine {
     /** Every way of packing [units] into one container, keeping the smallest-area options. */
     fun layoutContainer(units: List<LUnit>): List<LOption> {
         if (units.isEmpty()) return emptyList()
-        val s = Search()
+        val search = Search()
         val first = units[0].size
         val state = LState(listOf(Placed(units[0], first, SPos(0.0, 0.0))), first, listOf(SPos(first.width, first.height)))
         if (units.size == 1) {
-            s.options += LOption(LayoutType.CONTAINER, null, state, state.size)
-            return s.options
+            search.options += LOption(LayoutType.CONTAINER, null, state, state.size)
+            return search.options
         }
         for (j in 1 until units.size) {
-            if (!isPunctuation(units[1])) place(units, state, 1, j, false, s)
-            place(units, state, 1, j, true, s)
+            if (!isPunctuation(units[1])) place(units, state, 1, j, false, search)
+            place(units, state, 1, j, true, search)
         }
-        return s.options
+        return search.options
     }
 
     /**
      * Tries placing [length] blocks starting at [index] as one run, below ([goesDown]) or to the right of what is placed; recurses until every block is placed.
      */
-    private fun place(units: List<LUnit>, state: LState, index: Int, length: Int, goesDown: Boolean, s: Search) {
+    private fun place(units: List<LUnit>, state: LState, index: Int, length: Int, goesDown: Boolean, search: Search) {
         if (index + length > units.size) return
-        val prevSize = units[index].size
+        val previousSize = units[index].size
         val start = if (goesDown) SPos(0.0, state.size.height) else SPos(state.size.width, 0.0)
 
-        var sumW = 0.0; var sumH = 0.0
+        var sumWidth = 0.0; var sumHeight = 0.0
         for (i in index until index + length) {
-            val a = units[i].size
-            if ((goesDown && abs(a.height - prevSize.height) > eps) || (!goesDown && abs(a.width - prevSize.width) > eps)) return
-            sumW += a.width; sumH += a.height
+            val unitSize = units[i].size
+            if ((goesDown && abs(unitSize.height - previousSize.height) > epsilon) || (!goesDown && abs(unitSize.width - previousSize.width) > epsilon)) return
+            sumWidth += unitSize.width; sumHeight += unitSize.height
         }
 
         val placed = state.units.toMutableList()
         val forbidden = state.forbidden.toMutableList()
         var size = state.size
-        var cur = start
+        var cursor = start
         for (i in index until index + length) {
-            val a = units[i].size
-            val add = if (goesDown) a.height * size.width / sumW else a.width * size.height / sumH
-            val g = if (goesDown) SSize(a.width * add / a.height, add) else SSize(add, a.height * add / a.width)
+            val unitSize = units[i].size
+            val add = if (goesDown) unitSize.height * size.width / sumWidth else unitSize.width * size.height / sumHeight
+            val grown = if (goesDown) SSize(unitSize.width * add / unitSize.height, add) else SSize(add, unitSize.height * add / unitSize.width)
             if (i == index) {
-                size = if (goesDown) SSize(size.width, size.height + g.height) else SSize(size.width + g.width, size.height)
+                size = if (goesDown) SSize(size.width, size.height + grown.height) else SSize(size.width + grown.width, size.height)
             }
-            if (goesDown && forbidden.any { abs(it.x - cur.x) < eps && abs(it.y - cur.y) < eps }) return
-            placed += Placed(units[i], g, cur)
-            cur = if (goesDown) SPos(cur.x + g.width, cur.y) else SPos(cur.x, cur.y + g.height)
-            forbidden += if (goesDown) SPos(cur.x + g.width, cur.y) else SPos(cur.x, cur.y + g.height)
+            if (goesDown && forbidden.any { abs(it.x - cursor.x) < epsilon && abs(it.y - cursor.y) < epsilon }) return
+            placed += Placed(units[i], grown, cursor)
+            cursor = if (goesDown) SPos(cursor.x + grown.width, cursor.y) else SPos(cursor.x, cursor.y + grown.height)
+            forbidden += if (goesDown) SPos(cursor.x + grown.width, cursor.y) else SPos(cursor.x, cursor.y + grown.height)
         }
         val newState = LState(placed, size, forbidden)
 
         if (index + length == units.size) {
-            finalize(newState, s); return
+            finalize(newState, search); return
         }
         val next = index + length
         for (j in 1 until units.size - next + 1) {
-            if (!isPunctuation(units[next])) place(units, newState, next, j, false, s)
-            place(units, newState, next, j, true, s)
+            if (!isPunctuation(units[next])) place(units, newState, next, j, false, search)
+            place(units, newState, next, j, true, search)
         }
     }
 
     /** Scales a finished layout so the smallest glyph is 1 unit, and keeps it if it is small enough and new. */
-    private fun finalize(state: LState, s: Search) {
+    private fun finalize(state: LState, search: Search) {
         // normalize so the smallest glyph is unit size
         var minSize = 1.0
-        for (g in state.units) if (g.size.width < minSize) minSize = max(g.size.width, g.size.height)
+        for (placed in state.units) if (placed.size.width < minSize) minSize = max(placed.size.width, placed.size.height)
         val units = state.units.map {
             it.copy(
                 size = SSize(it.size.width / minSize, it.size.height / minSize),
@@ -207,35 +207,35 @@ class SsLayoutEngine {
             )
         }
         val size = SSize(state.size.width / minSize, state.size.height / minSize)
-        val opt = LOption(LayoutType.CONTAINER, null, LState(units, size, state.forbidden), size)
+        val option = LOption(LayoutType.CONTAINER, null, LState(units, size, state.forbidden), size)
 
-        s.minSurface = min(s.minSurface, opt.surface)
-        if (opt.surface / s.minSurface < maxSurfaceRatio) {
-            val key = key(opt)
-            if (s.seen.add(key)) s.options += opt
+        search.minSurface = min(search.minSurface, option.surface)
+        if (option.surface / search.minSurface < maxSurfaceRatio) {
+            val key = key(option)
+            if (search.seen.add(key)) search.options += option
         }
     }
 
-    /** [d] to 4 decimal places, for [key]. */
-    private fun f4(d: Double): String = ((d * 10000).toLong()).toString()
+    /** [value] to 4 decimal places, for [key]. */
+    private fun f4(value: Double): String = ((value * 10000).toLong()).toString()
 
     /** A text key that is the same for identical layouts. */
-    private fun key(o: LOption): String = buildString {
-        append(o.type).append(':').append(f4(o.size.width)).append(':').append(f4(o.size.height))
-        for (p in o.state.units) {
+    private fun key(option: LOption): String = buildString {
+        append(option.type).append(':').append(f4(option.size.width)).append(':').append(f4(option.size.height))
+        for (placed in option.state.units) {
             append('|')
-            when (val u = p.unit) {
-                is LUnit.Word -> append("w:").append(u.token)
-                is LUnit.Syllable -> append("s:").append(u.token)
-                is LUnit.Container -> append("c:").append(u.type).append(u.separator)
+            when (val unit = placed.unit) {
+                is LUnit.Word -> append("w:").append(unit.token)
+                is LUnit.Syllable -> append("s:").append(unit.token)
+                is LUnit.Container -> append("c:").append(unit.type).append(unit.separator)
             }
-            append(f4(p.position.x)).append(',').append(f4(p.position.y)).append(',')
-                .append(f4(p.size.width)).append(',').append(f4(p.size.height))
+            append(f4(placed.position.x)).append(',').append(f4(placed.position.y)).append(',')
+                .append(f4(placed.size.width)).append(',').append(f4(placed.size.height))
         }
     }
 
-    /** Whether [u] is punctuation (which is never placed beside other blocks). */
-    private fun isPunctuation(u: LUnit) = u is LUnit.Container && u.type == LayoutType.PUNCTUATION
+    /** Whether [unit] is punctuation (which is never placed beside other blocks). */
+    private fun isPunctuation(unit: LUnit) = unit is LUnit.Container && unit.type == LayoutType.PUNCTUATION
 
     /**
      * Lays out the words of a phrase; small modifiers (lili, mute...) get half-height cells, number and joining words half-width ones.
@@ -246,7 +246,7 @@ class SsLayoutEngine {
         val punct = setOf("period", "exclamation", "question")
         val single = setOf("comma", "colon")
         val large = setOf("la", "banner")
-        fun sizeOf(t: String) = when (t) {
+        fun sizeOf(token: String) = when (token) {
             in single -> SSize(4.0, 0.5)
             in punct -> SSize(4.0, 0.75)
             in large -> SSize(4.0, 1.0)
@@ -285,19 +285,19 @@ fun glyphSpread(option: LOption): Double {
 fun glyphHeights(option: LOption): List<Double> {
     val heights = ArrayList<Double>()
     fun walk(units: List<Placed>, scale: Double) {
-        for (p in units) when (val u = p.unit) {
-            is LUnit.Container -> if (u.type == LayoutType.CONTAINER) {
+        for (placed in units) when (val unit = placed.unit) {
+            is LUnit.Container -> if (unit.type == LayoutType.CONTAINER) {
                 // the renderer insets container content: decorated art by its glyph margin, plain
                 // containers (li, e...) by their content scale, bare groups barely at all
                 val inset = when {
-                    u.art != null -> 1.2
-                    u.separator != null -> 1.32
+                    unit.art != null -> 1.2
+                    unit.separator != null -> 1.32
                     else -> 1.02
                 }
-                walk(u.units, scale * p.size.width / u.size.width / inset)
+                walk(unit.units, scale * placed.size.width / unit.size.width / inset)
             }
-            is LUnit.Word -> if (u.token !in PUNCTUATION_TOKENS) heights += p.size.height * scale / u.size.height
-            is LUnit.Syllable -> heights += p.size.height * scale / u.size.height
+            is LUnit.Word -> if (unit.token !in PUNCTUATION_TOKENS) heights += placed.size.height * scale / unit.size.height
+            is LUnit.Syllable -> heights += placed.size.height * scale / unit.size.height
         }
     }
     walk(option.state.units, 1.0)
@@ -342,18 +342,18 @@ fun layoutSentenceVariants(
             legible.sortedBy { abs(it.first.ratio - optimalRatio) }
         } else {
             // nothing reaches the minimum: trade a little shape for the biggest smallest-glyph
-            scored.sortedByDescending { (o, spread) -> spread - 0.15 * abs(ln(o.ratio / optimalRatio)) }
+            scored.sortedByDescending { (option, spread) -> spread - 0.15 * abs(ln(option.ratio / optimalRatio)) }
         }
         // many options are the same picture reached different ways: keep one per shape
         val distinct = ranked.map { it.first }
-            .distinctBy { o -> "${(o.ratio * 1000).toInt()}|${(glyphSpread(o) * 1000).toInt()}|${o.type}" }
+            .distinctBy { option -> "${(option.ratio * 1000).toInt()}|${(glyphSpread(option) * 1000).toInt()}|${option.type}" }
             .take(maxPerCompound)
         if (distinct.isNotEmpty()) compounds += distinct
         buffer.clear()
     }
-    for (p in sentence.parts) {
-        buffer += p
-        if (p.kind == PartKind.PUNCTUATION) flush()
+    for (part in sentence.parts) {
+        buffer += part
+        if (part.kind == PartKind.PUNCTUATION) flush()
     }
     flush()
     return compounds

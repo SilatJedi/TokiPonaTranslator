@@ -71,26 +71,26 @@ class SsCaptions(
         )
     }
 
-    /** Caption height in inches for [sp] set in a column [colW] inches wide (0 when captions are off). */
-    fun height(sp: SsSentencePic, colW: Double): Double {
-        val parts = lines(sp.text)
+    /** Caption height in inches for [sentencePicture] set in a column [columnWidth] inches wide (0 when captions are off). */
+    fun height(sentencePicture: SsSentencePic, columnWidth: Double): Double {
+        val parts = lines(sentencePicture.text)
         if (parts.isEmpty()) return 0.0
-        return parts.sumOf { (t, st) -> measure(t, st, REF, (colW * REF).toFloat()).size.height.toDouble() / REF } +
+        return parts.sumOf { (text, style) -> measure(text, style, REF, (columnWidth * REF).toFloat()).size.height.toDouble() / REF } +
             (parts.size - 1) * LINE_GAP_IN
     }
 
     /**
-     * Draws [p]'s caption; [k] is px per inch and ([ox], [oy]) the page origin in px. Lines that would be under
+     * Draws [placement]'s caption; [scale] is px per inch and ([offsetX], [offsetY]) the page origin in px. Lines that would be under
      * [MIN_DRAW_PX] tall are skipped: on a tiny page they'd be unreadable, and text laid out at a size of 0 throws.
      */
-    fun DrawScope.draw(p: PagePlacement, k: Float, ox: Float, oy: Float) {
-        if (p.capH <= 0 || !(k > 0f) || !k.isFinite()) return
-        var y = oy + (p.capY * k).toFloat()
-        for ((t, st) in lines(p.text)) {
-            if (st.fontSize.value * k < MIN_DRAW_PX) continue
-            val r = measure(t, st, k, (p.capW * k).toFloat())
-            drawText(r, topLeft = Offset(ox + (p.capX * k).toFloat(), y))
-            y += r.size.height + (LINE_GAP_IN * k).toFloat()
+    fun DrawScope.draw(placement: PagePlacement, scale: Float, offsetX: Float, offsetY: Float) {
+        if (placement.captionHeight <= 0 || !(scale > 0f) || !scale.isFinite()) return
+        var y = offsetY + (placement.captionY * scale).toFloat()
+        for ((text, style) in lines(placement.text)) {
+            if (style.fontSize.value * scale < MIN_DRAW_PX) continue
+            val measured = measure(text, style, scale, (placement.captionWidth * scale).toFloat())
+            drawText(measured, topLeft = Offset(offsetX + (placement.captionX * scale).toFloat(), y))
+            y += measured.size.height + (LINE_GAP_IN * scale).toFloat()
         }
     }
 

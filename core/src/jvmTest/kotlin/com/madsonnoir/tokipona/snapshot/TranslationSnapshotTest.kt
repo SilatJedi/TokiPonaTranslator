@@ -12,10 +12,10 @@ class TranslationSnapshotTest {
 
     @Test
     fun corpusTranslationsAreUnchanged() {
-        val en = EnglishToTokiPona()
-        val tp = TokiPonaToEnglish()
+        val englishToTokiPona = EnglishToTokiPona()
+        val tokiPonaToEnglish = TokiPonaToEnglish()
         val text = File("src/jvmTest/snapshots/translation-corpus.txt").readLines().filter { it.isNotBlank() }
-            .joinToString("\n") { line -> "> $line\n  tp: ${en.translate(line).output}\n  en: ${tp.translate(line).output}" }
+            .joinToString("\n") { line -> "> $line\n  tp: ${englishToTokiPona.translate(line).output}\n  en: ${tokiPonaToEnglish.translate(line).output}" }
         Snapshots.check("translations.txt", text + "\n")
     }
 }

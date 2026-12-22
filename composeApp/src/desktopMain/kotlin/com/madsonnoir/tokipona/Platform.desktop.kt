@@ -22,8 +22,8 @@ actual fun encodePng(image: androidx.compose.ui.graphics.ImageBitmap): ByteArray
         .encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes
 
 actual fun shareImage(png: ByteArray, caption: String): String {
-    val dir = java.io.File(System.getProperty("user.home"), "Pictures").apply { mkdirs() }
-    val file = java.io.File(dir, "sitelen-sitelen-${System.currentTimeMillis()}.png")
+    val directory = java.io.File(System.getProperty("user.home"), "Pictures").apply { mkdirs() }
+    val file = java.io.File(directory, "sitelen-sitelen-${System.currentTimeMillis()}.png")
     file.writeBytes(png)
     copyImage(png, caption)
     return "Picture copied - paste it into Messages (also saved to ${file.absolutePath})"
@@ -54,9 +54,9 @@ actual fun copyText(text: String): String {
 }
 
 /** The app's settings store (Java preferences). */
-private val prefs by lazy { java.util.prefs.Preferences.userRoot().node("com/madsonnoir/tokipona") }
-actual fun loadSetting(key: String): String? = runCatching { prefs.get(key, null) }.getOrNull()
-actual fun saveSetting(key: String, value: String) { runCatching { prefs.put(key, value); prefs.flush() } }
+private val preferences by lazy { java.util.prefs.Preferences.userRoot().node("com/madsonnoir/tokipona") }
+actual fun loadSetting(key: String): String? = runCatching { preferences.get(key, null) }.getOrNull()
+actual fun saveSetting(key: String, value: String) { runCatching { preferences.put(key, value); preferences.flush() } }
 
 actual fun isTabletDevice(): Boolean = false
 

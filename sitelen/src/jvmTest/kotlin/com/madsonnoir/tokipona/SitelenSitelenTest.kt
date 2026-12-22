@@ -21,16 +21,16 @@ class SitelenSitelenTest {
     private val words = com.madsonnoir.tokipona.core.Lexicon.PU_ORDER.toSet()
 
     @Test fun parsesContainers() {
-        val s = SsParser(words).parse("mi olin e sina.").single()
+        val sentence = SsParser(words).parse("mi olin e sina.").single()
         // "mi olin" stays one block (no li box), then the e container around "sina"
-        assertEquals(listOf(PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PUNCTUATION), s.parts.map { it.kind })
-        assertEquals(listOf("mi", "olin"), s.parts[0].tokens)
-        assertEquals("e", s.parts[1].separator)
+        assertEquals(listOf(PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PUNCTUATION), sentence.parts.map { it.kind })
+        assertEquals(listOf("mi", "olin"), sentence.parts[0].tokens)
+        assertEquals("e", sentence.parts[1].separator)
     }
 
     @Test fun namesBecomeCartouchesEvenInAddresses() {
-        val s = SsParser(words).parse("jan Sala o, sina pona!").single()
-        val address = s.parts.first()
+        val sentence = SsParser(words).parse("jan Sala o, sina pona!").single()
+        val address = sentence.parts.first()
         assertEquals(PartKind.ADDRESS, address.kind)
         val cartouche = address.parts!!.single { it.separator == "cartouche" }
         assertEquals(listOf("sa", "la"), cartouche.tokens)
@@ -38,8 +38,8 @@ class SitelenSitelenTest {
 
     @Test fun layoutProducesOneCompoundPerPunctuatedChunk() {
         val parser = SsParser(words)
-        val s = parser.parse("tenpo pini la mi moku e kili.").single()
-        val compounds = layoutSentence(SsLayoutEngine(), s)
+        val sentence = parser.parse("tenpo pini la mi moku e kili.").single()
+        val compounds = layoutSentence(SsLayoutEngine(), sentence)
         assertTrue(compounds.isNotEmpty())
         assertTrue(compounds.all { it.size.width > 0 && it.size.height > 0 })
     }
@@ -51,10 +51,10 @@ class SitelenSitelenTest {
     }
 
     @Test fun rendererEmitsLiRectangle() {
-        val s = SsParser(words).parse("jan pona li pona.").single()
-        val pic = com.madsonnoir.tokipona.glyphs.sitelensitelen.SsRenderer().render(layoutSentence(SsLayoutEngine(), s))
-        assertTrue(pic.ops.any { it is DrawOp.RoundRect })
-        assertTrue(pic.ops.any { it is DrawOp.Symbol && it.id == "tp-wg-jan" })
+        val sentence = SsParser(words).parse("jan pona li pona.").single()
+        val picture = com.madsonnoir.tokipona.glyphs.sitelensitelen.SsRenderer().render(layoutSentence(SsLayoutEngine(), sentence))
+        assertTrue(picture.drawOps.any { it is DrawOp.RoundRect })
+        assertTrue(picture.drawOps.any { it is DrawOp.Symbol && it.id == "tp-wg-jan" })
     }
 
     /** The parsed parts of [text] as "KIND:tokens". */
@@ -80,25 +80,25 @@ class SitelenSitelenTest {
     }
 
     @Test fun quotedSpeechNestsInsideENi() {
-        val s = SsParser(words).parse("ona li toki e ni: mi pona.").single()
-        val e = s.parts.single { it.separator == "e" }
-        assertEquals(listOf("ni"), e.parts!!.first().tokens)
-        assertTrue(e.parts.any { it.tokens == listOf("mi", "pona") })
+        val sentence = SsParser(words).parse("ona li toki e ni: mi pona.").single()
+        val eContainer = sentence.parts.single { it.separator == "e" }
+        assertEquals(listOf("ni"), eContainer.parts!!.first().tokens)
+        assertTrue(eContainer.parts.any { it.tokens == listOf("mi", "pona") })
     }
 
     @Test fun forbiddenNameSyllablesAreReplaced() {
-        val p = SsParser(words)
-        val s = p.parse("jan Tina li pona.").single()
-        assertEquals(listOf("te", "na"), s.parts.first().parts!!.single { it.separator == "cartouche" }.tokens)
-        assertTrue(p.warnings.any { it is ParseNote.SyllableSwapped && it.from.startsWith("ti") })
+        val parser = SsParser(words)
+        val sentence = parser.parse("jan Tina li pona.").single()
+        assertEquals(listOf("te", "na"), sentence.parts.first().parts!!.single { it.separator == "cartouche" }.tokens)
+        assertTrue(parser.warnings.any { it is ParseNote.SyllableSwapped && it.from.startsWith("ti") })
     }
 
     @Test fun nameInsideObjectStaysInOneContainer() {
-        val s = SsParser(words).parse("jan Jame li olin e jan Anjela.").single()
-        val e = s.parts.single { it.separator == "e" }
+        val sentence = SsParser(words).parse("jan Jame li olin e jan Anjela.").single()
+        val eContainer = sentence.parts.single { it.separator == "e" }
         // one e around the whole phrase; the pieces inside carry no separator of their own
-        assertTrue(e.parts!!.none { it.separator == "e" })
-        assertEquals(listOf("an", "je", "la"), e.parts.single { it.separator == "cartouche" }.tokens)
+        assertTrue(eContainer.parts!!.none { it.separator == "e" })
+        assertEquals(listOf("an", "je", "la"), eContainer.parts.single { it.separator == "cartouche" }.tokens)
     }
 
     @Test fun landscapeTurnsTheSheetSideways() {
@@ -114,12 +114,12 @@ class SitelenSitelenTest {
 
     @Test fun landscapeKeepsTheColumnWidthAndAddsColumns() {
         for (sheet in listOf(PaperSize.LETTER, PaperSize.A4)) {
-            val portraitW = SsPageLayout.targetColumnWidth(sheet)
-            assertEquals(SsPageLayout.columnWidth(sheet), portraitW, 1e-9) // the original default
-            assertEquals(SsPageLayout.COLUMNS, SsPageLayout.columnsFor(sheet, portraitW)) // portrait unchanged
+            val portraitWidth = SsPageLayout.targetColumnWidth(sheet)
+            assertEquals(SsPageLayout.columnWidth(sheet), portraitWidth, 1e-9) // the original default
+            assertEquals(SsPageLayout.COLUMNS, SsPageLayout.columnsFor(sheet, portraitWidth)) // portrait unchanged
             val wide = sheet.oriented(true)
-            assertEquals(portraitW, SsPageLayout.targetColumnWidth(wide), 1e-9, "landscape keeps the width")
-            assertTrue(SsPageLayout.columnsFor(wide, portraitW) > SsPageLayout.COLUMNS, "and fits more columns")
+            assertEquals(portraitWidth, SsPageLayout.targetColumnWidth(wide), 1e-9, "landscape keeps the width")
+            assertTrue(SsPageLayout.columnsFor(wide, portraitWidth) > SsPageLayout.COLUMNS, "and fits more columns")
         }
     }
 
@@ -139,15 +139,15 @@ class SitelenSitelenTest {
         for (paper in PaperSize.entries) for (scale in listOf(0.6, 1.0, 1.3, 1.6)) {
             val pages = SsPageLayout.layout(listOf(tall), paper, scale)
             for (page in pages.dropLast(1)) {
-                val left = page.placements.minOf { it.capX }
-                val right = page.placements.maxOf { it.capX + it.capW }
+                val left = page.placements.minOf { it.captionX }
+                val right = page.placements.maxOf { it.captionX + it.captionWidth }
                 val top = page.placements.minOf { it.y }
-                val bottom = page.placements.maxOf { it.y + it.h }
-                val m = SsPageLayout.MARGIN_IN
-                assertEquals(m, left, 1e-9, "left margin on $paper at $scale")
-                assertEquals(m, paper.widthIn - right, 1e-9, "right margin on $paper at $scale")
-                assertEquals(m, top, 1e-9, "top margin on $paper at $scale")
-                assertEquals(m, paper.heightIn - bottom, 1e-9, "bottom margin on $paper at $scale")
+                val bottom = page.placements.maxOf { it.y + it.height }
+                val margin = SsPageLayout.MARGIN_IN
+                assertEquals(margin, left, 1e-9, "left margin on $paper at $scale")
+                assertEquals(margin, paper.widthIn - right, 1e-9, "right margin on $paper at $scale")
+                assertEquals(margin, top, 1e-9, "top margin on $paper at $scale")
+                assertEquals(margin, paper.heightIn - bottom, 1e-9, "bottom margin on $paper at $scale")
             }
         }
     }
@@ -156,9 +156,9 @@ class SitelenSitelenTest {
         for (paper in PaperSize.entries) {
             val choices = SsPageLayout.columnChoices(paper)
             assertTrue(choices.first <= SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper)) && choices.last > choices.first, "$paper: $choices")
-            for (n in choices) {
-                val scale = SsPageLayout.scaleFor(paper, n)
-                assertEquals(n, SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper, scale)), "$paper: $n columns round-trips")
+            for (columns in choices) {
+                val scale = SsPageLayout.scaleFor(paper, columns)
+                assertEquals(columns, SsPageLayout.columnsFor(paper, SsPageLayout.targetColumnWidth(paper, scale)), "$paper: $columns columns round-trips")
             }
         }
     }

@@ -18,12 +18,12 @@ class GapClosingTest {
 
     /** Each glyph's transform with and without gap closing, for the default layout of [sentence]. */
     private fun growth(sentence: String): Map<String, Pair<Double, Double>> {
-        val s = glyphs.document(sentence).sentences[0][0]
-        val on = glyphs.render(s.pick(0), RenderConfig.DEFAULT).ops
-        val off = glyphs.render(s.pick(0), RenderConfig(closeGaps = false)).ops
-        return on.zip(off).mapNotNull { (a, b) ->
-            if (a is DrawOp.Symbol && b is DrawOp.Symbol && a.id.startsWith("tp-wg-")) {
-                a.id.removePrefix("tp-wg-") to (a.transform.sx / b.transform.sx to a.transform.sy / b.transform.sy)
+        val sentenceVariants = glyphs.document(sentence).sentences[0][0]
+        val on = glyphs.render(sentenceVariants.pick(0), RenderConfig.DEFAULT).drawOps
+        val off = glyphs.render(sentenceVariants.pick(0), RenderConfig(closeGaps = false)).drawOps
+        return on.zip(off).mapNotNull { (withClosing, withoutClosing) ->
+            if (withClosing is DrawOp.Symbol && withoutClosing is DrawOp.Symbol && withClosing.id.startsWith("tp-wg-")) {
+                withClosing.id.removePrefix("tp-wg-") to (withClosing.transform.scaleX / withoutClosing.transform.scaleX to withClosing.transform.scaleY / withoutClosing.transform.scaleY)
             } else null
         }.toMap()
     }
@@ -44,7 +44,7 @@ class GapClosingTest {
     @Test
     fun aGlyphStopsAtANeighbouringContainersEdgeNotTheGlyphInsideIt() {
         // soweli already reaches the edge of the box beside it, so it doesn't grow into that box
-        val (sx, _) = growth("soweli lili li lape lon tomo mi.").getValue("soweli")
-        assertEquals(1.0, sx, 1e-9)
+        val (growthX, _) = growth("soweli lili li lape lon tomo mi.").getValue("soweli")
+        assertEquals(1.0, growthX, 1e-9)
     }
 }

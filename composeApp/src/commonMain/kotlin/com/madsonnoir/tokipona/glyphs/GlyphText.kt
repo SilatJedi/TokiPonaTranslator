@@ -47,7 +47,7 @@ fun rememberSitelenPonaFont(): FontFamily? {
 
 /**
  * Shows [tokiPona] in [style]: Latin text, sitelen pona with [font] (or a note while it loads), or the sitelen
- * sitelen pages with their frame, paper and caption controls (left out when [ssShowOptions] is false; [ssFitToSpace] fits one page at a time into [modifier]'s bounded box). The ss* parameters are the sitelen sitelen state, owned
+ * sitelen pages with their frame, paper and caption controls (left out when [sitelenSitelenShowOptions] is false; [sitelenSitelenFitToSpace] fits one page at a time into [modifier]'s bounded box). The ss* parameters are the sitelen sitelen state, owned
  * by the ViewModel.
  */
 @Composable
@@ -55,20 +55,20 @@ fun GlyphText(
     tokiPona: String,
     style: GlyphStyle,
     font: FontFamily?,
-    ssGlyphs: SsGlyphs?,
-    ssDoc: SsDocument? = null,
-    ssChoices: MutableMap<Pair<Int, Int>, Int> = remember(tokiPona) { mutableStateMapOf() },
-    ssFrame: SsFrame = SsFrame.FIT,
+    sitelenSitelenGlyphs: SsGlyphs?,
+    sitelenSitelenDocument: SsDocument? = null,
+    sitelenSitelenChoices: MutableMap<Pair<Int, Int>, Int> = remember(tokiPona) { mutableStateMapOf() },
+    sitelenSitelenFrame: SsFrame = SsFrame.FIT,
     onSsFrameChange: (SsFrame) -> Unit = {},
-    ssCaptions: SsCaptions? = null,
+    sitelenSitelenCaptions: SsCaptions? = null,
     onSsCaptionsChange: (Boolean, Boolean, Boolean) -> Unit = { _, _, _ -> },
-    ssPaper: PaperSize = PaperSize.LETTER,
+    sitelenSitelenPaper: PaperSize = PaperSize.LETTER,
     onSsPaperChange: (PaperSize) -> Unit = {},
-    ssShowOptions: Boolean = true,
-    ssFitToSpace: Boolean = false,
-    ssColumnScale: Float = 1f,
+    sitelenSitelenShowOptions: Boolean = true,
+    sitelenSitelenFitToSpace: Boolean = false,
+    sitelenSitelenColumnScale: Float = 1f,
     onSsColumnScaleChange: (Float) -> Unit = {},
-    ssStrokeScale: Float = 1f,
+    sitelenSitelenStrokeScale: Float = 1f,
     onSsStrokeScaleChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -85,11 +85,11 @@ fun GlyphText(
             )
         }
         style == GlyphStyle.SITELEN_SITELEN -> SitelenSitelenView(
-            tokiPona, ssGlyphs, ssDoc, ssChoices, ssFrame, onSsFrameChange, ssCaptions, onSsCaptionsChange,
-            modifier = modifier, paper = ssPaper, onPaperChange = onSsPaperChange,
-            showOptions = ssShowOptions, fitToSpace = ssFitToSpace,
-            columnScale = ssColumnScale, onColumnScaleChange = onSsColumnScaleChange,
-            strokeScale = ssStrokeScale, onStrokeScaleChange = onSsStrokeScaleChange,
+            tokiPona, sitelenSitelenGlyphs, sitelenSitelenDocument, sitelenSitelenChoices, sitelenSitelenFrame, onSsFrameChange, sitelenSitelenCaptions, onSsCaptionsChange,
+            modifier = modifier, paper = sitelenSitelenPaper, onPaperChange = onSsPaperChange,
+            showOptions = sitelenSitelenShowOptions, fitToSpace = sitelenSitelenFitToSpace,
+            columnScale = sitelenSitelenColumnScale, onColumnScaleChange = onSsColumnScaleChange,
+            strokeScale = sitelenSitelenStrokeScale, onStrokeScaleChange = onSsStrokeScaleChange,
         )
         else -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
     }

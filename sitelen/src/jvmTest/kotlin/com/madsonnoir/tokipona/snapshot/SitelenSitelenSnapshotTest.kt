@@ -27,30 +27,30 @@ class SitelenSitelenSnapshotTest {
         val text = StringBuilder()
         val svg = SvgSheet()
         for (sentence in SENTENCES) {
-            glyphs.document(sentence).sentences.flatten().forEachIndexed { si, s ->
-                for (layout in 0 until minOf(s.count, MAX_LAYOUTS)) {
-                    val pic = glyphs.render(s.pick(layout), RenderConfig.DEFAULT)
-                    val title = "$sentence  [sentence ${si + 1}, layout ${layout + 1}/${s.count}]"
-                    text.append("# ").append(title).append('\n').append(displayList(pic)).append('\n')
-                    svg.add(title, pic)
+            glyphs.document(sentence).sentences.flatten().forEachIndexed { sentenceIndex, parsedSentence ->
+                for (layout in 0 until minOf(parsedSentence.count, MAX_LAYOUTS)) {
+                    val picture = glyphs.render(parsedSentence.pick(layout), RenderConfig.DEFAULT)
+                    val title = "$sentence  [sentence ${sentenceIndex + 1}, layout ${layout + 1}/${parsedSentence.count}]"
+                    text.append("# ").append(title).append('\n').append(displayList(picture)).append('\n')
+                    svg.add(title, picture)
                 }
             }
         }
         Snapshots.check("sitelen-sitelen.txt", text.toString(), mapOf("sitelen-sitelen.svg" to svg.build()))
     }
 
-    /** [v] to 3 decimals. */
-    private fun n(v: Double) = String.format(Locale.ROOT, "%.3f", v)
+    /** [value] to 3 decimals. */
+    private fun n(value: Double) = String.format(Locale.ROOT, "%.3f", value)
     /** Short text form of a transform. */
-    private fun t(a: Affine) = "${n(a.sx)} ${n(a.sy)} ${n(a.tx)} ${n(a.ty)}"
+    private fun t(affine: Affine) = "${n(affine.scaleX)} ${n(affine.scaleY)} ${n(affine.translateX)} ${n(affine.translateY)}"
 
-    /** A text listing of [pic]'s draw ops, for comparing. */
-    private fun displayList(pic: SsPicture) = buildString {
-        append("view ${n(pic.viewX)} ${n(pic.viewY)} ${n(pic.viewW)} ${n(pic.viewH)}\n")
-        for (op in pic.ops) when (op) {
-            is DrawOp.Symbol -> append("symbol ${op.id} ${n(op.x)} ${n(op.y)} ${n(op.w)} ${n(op.h)} | ${t(op.transform)}\n")
-            is DrawOp.RoundRect -> append("rect ${n(op.left)} ${n(op.top)} ${n(op.right)} ${n(op.bottom)} r ${n(op.rx)} ${n(op.ry)}\n")
-            is DrawOp.Cloud -> append("cloud ${n(op.left)} ${n(op.top)} ${n(op.right)} ${n(op.bottom)}\n")
+    /** A text listing of [picture]'s draw ops, for comparing. */
+    private fun displayList(picture: SsPicture) = buildString {
+        append("view ${n(picture.viewX)} ${n(picture.viewY)} ${n(picture.viewWidth)} ${n(picture.viewHeight)}\n")
+        for (drawOp in picture.drawOps) when (drawOp) {
+            is DrawOp.Symbol -> append("symbol ${drawOp.id} ${n(drawOp.x)} ${n(drawOp.y)} ${n(drawOp.width)} ${n(drawOp.height)} | ${t(drawOp.transform)}\n")
+            is DrawOp.RoundRect -> append("rect ${n(drawOp.left)} ${n(drawOp.top)} ${n(drawOp.right)} ${n(drawOp.bottom)} r ${n(drawOp.radiusX)} ${n(drawOp.radiusY)}\n")
+            is DrawOp.Cloud -> append("cloud ${n(drawOp.left)} ${n(drawOp.top)} ${n(drawOp.right)} ${n(drawOp.bottom)}\n")
         }
     }
 
@@ -63,30 +63,30 @@ class SitelenSitelenSnapshotTest {
         /** Sheet width. */
         private val width = 360.0
 
-        /** Adds [pic] under [title]. */
-        fun add(title: String, pic: SsPicture) {
-            val k = width / pic.viewW
-            val sw = width / 100
-            fun x(v: Double) = (v - pic.viewX) * k
-            fun yy(v: Double) = (v - pic.viewY) * k
+        /** Adds [picture] under [title]. */
+        fun add(title: String, picture: SsPicture) {
+            val scale = width / picture.viewWidth
+            val strokeWidth = width / 100
+            fun x(value: Double) = (value - picture.viewX) * scale
+            fun yy(value: Double) = (value - picture.viewY) * scale
             body.append("<text x='0' y='${y + 16}' font-size='13' font-family='sans-serif'>${title.replace("&", "&amp;").replace("<", "&lt;")}</text>")
             body.append("<g transform='translate(0,${y + 24})'>")
-            for (op in pic.ops) when (op) {
-                is DrawOp.RoundRect -> body.append("<rect x='${x(op.left)}' y='${yy(op.top)}' width='${(op.right - op.left) * k}' height='${(op.bottom - op.top) * k}' rx='${op.rx * k}' fill='#fff' stroke='#000' stroke-width='$sw'/>")
-                is DrawOp.Cloud -> cloudPuffs(op.left, op.top, op.right, op.bottom).forEach { p ->
-                    body.append("<circle cx='${x(p[0])}' cy='${yy(p[1])}' r='${p[2] * k}' fill='#fff' stroke='#000' stroke-width='${sw * 1.5}'/>")
+            for (drawOp in picture.drawOps) when (drawOp) {
+                is DrawOp.RoundRect -> body.append("<rect x='${x(drawOp.left)}' y='${yy(drawOp.top)}' width='${(drawOp.right - drawOp.left) * scale}' height='${(drawOp.bottom - drawOp.top) * scale}' rx='${drawOp.radiusX * scale}' fill='#fff' stroke='#000' stroke-width='$strokeWidth'/>")
+                is DrawOp.Cloud -> cloudPuffs(drawOp.left, drawOp.top, drawOp.right, drawOp.bottom).forEach { point ->
+                    body.append("<circle cx='${x(point[0])}' cy='${yy(point[1])}' r='${point[2] * scale}' fill='#fff' stroke='#000' stroke-width='${strokeWidth * 1.5}'/>")
                 }
                 is DrawOp.Symbol -> {
-                    val sym = glyphs.symbols[op.id] ?: continue
-                    val a = op.transform * Affine.viewport(sym.vbX, sym.vbY, sym.vbW, sym.vbH, op.x, op.y, op.w, op.h)
-                    for (e in sym.elements) {
-                        val fill = if (e.fillBlack) "#000" else if (e.fillWhite) "#fff" else "none"
-                        body.append("<path d='${e.d}' transform='matrix(${a.sx * k},0,0,${a.sy * k},${x(a.tx)},${yy(a.ty)})' fill='$fill' stroke='${if (e.stroke) "#000" else "none"}' stroke-width='$sw' vector-effect='non-scaling-stroke'/>")
+                    val symbol = glyphs.symbols[drawOp.id] ?: continue
+                    val transform = drawOp.transform * Affine.viewport(symbol.viewBoxX, symbol.viewBoxY, symbol.viewBoxWidth, symbol.viewBoxHeight, drawOp.x, drawOp.y, drawOp.width, drawOp.height)
+                    for (element in symbol.elements) {
+                        val fill = if (element.fillBlack) "#000" else if (element.fillWhite) "#fff" else "none"
+                        body.append("<path d='${element.pathData}' transform='matrix(${transform.scaleX * scale},0,0,${transform.scaleY * scale},${x(transform.translateX)},${yy(transform.translateY)})' fill='$fill' stroke='${if (element.stroke) "#000" else "none"}' stroke-width='$strokeWidth' vector-effect='non-scaling-stroke'/>")
                     }
                 }
             }
             body.append("</g>")
-            y += 24 + pic.viewH * k + 24
+            y += 24 + picture.viewHeight * scale + 24
         }
 
         /** The finished SVG. */

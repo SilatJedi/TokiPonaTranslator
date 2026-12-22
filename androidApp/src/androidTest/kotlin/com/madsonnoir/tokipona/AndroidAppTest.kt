@@ -31,26 +31,26 @@ class AndroidAppTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     /** A cold emulator is slow: loading the dictionary and glyphs the first time can take a while. */
-    private val timeoutMs = 30_000L
+    private val timeout = 30_000L
 
     /** The app's real settings on the device. */
-    private val prefs get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val preferences get() = InstrumentationRegistry.getInstrumentation().targetContext
         .getSharedPreferences("tokipona", Context.MODE_PRIVATE)
 
     /** Clears saved settings so each test starts fresh. */
     @Before
     fun startWithDefaultSettings() {
-        prefs.edit().clear().commit()
+        preferences.edit().clear().commit()
     }
 
     /** Waits until a node tagged [tag] exists. */
     private fun awaitTag(tag: String) =
-        rule.waitUntil(timeoutMillis = timeoutMs) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(timeoutMillis = timeout) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
     /** Types the same short message every test starts from and waits for its translation. */
     private fun translateILoveYou() {
         rule.onNodeWithTag(UiTags.INPUT).performTextReplacement("I love you.")
-        rule.waitUntil(timeoutMillis = timeoutMs) {
+        rule.waitUntil(timeoutMillis = timeout) {
             rule.onAllNodes(hasTestTag(UiTags.OUTPUT) and hasText("mi olin e sina.")).fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -74,7 +74,7 @@ class AndroidAppTest {
         awaitTag(UiTags.ssPage(0))
         rule.onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
         // only reaches this status if the FileProvider (manifest entry + file_paths.xml) is wired up
-        rule.waitUntil(timeoutMillis = timeoutMs) {
+        rule.waitUntil(timeoutMillis = timeout) {
             rule.onAllNodes(hasTestTag(UiTags.STATUS) and hasText("Picture copied", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -92,8 +92,8 @@ class AndroidAppTest {
         rule.onNodeWithTag(UiTags.PAPER_A4).scrollToIfNeeded().performClick()
         rule.onNodeWithTag(UiTags.LANDSCAPE).scrollToIfNeeded().performClick()
         rule.waitForIdle()
-        assertEquals("A4_LANDSCAPE", prefs.getString("ssPaper", null))
-        assertEquals("FULL_PAGE", prefs.getString("ssFrame", null))
+        assertEquals("A4_LANDSCAPE", preferences.getString("ssPaper", null))
+        assertEquals("FULL_PAGE", preferences.getString("ssFrame", null))
     }
 
     /** Scrolls to this node when it is in a scrolling container; picture mode doesn't scroll (all of it is on screen). */

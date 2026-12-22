@@ -33,10 +33,10 @@ object Snapshots {
         val expected = golden.readText()
         if (expected == actual) return
         File(output, name).writeText(actual)
-        val e = expected.lines(); val a = actual.lines()
-        val i = (0 until maxOf(e.size, a.size)).first { e.getOrNull(it) != a.getOrNull(it) }
+        val expectedLines = expected.lines(); val actualLines = actual.lines()
+        val i = (0 until maxOf(expectedLines.size, actualLines.size)).first { expectedLines.getOrNull(it) != actualLines.getOrNull(it) }
         fail(
-            "Snapshot $name differs at line ${i + 1}:\n  expected: ${e.getOrNull(i)}\n  actual:   ${a.getOrNull(i)}\n" +
+            "Snapshot $name differs at line ${i + 1}:\n  expected: ${expectedLines.getOrNull(i)}\n  actual:   ${actualLines.getOrNull(i)}\n" +
                 "New output: ${File(output, name).path}. If the change is intended, run with -PupdateSnapshots=true.",
         )
     }

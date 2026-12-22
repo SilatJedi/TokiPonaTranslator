@@ -99,29 +99,29 @@ class SsParser(private val allowedWords: Set<String>) {
             val lastWord = trimmed.split(WHITESPACE_RE).lastOrNull()?.trimEnd('.', ':', '!', '?', '#')
             val endsWithLa = lastWord == "la"
             val trailing = mutableListOf<Char>()
-            var temp = trimmed.trimEnd()
-            while (temp.isNotEmpty() && temp.last() in ".:!?#") {
-                trailing.add(0, temp.last()); temp = temp.dropLast(1).trimEnd()
+            var remaining = trimmed.trimEnd()
+            while (remaining.isNotEmpty() && remaining.last() in ".:!?#") {
+                trailing.add(0, remaining.last()); remaining = remaining.dropLast(1).trimEnd()
             }
-            val bodyStr = if (endsWithLa) temp.removeSuffix(" la").removeSuffix("la") else temp
-            val body = bodyStr.replace(", la ", " la ").replace("la, ", "la ").replace(", li ", " li ")
+            val bodyText = if (endsWithLa) remaining.removeSuffix(" la").removeSuffix("la") else remaining
+            val body = bodyText.replace(", la ", " la ").replace("la, ", "la ").replace(", li ", " li ")
 
             val laParts = body.split(" la ")
             laParts.forEachIndexed { i, laPart ->
                 val colonParts = laPart.split(':')
                 colonParts.forEachIndexed { j, colonPart ->
                     val commaParts = colonPart.split(',')
-                    commaParts.forEachIndexed { k, commaPart ->
-                        val t = commaPart.trim()
-                        if (t.isNotEmpty()) parsable += Parsable.Content(t)
-                        if (k < commaParts.size - 1) parsable += Parsable.Punct("comma")
+                    commaParts.forEachIndexed { commaIndex, commaPart ->
+                        val trimmedPart = commaPart.trim()
+                        if (trimmedPart.isNotEmpty()) parsable += Parsable.Content(trimmedPart)
+                        if (commaIndex < commaParts.size - 1) parsable += Parsable.Punct("comma")
                     }
                     if (j < colonParts.size - 1) parsable += Parsable.Punct("colon")
                 }
                 if (i < laParts.size - 1) parsable += Parsable.Punct("la") // upstream only handled a single la
             }
             if (endsWithLa) parsable += Parsable.Punct("la")
-            for (c in trailing) when (c) {
+            for (character in trailing) when (character) {
                 '.' -> parsable += Parsable.Punct("period")
                 ':' -> parsable += Parsable.Punct("colon")
                 '!' -> parsable += Parsable.Punct("exclamation")
@@ -140,13 +140,13 @@ class SsParser(private val allowedWords: Set<String>) {
             is Parsable.Content -> {
                 val names = NAME_RE.findAll(part.text).map { it.value }.toMutableList()
                 var content = part.text
-                for (n in names) content = content.replace(n, "'Name'")
+                for (name in names) content = content.replace(name, "'Name'")
                 val value = simpleStructure(content)
                 names.reverse()
-                structured += value.map { p ->
-                    if (p.kind in setOf(PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE, PartKind.ADDRESS)) {
-                        p.copy(tokens = p.tokens.map { t -> if (t == "'Name'" && names.isNotEmpty()) names.removeAt(names.size - 1) else t })
-                    } else p
+                structured += value.map { structuredPart ->
+                    if (structuredPart.kind in setOf(PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE, PartKind.ADDRESS)) {
+                        structuredPart.copy(tokens = structuredPart.tokens.map { token -> if (token == "'Name'" && names.isNotEmpty()) names.removeAt(names.size - 1) else token })
+                    } else structuredPart
                 }
             }
             is Parsable.Punct -> structured += SentencePart(PartKind.PUNCTUATION, listOf(part.name))
@@ -190,10 +190,10 @@ class SsParser(private val allowedWords: Set<String>) {
             tokens.none { it.lowercase() == "li" }
         var afterMarker = false
 
-        fun addToken(t: String) {
-            val p = sentence[current]
-            if (p.kind in setOf(PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE, PartKind.ADDRESS)) {
-                sentence[current] = p.copy(tokens = p.tokens + t)
+        fun addToken(token: String) {
+            val part = sentence[current]
+            if (part.kind in setOf(PartKind.SUBJECT, PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE, PartKind.ADDRESS)) {
+                sentence[current] = part.copy(tokens = part.tokens + token)
             }
         }
 
@@ -227,21 +227,21 @@ class SsParser(private val allowedWords: Set<String>) {
                 current = sentence.size - 1
                 continue
             } else if (lower == "o") {
-                val p = sentence[current]
-                if (p.kind == PartKind.SUBJECT && p.tokens.isNotEmpty()) {
-                    sentence[current] = SentencePart(PartKind.ADDRESS, p.tokens, "o")
+                val part = sentence[current]
+                if (part.kind == PartKind.SUBJECT && part.tokens.isNotEmpty()) {
+                    sentence[current] = SentencePart(PartKind.ADDRESS, part.tokens, "o")
                     sentence += SentencePart(PartKind.SUBJECT, emptyList())
                     current = sentence.size - 1
                     continue
                 }
             } else if (lower == "a") {
-                val p = sentence[current]
-                val hasSep = when (p.kind) {
-                    PartKind.SUBJECT -> p.tokens.isNotEmpty() && p.separator != null
-                    PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE -> p.tokens.isNotEmpty()
+                val part = sentence[current]
+                val hasSeparator = when (part.kind) {
+                    PartKind.SUBJECT -> part.tokens.isNotEmpty() && part.separator != null
+                    PartKind.OBJECT_MARKER, PartKind.PREP_PHRASE -> part.tokens.isNotEmpty()
                     else -> false
                 }
-                if (hasSep) {
+                if (hasSeparator) {
                     sentence += SentencePart(PartKind.INTERJECTION, listOf(lower))
                     current = sentence.size - 1
                     continue
@@ -272,28 +272,28 @@ class SsParser(private val allowedWords: Set<String>) {
             val second = chars.getOrNull(i + 1) ?: ' '
             val third = chars.getOrNull(i + 2) ?: ' '
             val fourth = chars.getOrNull(i + 3) ?: ' '
-            val len = if (first !in vowels) {
+            val length = if (first !in vowels) {
                 if (third == 'n' && fourth !in vowels) 3 else 2
             } else {
                 if (chars.size - i == 2) 2 else if (second == 'n' && third !in vowels) 2 else 1
             }
-            if (i + len > chars.size) break
-            val syl = chars.subList(i, i + len).joinToString("")
+            if (i + length > chars.size) break
+            val syllable = chars.subList(i, i + length).joinToString("")
             when {
-                syl in allowedSyllables -> out += syl
-                nearestSyllable(syl) != null -> { val to = nearestSyllable(syl)!!; out += to; warnings += ParseNote.SyllableSwapped(syl, to) }
-                else -> warnings += ParseNote.SyllableDropped(syl)
+                syllable in allowedSyllables -> out += syllable
+                nearestSyllable(syllable) != null -> { val to = nearestSyllable(syllable)!!; out += to; warnings += ParseNote.SyllableSwapped(syllable, to) }
+                else -> warnings += ParseNote.SyllableDropped(syllable)
             }
-            i += len
-            if (first in vowels && chars.size - (i - len) == 2) break
+            i += length
+            if (first in vowels && chars.size - (i - length) == 2) break
         }
         return out
     }
 
     /** ti/ji/wo/wu (and their -n forms) aren't toki pona syllables: use the closest legal one. */
-    private fun nearestSyllable(syl: String): String? {
-        val coda = if (syl.length > 1 && syl.endsWith("n") && syl.dropLast(1).last() in "aeiou") "n" else ""
-        val core = syl.removeSuffix(coda)
+    private fun nearestSyllable(syllable: String): String? {
+        val coda = if (syllable.length > 1 && syllable.endsWith("n") && syllable.dropLast(1).last() in "aeiou") "n" else ""
+        val core = syllable.removeSuffix(coda)
         val swapped = when (core) {
             "ti" -> "te"; "ji" -> "je"; "wo" -> "we"; "wu" -> "wi"
             else -> return null
@@ -301,9 +301,9 @@ class SsParser(private val allowedWords: Set<String>) {
         return (swapped + coda).takeIf { it in allowedSyllables } ?: swapped.takeIf { it in allowedSyllables }
     }
 
-    /** Whether [p] holds words (rather than punctuation or markers). */
-    private fun isContent(p: SentencePart) =
-        p.kind == PartKind.SUBJECT || p.kind == PartKind.OBJECT_MARKER || p.kind == PartKind.PREP_PHRASE
+    /** Whether [part] holds words (rather than punctuation or markers). */
+    private fun isContent(part: SentencePart) =
+        part.kind == PartKind.SUBJECT || part.kind == PartKind.OBJECT_MARKER || part.kind == PartKind.PREP_PHRASE
 
     /** Tidies the parts: nests preposition and pi containers, joins names, and wraps unknown words in clouds. */
     private fun postprocess(input: List<SentencePart>): List<SentencePart> {
@@ -325,10 +325,10 @@ class SsParser(private val allowedWords: Set<String>) {
                         tokens[0] in setOf("mi", "sina")
                     ) { j++; continue }
                     var end = tokens.size
-                    for (k in j + 1 until tokens.size) {
-                        val t = tokens[k].lowercase()
-                        if (t == "en" || t == "anu" || t == "li" || t == "e") { end = k; break }
-                        if (t in prepositionContainers && t != "pi") { end = k; break }
+                    for (nextIndex in j + 1 until tokens.size) {
+                        val token = tokens[nextIndex].lowercase()
+                        if (token == "en" || token == "anu" || token == "li" || token == "e") { end = nextIndex; break }
+                        if (token in prepositionContainers && token != "pi") { end = nextIndex; break }
                     }
                     ranges += Triple(j, end, tokens[j])
                     j = end
@@ -338,9 +338,9 @@ class SsParser(private val allowedWords: Set<String>) {
 
             val parts = mutableListOf<SentencePart>()
             var lastEnd = 0
-            for ((start, end, sep) in ranges) {
+            for ((start, end, separator) in ranges) {
                 if (start > lastEnd) parts += SentencePart(PartKind.SUBJECT, tokens.subList(lastEnd, start))
-                parts += SentencePart(PartKind.SUBJECT, tokens.subList(start + 1, end), sep)
+                parts += SentencePart(PartKind.SUBJECT, tokens.subList(start + 1, end), separator)
                 lastEnd = end
             }
             if (lastEnd < tokens.size) parts += SentencePart(PartKind.SUBJECT, tokens.subList(lastEnd, tokens.size))
@@ -353,27 +353,27 @@ class SsParser(private val allowedWords: Set<String>) {
             val part = sentence[i]
             if (!isContent(part) && part.kind != PartKind.ADDRESS) continue
             val tokens = part.tokens
-            val nameIdx = tokens.indices.filter {
+            val nameIndices = tokens.indices.filter {
                 tokens[it].firstOrNull()?.isUpperCase() == true || tokens[it].startsWith(CLOUD_MARK)
             }
-            if (nameIdx.isEmpty()) continue
+            if (nameIndices.isEmpty()) continue
 
             // The parent part keeps its container (e, li, lon...) around the whole phrase; the pieces
             // inside it are plain. (Upstream gave the pieces the parent's separator too, so "e jan Anjela"
             // drew a second e box around "jan" alone.)
-            fun plain(t: List<String>) = SentencePart(PartKind.SUBJECT, t)
+            fun plain(tokens: List<String>) = SentencePart(PartKind.SUBJECT, tokens)
 
             val newParts = mutableListOf<SentencePart>()
             var last = 0
-            for (idx in nameIdx) {
-                if (idx > last) newParts += plain(tokens.subList(last, idx))
-                val unknown = tokens[idx].startsWith(CLOUD_MARK)
-                val syl = splitName(tokens[idx].removePrefix(CLOUD_MARK))
-                if (syl.isNotEmpty()) newParts += SentencePart(PartKind.SUBJECT, syl, if (unknown) "cloud" else "cartouche")
-                last = idx + 1
+            for (index in nameIndices) {
+                if (index > last) newParts += plain(tokens.subList(last, index))
+                val unknown = tokens[index].startsWith(CLOUD_MARK)
+                val syllables = splitName(tokens[index].removePrefix(CLOUD_MARK))
+                if (syllables.isNotEmpty()) newParts += SentencePart(PartKind.SUBJECT, syllables, if (unknown) "cloud" else "cartouche")
+                last = index + 1
             }
-            val lastIdx = nameIdx.last()
-            if (lastIdx < tokens.size - 1) newParts += plain(tokens.subList(lastIdx + 1, tokens.size))
+            val lastNameIndex = nameIndices.last()
+            if (lastNameIndex < tokens.size - 1) newParts += plain(tokens.subList(lastNameIndex + 1, tokens.size))
             sentence[i] = part.copy(tokens = emptyList(), parts = newParts)
         }
         return sentence

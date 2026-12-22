@@ -56,7 +56,7 @@ internal object English {
     }
 
     /** Upper-cases the first letter. */
-    fun capitalize(s: String): String = s.replaceFirstChar { it.uppercaseChar() }
+    fun capitalize(text: String): String = text.replaceFirstChar { it.uppercaseChar() }
 
     /** The plural of [noun], with the few irregular ones toki pona glosses produce. */
     fun pluralize(noun: String): String = when {

@@ -14,15 +14,15 @@ class ConcurrentTranslationTest {
 
     @Test
     fun oneInstanceGivesTheSameResultsFromManyThreads() {
-        val en = EnglishToTokiPona()
-        val tp = TokiPonaToEnglish()
+        val englishToTokiPona = EnglishToTokiPona()
+        val tokiPonaToEnglish = TokiPonaToEnglish()
         val expected = StatelessTranslatorTest.ENGLISH.associateWith { EnglishToTokiPona().translate(it).output } +
             StatelessTranslatorTest.TOKI_PONA.associateWith { TokiPonaToEnglish().translate(it).output }
         val pool = Executors.newFixedThreadPool(8)
         val jobs = (1..400).map { i ->
             pool.submit<Pair<String, String>> {
-                if (i % 2 == 0) StatelessTranslatorTest.ENGLISH.random().let { it to en.translate(it).output }
-                else StatelessTranslatorTest.TOKI_PONA.random().let { it to tp.translate(it).output }
+                if (i % 2 == 0) StatelessTranslatorTest.ENGLISH.random().let { it to englishToTokiPona.translate(it).output }
+                else StatelessTranslatorTest.TOKI_PONA.random().let { it to tokiPonaToEnglish.translate(it).output }
             }
         }
         val results = jobs.map { it.get() }

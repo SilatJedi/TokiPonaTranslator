@@ -11,9 +11,9 @@ object LanguageGuess {
 
     /** Share (0..1) of words that are toki pona dictionary words; capitalized names are ignored. */
     fun tokiPonaShare(text: String): Double {
-        val ws = words(text).filterNot { it.first().isUpperCase() && !Lexicon.isWord(it.lowercase()) }
-        if (ws.isEmpty()) return 0.0
-        return ws.count { Lexicon.isWord(it.lowercase()) }.toDouble() / ws.size
+        val wordList = words(text).filterNot { it.first().isUpperCase() && !Lexicon.isWord(it.lowercase()) }
+        if (wordList.isEmpty()) return 0.0
+        return wordList.count { Lexicon.isWord(it.lowercase()) }.toDouble() / wordList.size
     }
 
     /** True when the text is clearly toki pona (every word is toki pona). */

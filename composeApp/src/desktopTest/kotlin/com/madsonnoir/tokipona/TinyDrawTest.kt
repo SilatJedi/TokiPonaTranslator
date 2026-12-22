@@ -32,8 +32,8 @@ class TinyDrawTest {
             defaultLocaleList = LocaleList.current,
         )
         val captions = SsCaptions(measurer, ponaFont = null, latin = true, pona = false, english = true, translate = { "I love you." })
-        val doc = glyphs.document("mi olin e sina. sina pona.")
-        val pages = ssLayout(doc.paragraphs(emptyMap()), PaperSize.LETTER, captions)
+        val document = glyphs.document("mi olin e sina. sina pona.")
+        val pages = ssLayout(document.paragraphs(emptyMap()), PaperSize.LETTER, captions)
         val bitmap = ImageBitmap(4, 4)
         for (frame in SsFrame.entries) for (size in listOf(Size(0f, 0f), Size(1f, 1f), Size(2f, 40f), Size(0.3f, 0.3f))) {
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), size) {

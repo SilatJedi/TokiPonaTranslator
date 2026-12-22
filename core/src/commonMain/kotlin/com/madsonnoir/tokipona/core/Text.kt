@@ -8,16 +8,16 @@ package com.madsonnoir.tokipona.core
  */
 fun normalizeSpaces(text: String): String {
     if (text.all { it.code < 0x80 }) return text // plain ASCII: nothing to do (the usual case)
-    val sb = StringBuilder(text.length)
-    for (c in text) {
+    val builder = StringBuilder(text.length)
+    for (character in text) {
         when {
-            c == '\n' || c == '\r' -> sb.append(c)
-            c in ZERO_WIDTH -> {}
-            c.isWhitespace() || c in NO_BREAK_SPACES -> sb.append(' ')
-            else -> sb.append(c)
+            character == '\n' || character == '\r' -> builder.append(character)
+            character in ZERO_WIDTH -> {}
+            character.isWhitespace() || character in NO_BREAK_SPACES -> builder.append(' ')
+            else -> builder.append(character)
         }
     }
-    return sb.toString()
+    return builder.toString()
 }
 
 /** Spaces that [Char.isWhitespace] doesn't count, because they're meant not to break a line. */

@@ -79,9 +79,9 @@ data class UiState(
     /** Caption them with the English. */
     val captionEnglish: Boolean = false,
     /** The sitelen sitelen sprites, once loaded. */
-    val ssGlyphs: SsGlyphs? = null,
+    val sitelenSitelenGlyphs: SsGlyphs? = null,
     /** sitelen sitelen layout variants for [tokiPona]; null unless that view is showing. */
-    val ssDoc: SsDocument? = null,
+    val sitelenSitelenDocument: SsDocument? = null,
     /** A short message for the user (load errors, copy done...), or empty. */
     val status: String = "",
     /** A picture is being built for sending or copying. */
@@ -98,9 +98,9 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     val canShare: Boolean get() = platform.canShare
 
     /** The toki pona -> English translator. */
-    private val tpToEn = TokiPonaToEnglish()
+    private val tokiPonaToEnglish = TokiPonaToEnglish()
     /** The English -> toki pona translator. */
-    private val enToTp = EnglishToTokiPona()
+    private val englishToTokiPona = EnglishToTokiPona()
 
     /** The word data (see [Dictionary]): loaded once at start-up; translation waits for it. */
     private val dictionary: Deferred<Boolean> = viewModelScope.async(Dispatchers.Default) { loadDictionary() }
@@ -123,7 +123,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** The reader's tapped layout variant per sentence; cleared whenever the toki pona changes. */
-    val ssChoices = mutableStateMapOf<Pair<Int, Int>, Int>()
+    val sitelenSitelenChoices = mutableStateMapOf<Pair<Int, Int>, Int>()
 
     /** Each English caption's original English sentence, when the user wrote English. */
     private var originalEnglish: Map<String, String> = emptyMap()
@@ -136,7 +136,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     init {
         viewModelScope.launch {
             val glyphs = withContext(Dispatchers.Default) { loadGlyphs() }
-            _state.update { it.copy(ssGlyphs = glyphs) }
+            _state.update { it.copy(sitelenSitelenGlyphs = glyphs) }
             refreshDocument()
         }
     }
@@ -158,15 +158,15 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
      * once you edit the text, a swap uses the new translation again.
      */
     fun onSwapDirection() {
-        _state.update { s ->
-            val flipped = if (s.direction == Direction.EN_TO_TP) Direction.TP_TO_EN else Direction.EN_TO_TP
+        _state.update { current ->
+            val flipped = if (current.direction == Direction.EN_TO_TP) Direction.TP_TO_EN else Direction.EN_TO_TP
             val undo = beforeSwap
             val newInput = when {
-                undo != null && s.input == undo.second -> undo.first.also { beforeSwap = null }
-                !s.hasGlyphs && s.result != null -> s.result.output.also { beforeSwap = s.input to it }
-                else -> s.input
+                undo != null && current.input == undo.second -> undo.first.also { beforeSwap = null }
+                !current.hasGlyphs && current.result != null -> current.result.output.also { beforeSwap = current.input to it }
+                else -> current.input
             }
-            s.copy(direction = flipped, input = newInput)
+            current.copy(direction = flipped, input = newInput)
         }
         scheduleTranslation(0)
     }
@@ -194,16 +194,16 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
 
     /** Makes sitelen sitelen columns wider or thinner (a share of the default width); remembered for next time. */
     fun onColumnScaleChange(scale: Float) {
-        val s = scale.coerceIn(SsPageLayout.MIN_COLUMN_SCALE.toFloat(), SsPageLayout.MAX_COLUMN_SCALE.toFloat())
-        _state.update { it.copy(columnScale = s) }
-        platform.saveSetting(KEY_COLUMN_SCALE, "$s")
+        val clampedScale = scale.coerceIn(SsPageLayout.MIN_COLUMN_SCALE.toFloat(), SsPageLayout.MAX_COLUMN_SCALE.toFloat())
+        _state.update { it.copy(columnScale = clampedScale) }
+        platform.saveSetting(KEY_COLUMN_SCALE, "$clampedScale")
     }
 
     /** Makes sitelen sitelen lines thinner or thicker (a share of the default); remembered for next time. */
     fun onStrokeScaleChange(scale: Float) {
-        val s = scale.coerceIn(RenderConfig.MIN_STROKE_SCALE.toFloat(), RenderConfig.MAX_STROKE_SCALE.toFloat())
-        _state.update { it.copy(strokeScale = s) }
-        platform.saveSetting(KEY_STROKE_SCALE, "$s")
+        val clampedScale = scale.coerceIn(RenderConfig.MIN_STROKE_SCALE.toFloat(), RenderConfig.MAX_STROKE_SCALE.toFloat())
+        _state.update { it.copy(strokeScale = clampedScale) }
+        platform.saveSetting(KEY_STROKE_SCALE, "$clampedScale")
     }
 
     /** Which captions go under each sitelen sitelen sentence; remembered for next time. */
@@ -214,14 +214,14 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
 
     /** English caption for one toki pona sentence: the user's own English if they wrote it, else a translation. */
     fun englishCaption(tokiPona: String): String =
-        originalEnglish[captionKey(tokiPona)] ?: tpToEn.translate(tokiPona).output
+        originalEnglish[captionKey(tokiPona)] ?: tokiPonaToEnglish.translate(tokiPona).output
 
     /** Text to send or copy: exactly the Latin in the Latin view; otherwise sitelen pona, plus Latin if asked. */
     fun messageToSend(): String {
-        val s = _state.value
-        if (s.glyphStyle == GlyphStyle.LATIN) return s.tokiPona
-        val glyphs = SitelenPona.encode(s.tokiPona)
-        return if (s.includeLatin) "$glyphs\n\n${s.tokiPona}" else glyphs
+        val currentState = _state.value
+        if (currentState.glyphStyle == GlyphStyle.LATIN) return currentState.tokiPona
+        val glyphs = SitelenPona.encode(currentState.tokiPona)
+        return if (currentState.includeLatin) "$glyphs\n\n${currentState.tokiPona}" else glyphs
     }
 
     /** The backing flow for [exportRequests]. */
@@ -264,28 +264,28 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
 
     // ------------------------------------------------------------------ work
 
-    /** Translates the current input after [delayMs], replacing any pending translation. */
-    private fun scheduleTranslation(delayMs: Long) {
+    /** Translates the current input after [delayMillis], replacing any pending translation. */
+    private fun scheduleTranslation(delayMillis: Long) {
         translateJob?.cancel()
         val input = _state.value.input
         val direction = _state.value.direction
         translateJob = viewModelScope.launch {
-            if (delayMs > 0) delay(delayMs)
+            if (delayMillis > 0) delay(delayMillis)
             if (!dictionary.await()) {
                 _state.update { it.copy(status = "Couldn't load the dictionary") }
                 return@launch
             }
-            val t = withContext(Dispatchers.Default) { translate(input, direction) }
+            val translation = withContext(Dispatchers.Default) { translate(input, direction) }
             val previousTokiPona = _state.value.tokiPona
-            originalEnglish = t.originalEnglish
+            originalEnglish = translation.originalEnglish
             _state.update {
                 it.copy(
-                    effective = t.effective, autoSwitched = t.autoSwitched, hasGlyphs = t.hasGlyphs,
-                    sourceText = t.sourceText, result = t.result, tokiPona = t.tokiPona,
+                    effective = translation.effective, autoSwitched = translation.autoSwitched, hasGlyphs = translation.hasGlyphs,
+                    sourceText = translation.sourceText, result = translation.result, tokiPona = translation.tokiPona,
                 )
             }
-            if (t.tokiPona != previousTokiPona) {
-                ssChoices.clear()
+            if (translation.tokiPona != previousTokiPona) {
+                sitelenSitelenChoices.clear()
                 refreshDocument()
             }
         }
@@ -328,7 +328,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         }
         val source = if (hasGlyphs) SitelenPona.decode(input) else input
         val result = if (source.isBlank()) null else runCatching {
-            if (effective == Direction.TP_TO_EN) tpToEn.translate(source) else enToTp.translate(source)
+            if (effective == Direction.TP_TO_EN) tokiPonaToEnglish.translate(source) else englishToTokiPona.translate(source)
         }.getOrElse { Translation("Couldn't translate this text (${it::class.simpleName}).") } // never crash the app
         val tokiPona = if (effective == Direction.TP_TO_EN) source.trim() else result?.output.orEmpty()
         val original = if (effective == Direction.TP_TO_EN) emptyMap() else englishBySentence(result?.sources.orEmpty())
@@ -338,16 +338,16 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     /** Rebuilds the sitelen sitelen layouts when the text, the view or the glyphs change. */
     private fun refreshDocument() {
         documentJob?.cancel()
-        val s = _state.value
-        val glyphs = s.ssGlyphs
-        if (s.glyphStyle != GlyphStyle.SITELEN_SITELEN || glyphs == null || s.tokiPona.isBlank()) {
-            _state.update { it.copy(ssDoc = null) }
+        val currentState = _state.value
+        val glyphs = currentState.sitelenSitelenGlyphs
+        if (currentState.glyphStyle != GlyphStyle.SITELEN_SITELEN || glyphs == null || currentState.tokiPona.isBlank()) {
+            _state.update { it.copy(sitelenSitelenDocument = null) }
             return
         }
-        val text = s.tokiPona
+        val text = currentState.tokiPona
         documentJob = viewModelScope.launch {
-            val doc = withContext(Dispatchers.Default) { runCatching { glyphs.document(text) }.getOrNull() }
-            _state.update { if (it.tokiPona == text) it.copy(ssDoc = doc) else it }
+            val document = withContext(Dispatchers.Default) { runCatching { glyphs.document(text) }.getOrNull() }
+            _state.update { if (it.tokiPona == text) it.copy(sitelenSitelenDocument = document) else it }
         }
     }
 
@@ -382,7 +382,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
 }
 
 /** Normalizes a toki pona sentence for matching captions to the sentences they came from. */
-internal fun captionKey(tp: String) = tp.lowercase().replace(NON_LETTERS_RE, " ").trim()
+internal fun captionKey(tokiPona: String) = tokiPona.lowercase().replace(NON_LETTERS_RE, " ").trim()
 
 /**
  * Maps each toki pona sentence to the English sentence the user wrote. When one English sentence became
@@ -392,12 +392,12 @@ internal fun captionKey(tp: String) = tp.lowercase().replace(NON_LETTERS_RE, " "
  */
 internal fun englishBySentence(sources: List<Pair<String, String>>): Map<String, String> {
     val map = HashMap<String, String>()
-    for ((tp, en) in sources) {
-        val parts = SENTENCE_PART_RE.findAll(tp).map { it.value.trim() }.filter { it.isNotEmpty() }.toList()
+    for ((tokiPona, english) in sources) {
+        val parts = SENTENCE_PART_RE.findAll(tokiPona).map { it.value.trim() }.filter { it.isNotEmpty() }.toList()
         parts.forEachIndexed { i, part ->
             val key = captionKey(part)
             if (i == parts.lastIndex) {
-                if (map[key].isNullOrEmpty()) map[key] = en
+                if (map[key].isNullOrEmpty()) map[key] = english
             } else {
                 map.getOrPut(key) { "" }
             }

@@ -44,8 +44,8 @@ actual fun encodePng(image: androidx.compose.ui.graphics.ImageBitmap): ByteArray
 }
 
 actual fun shareImage(png: ByteArray, caption: String): String {
-    val dir = File(appContext.cacheDir, "shared").apply { mkdirs() }
-    val file = File(dir, "sitelen-sitelen.png").apply { writeBytes(png) }
+    val directory = File(appContext.cacheDir, "shared").apply { mkdirs() }
+    val file = File(directory, "sitelen-sitelen.png").apply { writeBytes(png) }
     val uri = androidx.core.content.FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
@@ -60,26 +60,26 @@ actual fun shareImage(png: ByteArray, caption: String): String {
 }
 
 actual fun copyImage(png: ByteArray, caption: String): String {
-    val dir = File(appContext.cacheDir, "shared").apply { mkdirs() }
-    val file = File(dir, "sitelen-sitelen-copy.png").apply { writeBytes(png) }
+    val directory = File(appContext.cacheDir, "shared").apply { mkdirs() }
+    val file = File(directory, "sitelen-sitelen-copy.png").apply { writeBytes(png) }
     val uri = androidx.core.content.FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", file)
     val clip = android.content.ClipData.newUri(appContext.contentResolver, "sitelen sitelen", uri)
     clip.addItem(android.content.ClipData.Item(caption))
-    val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    cm.setPrimaryClip(clip)
+    val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    clipboard.setPrimaryClip(clip)
     return "Picture copied (some apps only accept pictures through Send)"
 }
 
 actual fun copyText(text: String): String {
-    val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    cm.setPrimaryClip(android.content.ClipData.newPlainText("toki pona", text))
+    val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("toki pona", text))
     return "Copied"
 }
 
 /** The app's settings store. */
-private val prefs get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
-actual fun loadSetting(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
-actual fun saveSetting(key: String, value: String) { runCatching { prefs.edit { putString(key, value) } } }
+private val preferences get() = appContext.getSharedPreferences("tokipona", Context.MODE_PRIVATE)
+actual fun loadSetting(key: String): String? = runCatching { preferences.getString(key, null) }.getOrNull()
+actual fun saveSetting(key: String, value: String) { runCatching { preferences.edit { putString(key, value) } } }
 
 actual fun isTabletDevice(): Boolean =
     runCatching { appContext.resources.configuration.smallestScreenWidthDp >= 600 }.getOrDefault(false)

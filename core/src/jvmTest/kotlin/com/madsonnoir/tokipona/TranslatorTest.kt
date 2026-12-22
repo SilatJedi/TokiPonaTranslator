@@ -11,9 +11,9 @@ class TranslatorTest {
     init { TestDictionary.install() }
 
     /** toki pona -> English. */
-    private val tp = TokiPonaToEnglish()
+    private val tokiPonaToEnglish = TokiPonaToEnglish()
     /** English -> toki pona. */
-    private val en = EnglishToTokiPona()
+    private val englishToTokiPona = EnglishToTokiPona()
 
     @Test fun tokiPonaToEnglish() {
         mapOf(
@@ -25,18 +25,18 @@ class TranslatorTest {
             "ni li seme?" to "What is this?",
             "meli olin mi li pona lukin" to "My wife is beautiful.",
             "jan Ana o, sina pona" to "Ana, you are good.",
-        ).forEach { (input, expected) -> assertEquals(expected, tp.translate(input).output, input) }
+        ).forEach { (input, expected) -> assertEquals(expected, tokiPonaToEnglish.translate(input).output, input) }
     }
 
     @Test fun capitalizedFirstWordKnownOnlyToTheFrequencyListIsAName() {
-        assertEquals("jan Ma li jan pona.", en.translate("Mark is a good friend").output)
-        assertEquals("jan Ma li jan pona.", en.translate("Mark is a good friend.").output)
+        assertEquals("jan Ma li jan pona.", englishToTokiPona.translate("Mark is a good friend").output)
+        assertEquals("jan Ma li jan pona.", englishToTokiPona.translate("Mark is a good friend.").output)
         // a word the app's own tables know is still a word at the start of a sentence
-        assertEquals("moku li pona.", en.translate("Food is good").output)
+        assertEquals("moku li pona.", englishToTokiPona.translate("Food is good").output)
     }
 
     @Test fun anAdjectiveAlreadyInTheNounIsNotRepeated() {
-        assertEquals("ona li jan pona.", en.translate("she is a good friend").output)
+        assertEquals("ona li jan pona.", englishToTokiPona.translate("she is a good friend").output)
     }
 
     @Test fun englishToTokiPona() {
@@ -51,12 +51,12 @@ class TranslatorTest {
             "She is not happy" to "ona li pilin pona ala.",
             "Good morning, my love" to "jan olin o, suno pona!",
             "I have 3 dogs" to "mi jo e soweli tu wan.",
-        ).forEach { (input, expected) -> assertEquals(expected, en.translate(input).output, input) }
+        ).forEach { (input, expected) -> assertEquals(expected, englishToTokiPona.translate(input).output, input) }
     }
 
     @Test fun unknownWordsAreReported() {
-        val r = en.translate("I love xylophones")
-        assertTrue("xylophones" in r.unknown)
+        val result = englishToTokiPona.translate("I love xylophones")
+        assertTrue("xylophones" in result.unknown)
     }
 
     @Test fun greetingsWithPetNamesAndSentences() {
@@ -67,8 +67,8 @@ class TranslatorTest {
             "Hi, how are you?" to "toki! sina pilin seme?",
             "hi Sarah" to "jan Sala o, toki!",
             "hello, I love you" to "toki! mi olin e sina.",
-        ).forEach { (input, expected) -> assertEquals(expected, en.translate(input).output, input) }
-        assertTrue(en.translate("hello honey").unknown.isEmpty())
+        ).forEach { (input, expected) -> assertEquals(expected, englishToTokiPona.translate(input).output, input) }
+        assertTrue(englishToTokiPona.translate("hello honey").unknown.isEmpty())
     }
 
     @Test fun languageGuess() {
@@ -86,11 +86,11 @@ class TranslatorTest {
             "The dog stinks." to "kon soweli li ike.",
             "I smell coffee." to "mi pilin e kon pi telo wawa.",
             "This tastes sweet." to "pilin uta ni li suwi.",
-        ).forEach { (english, toki) -> assertEquals(toki, en.translate(english).output, english) }
-        assertEquals("You smell bad.", tp.translate("kon sina li ike").output)
-        assertEquals("They don't smell bad.", tp.translate("kon ona li ike ala").output)
+        ).forEach { (english, toki) -> assertEquals(toki, englishToTokiPona.translate(english).output, english) }
+        assertEquals("You smell bad.", tokiPonaToEnglish.translate("kon sina li ike").output)
+        assertEquals("They don't smell bad.", tokiPonaToEnglish.translate("kon ona li ike ala").output)
         // kon with a non-smell predicate keeps its other meanings
-        assertTrue("smell" !in tp.translate("kon sina li pona").output)
+        assertTrue("smell" !in tokiPonaToEnglish.translate("kon sina li pona").output)
     }
 
     @Test
@@ -106,96 +106,96 @@ class TranslatorTest {
             "I will see you this week." to "tenpo esun ni la mi lukin e sina.",
             "Next year we will travel." to "tenpo sike kama la mi mute li tawa.",
             "Call me this afternoon." to "tenpo suno monsi ni la o toki tawa mi.",
-        ).forEach { (english, toki) -> assertEquals(toki, en.translate(english).output, english) }
+        ).forEach { (english, toki) -> assertEquals(toki, englishToTokiPona.translate(english).output, english) }
     }
 
     // Patterns found by running published toki pona stories through the translator.
     // The sentences here are our own, written to show each pattern.
 
     @Test fun capitalizedDictionaryWordsAreNamesExceptAtTheStart() {
-        assertEquals("Su sleeps.", tp.translate("waso Su li lape.").output) // "su" is also a word (storybooks)
-        assertEquals("Ku eats fruit.", tp.translate("soweli Ku li moku e kili.").output)
-        assertEquals("I love you.", tp.translate("Mi olin e sina.").output) // sentence case, not a name
+        assertEquals("Su sleeps.", tokiPonaToEnglish.translate("waso Su li lape.").output) // "su" is also a word (storybooks)
+        assertEquals("Ku eats fruit.", tokiPonaToEnglish.translate("soweli Ku li moku e kili.").output)
+        assertEquals("I love you.", tokiPonaToEnglish.translate("Mi olin e sina.").output) // sentence case, not a name
     }
 
     @Test fun kamaWithANounMeansBecome() {
-        assertEquals("Kilu becomes Kijelu.", tp.translate("soweli Kilu li kama soweli Kijelu.").output)
-        assertEquals("Reptile Je becomes the reptile Jesa.", tp.translate("akesi Je li kama akesi Jesa.").output)
-        assertEquals("They can become a big group.", tp.translate("ona li ken kama kulupu suli.").output)
-        assertEquals("I want to become your friend.", tp.translate("mi wile kama jan pona sina.").output)
-        assertEquals("They come to be strong.", tp.translate("ona li kama wawa.").output) // adjectives keep "come to be"
+        assertEquals("Kilu becomes Kijelu.", tokiPonaToEnglish.translate("soweli Kilu li kama soweli Kijelu.").output)
+        assertEquals("Reptile Je becomes the reptile Jesa.", tokiPonaToEnglish.translate("akesi Je li kama akesi Jesa.").output)
+        assertEquals("They can become a big group.", tokiPonaToEnglish.translate("ona li ken kama kulupu suli.").output)
+        assertEquals("I want to become your friend.", tokiPonaToEnglish.translate("mi wile kama jan pona sina.").output)
+        assertEquals("They come to be strong.", tokiPonaToEnglish.translate("ona li kama wawa.").output) // adjectives keep "come to be"
     }
 
     @Test fun timePhrasesWithLa() {
-        assertEquals("Once, I eat.", tp.translate("tenpo wan la mi moku.").output)
-        assertEquals("For a long time, I eat.", tp.translate("tenpo suli la mi moku.").output)
+        assertEquals("Once, I eat.", tokiPonaToEnglish.translate("tenpo wan la mi moku.").output)
+        assertEquals("For a long time, I eat.", tokiPonaToEnglish.translate("tenpo suli la mi moku.").output)
     }
 
     @Test fun tawaWithMannerWordsIsMovingNotAPlace() {
-        assertEquals("They move fast.", tp.translate("ona li tawa wawa.").output)
-        assertEquals("I go home.", tp.translate("mi tawa tomo.").output)
+        assertEquals("They move fast.", tokiPonaToEnglish.translate("ona li tawa wawa.").output)
+        assertEquals("I go home.", tokiPonaToEnglish.translate("mi tawa tomo.").output)
     }
 
     @Test fun anOrderToProtectYourselfIsReflexive() {
-        assertEquals("Keep yourself!", tp.translate("o awen e sina!").output)
+        assertEquals("Keep yourself!", tokiPonaToEnglish.translate("o awen e sina!").output)
     }
 
     @Test fun soweliSuliIsABigAnimal() {
-        assertEquals("Big animal sleeps.", tp.translate("soweli suli li lape.").output)
+        assertEquals("Big animal sleeps.", tokiPonaToEnglish.translate("soweli suli li lape.").output)
     }
 
     // Everyday message patterns, found by comparing a story with its author's own English translation
 
     @Test fun tasoOpeningASentenceIsBut() {
-        assertEquals("But I want you.", tp.translate("taso mi wile e sina.").output)
-        assertEquals("But they are very small.", tp.translate("taso ona li lili mute.").output)
+        assertEquals("But I want you.", tokiPonaToEnglish.translate("taso mi wile e sina.").output)
+        assertEquals("But they are very small.", tokiPonaToEnglish.translate("taso ona li lili mute.").output)
     }
 
     @Test fun ponaTawaMeansLike() {
-        assertEquals("I like you.", tp.translate("sina pona tawa mi.").output)
-        assertEquals("I like this food.", tp.translate("moku ni li pona tawa mi.").output)
-        assertEquals("I don't like this.", tp.translate("ni li pona ala tawa mi.").output)
-        assertEquals("They do not feel good.", tp.translate("ona li pilin pona ala.").output) // "ala" at the end negates
+        assertEquals("I like you.", tokiPonaToEnglish.translate("sina pona tawa mi.").output)
+        assertEquals("I like this food.", tokiPonaToEnglish.translate("moku ni li pona tawa mi.").output)
+        assertEquals("I don't like this.", tokiPonaToEnglish.translate("ni li pona ala tawa mi.").output)
+        assertEquals("They do not feel good.", tokiPonaToEnglish.translate("ona li pilin pona ala.").output) // "ala" at the end negates
     }
 
     @Test fun commonQuestions() {
-        assertEquals("Okay?", tp.translate("pona ala pona?").output)
-        assertEquals("Why?", tp.translate("ni li tan seme?").output)
+        assertEquals("Okay?", tokiPonaToEnglish.translate("pona ala pona?").output)
+        assertEquals("Why?", tokiPonaToEnglish.translate("ni li tan seme?").output)
     }
 
     @Test fun preverbsBeforeAPlace() {
-        assertEquals("I can go to your house.", tp.translate("mi ken tawa tomo sina.").output)
-        assertEquals("I want to go to Kanata.", tp.translate("mi wile tawa ma Kanata.").output)
-        assertEquals("I want to be next to you.", tp.translate("mi wile lon poka sina.").output)
-        assertEquals("You can be like me.", tp.translate("sina ken sama mi.").output)
-        assertEquals("I stay at home.", tp.translate("mi awen lon tomo.").output)
+        assertEquals("I can go to your house.", tokiPonaToEnglish.translate("mi ken tawa tomo sina.").output)
+        assertEquals("I want to go to Kanata.", tokiPonaToEnglish.translate("mi wile tawa ma Kanata.").output)
+        assertEquals("I want to be next to you.", tokiPonaToEnglish.translate("mi wile lon poka sina.").output)
+        assertEquals("You can be like me.", tokiPonaToEnglish.translate("sina ken sama mi.").output)
+        assertEquals("I stay at home.", tokiPonaToEnglish.translate("mi awen lon tomo.").output)
     }
 
     @Test fun feelingsTowardSomeone() {
-        assertEquals("I feel bad toward you.", tp.translate("mi pilin ike tawa sina.").output)
+        assertEquals("I feel bad toward you.", tokiPonaToEnglish.translate("mi pilin ike tawa sina.").output)
     }
 
     @Test fun aPlaceInsideTheSubject() {
-        assertEquals("People in the academy are good.", tp.translate("jan mute lon tomo sona li pona.").output)
+        assertEquals("People in the academy are good.", tokiPonaToEnglish.translate("jan mute lon tomo sona li pona.").output)
     }
 
     @Test fun anApologyAfterAName() {
-        assertEquals("Sala, I'm sorry. (literally: I messed up).", tp.translate("jan Sala o, mi pakala.").output)
+        assertEquals("Sala, I'm sorry. (literally: I messed up).", tokiPonaToEnglish.translate("jan Sala o, mi pakala.").output)
     }
 
     @Test fun unusualSpacesFromPastedTextAreOrdinarySpaces() {
         // punctuation space (U+2008), no-break space, zero-width space: common in text copied from web pages
-        assertEquals("I'm sad.", tp.translate("mi\u2008pilin\u2008ike.").output)
-        assertEquals("I love you.", tp.translate("mi\u00A0olin e\u2009sina.").output)
-        assertEquals("I love you.", tp.translate("mi olin\u200B e sina.").output)
-        assertEquals("mi olin e sina.", en.translate("I\u00A0love\u2008you.").output)
+        assertEquals("I'm sad.", tokiPonaToEnglish.translate("mi\u2008pilin\u2008ike.").output)
+        assertEquals("I love you.", tokiPonaToEnglish.translate("mi\u00A0olin e\u2009sina.").output)
+        assertEquals("I love you.", tokiPonaToEnglish.translate("mi olin\u200B e sina.").output)
+        assertEquals("mi olin e sina.", englishToTokiPona.translate("I\u00A0love\u2008you.").output)
     }
 
     @Test fun stayingStartingAndSomething() {
-        assertEquals("You stay good.", tp.translate("sina awen pona.").output)
-        assertEquals("They start to move.", tp.translate("ona li open tawa.").output)
-        assertEquals("I want something.", tp.translate("mi wile e ijo.").output)
-        assertEquals("This is a thing of the group.", tp.translate("ni li ijo pi kulupu.").output)
-        assertEquals("Later, I eat.", tp.translate("kama la mi moku.").output)
+        assertEquals("You stay good.", tokiPonaToEnglish.translate("sina awen pona.").output)
+        assertEquals("They start to move.", tokiPonaToEnglish.translate("ona li open tawa.").output)
+        assertEquals("I want something.", tokiPonaToEnglish.translate("mi wile e ijo.").output)
+        assertEquals("This is a thing of the group.", tokiPonaToEnglish.translate("ni li ijo pi kulupu.").output)
+        assertEquals("Later, I eat.", tokiPonaToEnglish.translate("kama la mi moku.").output)
     }
 }
