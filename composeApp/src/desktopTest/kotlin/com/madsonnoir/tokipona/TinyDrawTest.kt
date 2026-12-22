@@ -29,7 +29,7 @@ class TinyDrawTest {
             defaultFontFamilyResolver = createFontFamilyResolver(),
             defaultDensity = Density(1f),
             defaultLayoutDirection = LayoutDirection.Ltr,
-            defaultLocaleList = LocaleList.current,
+            defaultLocaleList = LocaleList("en-US"), // a fixed locale: the test needs no device setting
         )
         val captions = SsCaptions(measurer, ponaFont = null, latin = true, pona = false, english = true, translate = { "I love you." })
         val document = glyphs.document("mi olin e sina. sina pona.")
