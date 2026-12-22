@@ -4,9 +4,9 @@
 >  + if (skipped > 0) 
   tp: [skipped] [if] ala.
   en: [skipped] [if].
->  and greys out both buttons.
-  tp: [buttons] tu weka [greys].
-  en: [buttons] [both] [out] [greys] [and].
+>  and grays out both buttons.
+  tp: [buttons] tu weka [grays].
+  en: [buttons] [both] [out] [grays] [and].
 >  and our cat
   tp: soweli mi mute.
   en: [cat] [our] [and].
@@ -71,7 +71,7 @@
   tp: tenpo suno monsi ni la o toki tawa mi.
   en: Call me this afternoon.
 > Captions appear and disappear under each sentence, centered, without overlapping the drawing.
-  tp: [appear] Kasin en weka li anpa sitelen [overlapping] [without] [centered] [sentence] [each].
+  tp: [appear] Kasin en weka li anpa sitelen [overlapping] [without] insa [sentence] [each].
   en: Captions appear and disappear under each sentence centered without overlapping the drawing.
 > Captions off
   tp: pini Kasin.
@@ -295,9 +295,9 @@
 > The animated bar keeps moving the whole time: the window never freezes.
   tp: [bar] [animated] li awen ala tawa [freezes] lupa tenpo [whole].
   en: The animated bar keeps moving the whole time. [freezes] [never] [window] [the].
-> The animated bar never stutters, and Copy afterwards finishes quickly.
-  tp: [bar] [animated] li [stutters] ala. [afterwards] Kopi li pini e [quickly].
-  en: The animated bar never stutters and Copy afterwards finishes quickly.
+> The animated bar never stutters, and Copy afterward finishes quickly.
+  tp: [bar] [animated] li [stutters] ala. [afterward] Kopi li pini e [quickly].
+  en: The animated bar never stutters and Copy afterward finishes quickly.
 > The animated bar on the left never stutters or stops.
   tp: [bar] [animated] li lon [stutters] weka anu pini ala.
   en: The animated bar on the left never stutters or stops.
@@ -567,7 +567,7 @@
   en: [options].
 > pilin uta ni li suwi.
   tp: suwi [li] ni uta pilin.
-  en: This flavour is sweet.
+  en: This flavor is sweet.
 > sina kon ala kon e ni?
   tp: ni [e] kon ala kon sina?
   en: Do you breathe this?

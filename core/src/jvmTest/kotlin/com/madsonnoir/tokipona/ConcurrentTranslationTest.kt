@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The ViewModel no longer serialises translations, so one instance must be safe to use from several threads. */
+/** The ViewModel no longer serializes translations, so one instance must be safe to use from several threads. */
 class ConcurrentTranslationTest {
     init { TestDictionary.install() }
 

@@ -61,7 +61,7 @@ internal class EnglishTagger(private val customNames: Map<String, String>) {
     }
 
     /**
-     * Tags one word, using its neighbours ([prev], and the raw [next] token) and position to tell apart words like
+     * Tags one word, using its neighbors ([prev], and the raw [next] token) and position to tell apart words like
      * "her" and "like", or a name from a rare noun at the start of a sentence.
      */
     internal fun tagWord(t: String, sentenceStart: Boolean, prev: Item?, unknown: MutableList<String>, next: String? = null): Item {

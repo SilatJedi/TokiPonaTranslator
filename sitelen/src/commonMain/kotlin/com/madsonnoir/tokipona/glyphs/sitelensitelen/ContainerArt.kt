@@ -3,7 +3,7 @@ package com.madsonnoir.tokipona.glyphs.sitelensitelen
 /**
  * Where content may go inside each decorated container, so decorations (the kepeken hand and cuff,
  * the lon bump, the o eye, the tawa wing, the e fingers...) get their own room in the layout instead
- * of being drawn over neighbouring words, and the word inside never covers them.
+ * of being drawn over neighboring words, and the word inside never covers them.
  *
  * Each body is the largest rectangle of the variant's content shape (square, tall 1:2, wide 2:1) that
  * fits clear of the container's decoration, as fractions of the art box (left, top, right, bottom),
@@ -82,7 +82,7 @@ object ContainerArt {
      * Where each artwork's outline paths reach, as fractions of its box (left, top, right, bottom), measured
      * on the path geometry. The art is drawn so its outlines sit on the cell's edges, so stacked containers
      * meet. Gaps left by decorations (a box whose bump, not its body, reaches the edge) are closed per glyph
-     * afterwards by [SsOcclusion.closeGaps].
+     * afterward by [SsOcclusion.closeGaps].
      */
     private val INK: Map<String, DoubleArray> = mapOf(
         "tp-c-e" to doubleArrayOf(0.047, 0.047, 0.982, 0.982),

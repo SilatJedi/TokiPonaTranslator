@@ -128,7 +128,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     /** Each English caption's original English sentence, when the user wrote English. */
     private var originalEnglish: Map<String, String> = emptyMap()
 
-    /** The pending (debounced) translation, cancelled when the input changes. */
+    /** The pending (debounced) translation, canceled when the input changes. */
     private var translateJob: Job? = null
     /** The sitelen sitelen layout job in progress. */
     private var documentJob: Job? = null

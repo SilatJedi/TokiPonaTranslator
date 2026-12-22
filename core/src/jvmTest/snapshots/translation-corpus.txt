@@ -1,6 +1,6 @@
  !in tp.translate(
  + if (skipped > 0) 
- and greys out both buttons.
+ and grays out both buttons.
  and our cat
  and translates to English.
  else 
@@ -97,7 +97,7 @@ Switching to sitelen sitelen
 Tapping layouts on a long text
 That sounds good.
 The animated bar keeps moving the whole time: the window never freezes.
-The animated bar never stutters, and Copy afterwards finishes quickly.
+The animated bar never stutters, and Copy afterward finishes quickly.
 The animated bar on the left never stutters or stops.
 The dog stinks.
 The page reflows smoothly; other sentences don't jump around unexpectedly.

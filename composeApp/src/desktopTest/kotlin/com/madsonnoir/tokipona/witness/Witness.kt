@@ -75,7 +75,7 @@ fun main(args: Array<String>) {
     }
     val skipped = WITNESS_CASES.size - cases.size
     println("Witness: running ${cases.size} case(s)" + if (skipped > 0) ", skipping $skipped already passed" else "")
-    // cases change settings for real (frame, captions); put the developer's own back afterwards
+    // cases change settings for real (frame, captions); put the developer's own back afterward
     val saved = SETTING_KEYS.associateWith { loadSetting(it) }
     Runtime.getRuntime().addShutdownHook(Thread { saved.forEach { (k, v) -> saveSetting(k, v ?: "") } })
     SETTING_KEYS.forEach { saveSetting(it, "") }
@@ -128,7 +128,7 @@ class WitnessCase(
     val title: String,
     /** What to watch for to judge a pass. */
     val watchFor: List<String>,
-    /** Bump when the case or the behaviour it checks changes, so a past pass no longer counts. */
+    /** Bump when the case or the behavior it checks changes, so a past pass no longer counts. */
     val version: Int = 1,
     /** Drives the app. */
     val script: suspend WitnessScope.() -> Unit,
@@ -324,7 +324,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "The language bar has a round swap button between the two languages.",
             "The clear (X) button empties the box and the examples come back.",
             "The translation sits in a tinted card; 'Show word by word' unfolds the gloss smoothly.",
-            "Latin / sitelen pona / sitelen sitelen is a segmented control; page settings are labelled groups.",
+            "Latin / sitelen pona / sitelen sitelen is a segmented control; page settings are labeled groups.",
             "Copy fills the button row (desktop has no share sheet, so no Send); the status shows with a check mark. Works in light and dark themes.",
         ),
     ) {
@@ -449,7 +449,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
     WitnessCase(
         "export", "Sending a long text stays responsive",
         listOf(
-            "Pressing Copy shows \"Preparing…\" and greys out both buttons.",
+            "Pressing Copy shows \"Preparing…\" and grays out both buttons.",
             "The animated bar keeps moving the whole time: the window never freezes.",
             "A final status appears (copied, or a reported failure) and the buttons come back.",
         ),
@@ -470,7 +470,7 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         listOf(
             "Every layout change appears the instant it happens, even late in a long text.",
             "Only the changed sentence redraws; the rest of the page holds still.",
-            "The animated bar never stutters, and Copy afterwards finishes quickly.",
+            "The animated bar never stutters, and Copy afterward finishes quickly.",
         ),
     ) {
         say("Pasting a long text")

@@ -61,9 +61,9 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
     }
 
     /**
-     * Grows individual glyphs to touch their neighbours. For each word glyph and each direction, finds the
+     * Grows individual glyphs to touch their neighbors. For each word glyph and each direction, it finds the
      * nearest ink of any other drawing in the glyph's own span (the real edge of the box below, not a bump
-     * off to the side) and, if there's a gap, stretches only that glyph toward it, keeping its opposite edge
+     * off to the side). If there's a gap, it stretches only that glyph toward it, keeping its opposite edge
      * fixed. A glyph inside a container never grows toward that container's wall, so it keeps its padding.
      * Each glyph stretches at most [maxStretch] per direction overall, so wide gaps narrow without warping.
      */
@@ -73,7 +73,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
         fun pts(i: Int): List<DoubleArray> = points[i] ?: inkPoints(ops[i]).also { points[i] = it }
         fun box(p: List<DoubleArray>) = doubleArrayOf(p.minOf { it[0] }, p.minOf { it[1] }, p.maxOf { it[0] }, p.maxOf { it[1] })
 
-        // Which containers hold each drawing, judged by its centre (a glyph inside a box is drawn a little
+        // Which containers hold each drawing, judged by its center (a glyph inside a box is drawn a little
         // larger than its space and can poke past the outline, so plain bounding-box containment misses it)
         val startBoxes = ops.indices.map { pts(it).takeIf { p -> p.isNotEmpty() }?.let(::box) }
         fun isContainer(op: DrawOp) = op is DrawOp.RoundRect || op is DrawOp.Cloud || (op is DrawOp.Symbol && op.id.startsWith("tp-c-"))
@@ -97,7 +97,7 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
                 val w = b[2] - b[0]; val h = b[3] - b[1]
                 if (w <= 0 || h <= 0) continue
                 // A glyph never grows through its own container's wall (a drawing that encloses it): that
-                // side is padding to keep, whatever lies beyond (a period bar can overlap the wall). Otherwise
+                // side is padding to keep, whatever lies beyond (a period bar can overlap the wall). Otherwise,
                 // grow toward the nearest ink of any other drawing.
                 // Something inside another container counts only through that container's outline: grow
                 // to the box's edge, not to the glyph inside it. Siblings in our own container still count.
@@ -135,11 +135,11 @@ class SsOcclusion(private val glyphs: SsGlyphs) {
     /** Distance from box [b]'s [dir] side to the nearest ink in the middle of its span, or null if none. */
     private fun nearestGap(dir: Dir, b: DoubleArray, ink: Sequence<DoubleArray>): Double? {
         val w = b[2] - b[0]; val h = b[3] - b[1]
-        // only ink facing the glyph's middle counts: a neighbour's corner diagonal to it isn't blocking
+        // only ink facing the glyph's middle counts: a neighbor's corner diagonal to it isn't blocking
         val x0 = b[0] + w * 0.2; val x1 = b[2] - w * 0.2
         val y0 = b[1] + h * 0.2; val y1 = b[3] - h * 0.2
-        // Anything past the glyph's centre on that side counts; ink already inside the glyph's own edge
-        // (a neighbour it overlaps) gives a gap of 0, so it doesn't grow through it to the far side.
+        // Anything past the glyph's center on that side counts; ink already inside the glyph's own edge
+        // (a neighbor it overlaps) gives a gap of 0, so it doesn't grow through it to the far side.
         val cx = (b[0] + b[2]) / 2; val cy = (b[1] + b[3]) / 2
         return when (dir) {
             Dir.DOWN -> ink.filter { it[0] in x0..x1 && it[1] > cy }.minOfOrNull { it[1] - b[3] }

@@ -72,7 +72,7 @@ class SsParser(private val allowedWords: Set<String>) {
     val warnings = mutableListOf<ParseNote>()
 
     /**
-     * Parses [text] into sentences. Words without a glyph, and name syllables it had to change, are listed in [warnings] afterwards.
+     * Parses [text] into sentences. Words without a glyph, and name syllables it had to change, are listed in [warnings] afterward.
      */
     fun parse(text: String): List<SsSentence> {
         warnings.clear()
@@ -385,5 +385,5 @@ class SsParser(private val allowedWords: Set<String>) {
 private val SENTENCE_RE = Regex("[^.!?#]+[.!?#]+")
 /** Whitespace runs. */
 private val WHITESPACE_RE = Regex("\\s+")
-/** A capitalised name. */
+/** A capitalized name. */
 private val NAME_RE = Regex("[A-Z][\\w-]*")

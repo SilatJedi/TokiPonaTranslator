@@ -262,7 +262,7 @@ class SsRenderer(
             return
         }
         // Stretch so the ink spans the cell; when ink and cell differ in shape, fill the tighter direction
-        // and stretch the other at most maxGlyphStretch past proportion. Centre the ink in the cell.
+        // and stretch the other at most maxGlyphStretch past proportion. Center the ink in the cell.
         val fx = 1 / (ink[2] - ink[0]); val fy = 1 / (ink[3] - ink[1])
         val even = minOf(fx, fy)
         val sx = minOf(fx, even * config.maxGlyphStretch); val sy = minOf(fy, even * config.maxGlyphStretch)
@@ -323,7 +323,7 @@ class SsRenderer(
 }
 
 /**
- * Clear inside of each cartouche outline as fractions of its artwork box (left, top, right, bottom),
+ * Clear inside each cartouche outline as fractions of its artwork box (left, top, right, bottom),
  * measured by rasterizing the sprite and finding the largest rectangle inside the outline.
  */
 val CARTOUCHE_BODIES: Map<String, DoubleArray> = mapOf(

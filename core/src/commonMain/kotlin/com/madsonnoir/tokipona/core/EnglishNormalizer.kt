@@ -1,6 +1,6 @@
 package com.madsonnoir.tokipona.core
 
-/** Stage 1 of [EnglishToTokiPona]: expands contractions and normalises spelling before tagging. */
+/** Stage 1 of [EnglishToTokiPona]: expands contractions and normalizes spelling before tagging. */
 internal object EnglishNormalizer {
     /**
      * Expands contractions ("I'm" -> "I am"), joins phrases that act as one word ("ice cream", "next week") and splits off possessive 's.
