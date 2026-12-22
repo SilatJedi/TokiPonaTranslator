@@ -40,6 +40,11 @@ to read it.
     the system Back gesture leaves the coloring screen too. New, Copy, Rename and Delete manage the
     sets; there's no limit to how many. Changes are saved as you paint.
 - Frame, paper, orientation, caption and color choices are remembered between launches.
+- **Help**: the ⓘ button in the top bar (and Help under Send/Copy) opens a guide to the whole app: a list of topics,
+  each a few steps with screenshots. Each platform shows its own screenshots (phones, desktop window, browser);
+  CI makes them on every push to `main` and commits any that changed (`./gradlew :composeApp:helpScreenshots` makes
+  them locally; `-Pforce=true` remakes all). Each picture records the fingerprint of the code it was made from
+  (`help/screenshots.txt`), so unchanged ones are skipped, and one that comes out looking the same isn't rewritten.
 - **Wide layout** for tablets and big landscape windows: the text box across the top, tools (writing, page
   settings, Send/Copy) on the left, and the translation and pictures filling the rest. Tablets use it from 600 dp
   wide; desktop and web only when the window is at least 840×480 dp and clearly landscape (width ≥ 1.2× height).

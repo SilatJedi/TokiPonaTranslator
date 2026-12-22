@@ -977,4 +977,44 @@ class AppUiTest {
         assertTrue((picked and 0xFF) > 200 && (picked shr 16 and 0xFF) < 80, "expected a bright blue, got ${SsColorMath.toHex(picked)}")
         waitForIdle() // let any running animation or layout finish before the test ends
     }
+
+    @Test
+    fun helpOpensFromTheTopBarAndUnderTheActionsAndWalksThroughTopics() = runComposeUiTest {
+        val viewModel = launch()
+        // before anything is typed, the top bar's help button is there
+        onNodeWithTag(UiTags.HELP_TOP).performClick()
+        awaitTag(UiTags.HELP_SCREEN)
+        for (topic in com.madsonnoir.tokipona.help.HELP_TOPICS.take(3)) awaitTag(UiTags.helpTopic(topic.id))
+        // a topic opens on its own page; back goes to the list, then to the translator
+        onNodeWithTag(UiTags.helpTopic("translate")).performClick()
+        awaitTag(UiTags.helpPage("translate"))
+        assertEquals("translate", viewModel.state.value.helpTopic)
+        onNodeWithTag(UiTags.HELP_BACK).performClick()
+        awaitTag(UiTags.helpTopic("translate"))
+        onNodeWithTag(UiTags.helpPage("translate")).assertDoesNotExist()
+        onNodeWithTag(UiTags.HELP_BACK).performClick()
+        awaitTag(UiTags.INPUT)
+        onNodeWithTag(UiTags.HELP_SCREEN).assertDoesNotExist()
+
+        // the Help button under the actions, in every writing
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        for (style in GlyphStyle.entries) {
+            onNodeWithTag(UiTags.style(style)).scrollToIfNeeded().performClick()
+            awaitTag(UiTags.HELP_BUTTON)
+        }
+        onNodeWithTag(UiTags.HELP_BUTTON).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.HELP_SCREEN)
+        assertEquals(null, viewModel.state.value.helpTopic) // it opens at the list of topics
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun everyHelpPictureNameIsUsedAndEveryTopicHasSteps() {
+        val topics = com.madsonnoir.tokipona.help.HELP_TOPICS
+        val used = topics.flatMap { topic -> topic.steps.mapNotNull { it.image } }
+        assertEquals(com.madsonnoir.tokipona.help.HelpImages.ALL.toSet(), used.toSet()) // the generator makes exactly these
+        assertEquals(topics.size, topics.map { it.id }.toSet().size)
+        assertTrue(topics.all { it.steps.isNotEmpty() && it.title.isNotBlank() && it.summary.isNotBlank() })
+    }
 }
