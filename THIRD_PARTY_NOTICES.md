@@ -40,3 +40,8 @@ The dictionary files `composeApp/src/commonMain/composeResources/files/dictionar
 `core/.../TokiPonaOrg.kt`) are generated from jan Sonja's frequency lists:
 http://tokipona.org/nimi_pu.txt, http://tokipona.org/nimi_pi_pu_ala.txt and
 http://tokipona.org/compounds.txt (2021). As the files ask, this is a link back to them.
+
+## Inter (help screenshots only)
+Inter 4.1 by Rasmus Andersson and the Inter Project Authors, SIL Open Font License 1.1. https://github.com/rsms/inter
+Used only when making the Help screen's screenshots (composeApp/src/desktopTest/resources/fonts/inter, with OFL.txt);
+it isn't part of the app.

@@ -63,6 +63,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -156,7 +158,11 @@ private val EXAMPLES = listOf("I love you.", "Good morning, my friend!", "mi oli
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(translatorViewModel: TranslatorViewModel = viewModel { TranslatorViewModel() }, layout: AppLayout? = null) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
+    val textFont = LocalTextFont.current
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme,
+        typography = remember(textFont) { typographyWith(textFont) },
+    ) {
         val state by translatorViewModel.state.collectAsState()
         val font = rememberSitelenPonaFont()
         val textMeasurer = rememberTextMeasurer()
@@ -675,6 +681,35 @@ private fun pictureBuilder(
         }
         else -> { { null } }
     }
+}
+
+/**
+ * A font for all of the app's text in place of the platform's own, or null (the app always) for the platform's.
+ * The help screenshots set it, so pictures made on any computer show the same lettering (see HelpScreenshots).
+ */
+internal val LocalTextFont = staticCompositionLocalOf<FontFamily?> { null }
+
+/** Material's text styles, in [font] when given (else unchanged). */
+private fun typographyWith(font: FontFamily?): Typography {
+    val base = Typography()
+    if (font == null) return base
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = font),
+        displayMedium = base.displayMedium.copy(fontFamily = font),
+        displaySmall = base.displaySmall.copy(fontFamily = font),
+        headlineLarge = base.headlineLarge.copy(fontFamily = font),
+        headlineMedium = base.headlineMedium.copy(fontFamily = font),
+        headlineSmall = base.headlineSmall.copy(fontFamily = font),
+        titleLarge = base.titleLarge.copy(fontFamily = font),
+        titleMedium = base.titleMedium.copy(fontFamily = font),
+        titleSmall = base.titleSmall.copy(fontFamily = font),
+        bodyLarge = base.bodyLarge.copy(fontFamily = font),
+        bodyMedium = base.bodyMedium.copy(fontFamily = font),
+        bodySmall = base.bodySmall.copy(fontFamily = font),
+        labelLarge = base.labelLarge.copy(fontFamily = font),
+        labelMedium = base.labelMedium.copy(fontFamily = font),
+        labelSmall = base.labelSmall.copy(fontFamily = font),
+    )
 }
 
 /** Test tags for UI tests (Modifier.testTag); stable names so tests don't depend on wording. */

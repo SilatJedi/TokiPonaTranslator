@@ -1,5 +1,10 @@
 package com.madsonnoir.tokipona.help
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
+import com.madsonnoir.tokipona.LocalTextFont
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -68,6 +73,26 @@ class HelpScreenshots {
     /** The set being made. */
     private var variant = variants.first()
 
+    /**
+     * Inter (SIL Open Font License; fonts/inter in the test resources) for the app's text in the pictures, in place
+     * of the system font: a neutral interface face between Roboto and Apple's system font, so the pictures look the
+     * same wherever they're made (CI's Linux or a Mac) and close to the phones.
+     */
+    private val inter: FontFamily by lazy {
+        // no declared return type: the imported Font is the desktop function that makes one, not the Font type
+        fun font(file: String, weight: FontWeight) = Font(
+            identity = file,
+            data = checkNotNull(javaClass.getResourceAsStream("/fonts/inter/$file")) { "fonts/inter/$file is missing" }.use { it.readBytes() },
+            weight = weight,
+        )
+        FontFamily(
+            font("Inter-Regular.ttf", FontWeight.Normal),
+            font("Inter-Medium.ttf", FontWeight.Medium),
+            font("Inter-SemiBold.ttf", FontWeight.SemiBold),
+            font("Inter-Bold.ttf", FontWeight.Bold),
+        )
+    }
+
     /** Waits this long for something on screen to settle (fonts, layouts) that the state doesn't report. */
     private val settle = 1_500L
 
@@ -77,7 +102,7 @@ class HelpScreenshots {
      */
     private fun SkikoComposeUiTest.launch(): TranslatorViewModel {
         val viewModel = TranslatorViewModel(FakePlatform(canShare = variant.canShare))
-        setContent { App(viewModel) }
+        setContent { CompositionLocalProvider(LocalTextFont provides inter) { App(viewModel) } }
         return viewModel
     }
 
@@ -173,6 +198,7 @@ class HelpScreenshots {
                 "composeApp/src/commonMain", "composeApp/src/desktopMain", "core/src/commonMain", "sitelen/src/commonMain",
                 "composeApp/src/desktopTest/kotlin/com/madsonnoir/tokipona/help/HelpScreenshots.kt",
                 "composeApp/src/desktopTest/kotlin/com/madsonnoir/tokipona/FakePlatform.kt",
+                "composeApp/src/desktopTest/resources/fonts",
                 "gradle/libs.versions.toml",
             )
             val help = File(root, "composeApp/src/commonMain/composeResources/files/help").canonicalPath
