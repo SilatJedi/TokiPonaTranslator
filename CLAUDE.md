@@ -46,7 +46,8 @@ the shared Compose UI with per-platform code, `androidApp` is the Android shell,
   edges and corners must respond.
 - **Coloring:** a glyph's fillable areas come from `SsBucket` (the glyph drawn onto a grid and split at its lines);
   fills are pour points plus colors. White is never painted over a colored area (it would leave seams). The li box
-  and the cloud are drawn in code and fill whole (`SsColorSet.LI_BOX`, `SsColorSet.CLOUD`).
+  and the cloud or capsule around spelled-out words are drawn in code and fill whole (`SsColorSet.LI_BOX`,
+  `SsColorSet.CLOUD`, which both the cloud and the capsule use).
 - **Platform differences:** Send exists only where there's a share sheet (`PlatformServices.canShare`); Android's
   system Back is handled with `SystemBackHandler`; per-platform files are `*.android.kt`, `*.ios.kt`,
   `*.desktop.kt`, `*.wasmJs.kt`.

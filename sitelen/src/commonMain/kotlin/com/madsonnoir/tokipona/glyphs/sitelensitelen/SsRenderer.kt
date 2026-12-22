@@ -34,8 +34,15 @@ data class Affine(val scaleX: Double, val scaleY: Double, val translateX: Double
 sealed class DrawOp {
     /** Draw sprite symbol [id], whose viewBox is mapped by [transform] into picture coordinates. */
     data class Symbol(val id: String, val x: Double, val y: Double, val width: Double, val height: Double, val transform: Affine) : DrawOp()
-    /** The "li" container: a plain white rounded rectangle (already in picture coordinates). */
-    data class RoundRect(val left: Double, val top: Double, val right: Double, val bottom: Double, val radiusX: Double, val radiusY: Double) : DrawOp()
+    /**
+     * The "li" container, or the capsule around a spelled-out word: a plain rounded rectangle (already in picture
+     * coordinates). [colorKey] says whose color fills it: [SsColorSet.LI_BOX], or [SsColorSet.CLOUD] for a capsule,
+     * so a color picked for spelled-out words stays when switching between cloud and capsule.
+     */
+    data class RoundRect(
+        val left: Double, val top: Double, val right: Double, val bottom: Double, val radiusX: Double, val radiusY: Double,
+        val colorKey: String = SsColorSet.LI_BOX,
+    ) : DrawOp()
     /** A cartoon-cloud container around a spelled-out word that has no glyph (picture coordinates). */
     data class Cloud(val left: Double, val top: Double, val right: Double, val bottom: Double) : DrawOp()
 }
@@ -85,6 +92,9 @@ class SsRenderer(
         )
     }
 
+    /** How [separator]'s container is drawn: itself, except that a spelled-out word's "cloud" is a "li" box when it's a capsule. */
+    private fun shapeOf(separator: String?): String? = if (separator == "cloud" && config.capsules) "li" else separator
+
     private fun containerId(separator: String, ratio: Double): String = when {
         ratio > 1.5 -> "tp-c-$separator-wide"
         ratio < 0.667 -> "tp-c-$separator-tall"
@@ -96,7 +106,7 @@ class SsRenderer(
         boxX: Double, boxY: Double, boxWidth: Double, boxHeight: Double, radiusX: Double, radiusY: Double, drawOps: MutableList<DrawOp>,
     ) {
         val matrix = transform * Affine.scaleAbout(separatorScales[0], separatorScales[1], boxX + boxWidth / 2, boxY + boxHeight / 2)
-        drawOps += when (separator) {
+        drawOps += when (shapeOf(separator)) {
             "li" -> {
                 DrawOp.RoundRect(
                     matrix.x(boxX),
@@ -104,7 +114,8 @@ class SsRenderer(
                     matrix.x(boxX + boxWidth),
                     matrix.y(boxY + boxHeight),
                     radiusX * matrix.scaleX,
-                    radiusY * matrix.scaleY
+                    radiusY * matrix.scaleY,
+                    colorKey = if (separator == "cloud") SsColorSet.CLOUD else SsColorSet.LI_BOX,
                 )
             }
             "cloud" -> {
@@ -186,7 +197,7 @@ class SsRenderer(
                     val even = Affine.scaleAbout(config.cloudInset, config.cloudInset, boxX + boxWidth / 2, boxY + boxHeight / 2) *
                         Affine.viewport(viewX, viewY, viewWidth, viewWidth, boxX, boxY, boxWidth, boxHeight)
                     inner = if (config.stretchToFill) {
-                        val isCloud = option.separator == "cloud"
+                        val isCloud = shapeOf(option.separator) == "cloud"
                         // Measure the padding the even shrink leaves on each side (glyphs' drawn edge to the
                         // container's inner edge), use the tighter one as the padding all round, then stretch
                         // the glyphs evenly to fill up to it.
@@ -199,8 +210,8 @@ class SsRenderer(
                             val puffRadius = minOf(cloudWidth * pictureScaleX, cloudHeight * pictureScaleY) * 0.2      // puff radius, as cloudPuffs draws it
                             innerLeft = centerX - cloudWidth / 2 + puffRadius / pictureScaleX; innerRight = centerX + cloudWidth / 2 - puffRadius / pictureScaleX
                             innerTop = centerY - cloudHeight / 2 + puffRadius / pictureScaleY; innerBottom = centerY + cloudHeight / 2 - puffRadius / pictureScaleY
-                        } else if (option.separator == "li") {
-                            // the li rectangle is drawn in code: its inside is the box less a line's width
+                        } else if (shapeOf(option.separator) == "li") {
+                            // the li rectangle (or a capsule) is drawn in code: its inside is the box less a line's width
                             val edgeInset = minOf(cloudWidth * pictureScaleX, cloudHeight * pictureScaleY) * 0.03
                             innerLeft = centerX - cloudWidth / 2 + edgeInset / pictureScaleX; innerRight = centerX + cloudWidth / 2 - edgeInset / pictureScaleX
                             innerTop = centerY - cloudHeight / 2 + edgeInset / pictureScaleY; innerBottom = centerY + cloudHeight / 2 - edgeInset / pictureScaleY
@@ -288,7 +299,7 @@ class SsRenderer(
     private fun separatorScale(option: LOption, base: Double): DoubleArray {
         val ratio = option.ratio
         val scales = doubleArrayOf(base * if (ratio < 0.667) 1.2 else 0.92, base * if (ratio < 0.667) 0.9 else 0.92, 0.0, 0.0)
-        when (val separator = option.separator) {
+        when (val separator = shapeOf(option.separator)) {
             "li" -> { scales[0] = base * if (ratio < 0.667) 1.2 else 0.88; scales[1] = base * if (ratio < 0.667) 0.9 else 0.88 }
             "o" -> when {
                 near1(ratio) -> { scales[1] = base; scales[3] = -10.0 }

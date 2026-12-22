@@ -88,7 +88,10 @@ data class SsColorSet(
         /** Marks a line of version 1 shape fills kept in a version 2 set. */
         private const val SHAPE_PREFIX = "shapes:"
 
-        /** The color key of the cloud around a spelled-out word (it has no glyph art: the renderer draws it). */
+        /**
+         * The color key of the container around a spelled-out word, drawn as a cloud or a capsule (see
+         * [RenderConfig.capsules]). It has no glyph art: the renderer draws it. Saved color sets use this name.
+         */
         const val CLOUD = "cloud"
         /** The color key of the li container, which pictures draw as a plain rounded box rather than its glyph. */
         const val LI_BOX = "tp-c-li"

@@ -63,7 +63,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StayCurrentLandscape
 import androidx.compose.material.icons.outlined.StayCurrentPortrait
 import androidx.compose.material.icons.outlined.TouchApp
@@ -186,7 +189,7 @@ object SitelenSitelen {
         )
         val stroke = strokes.getValue(true to true)
         val ink = Color(0xFF1D1D1B)
-        // the li box and the cloud are drawn in code, so they're filled whole (see SsColorSet.wholeFill)
+        // the li box and the cloud or capsule are drawn in code, so they're filled whole (see SsColorSet.wholeFill)
         val liFill = config.colors?.wholeFill(SsColorSet.LI_BOX)?.let { Color(it) } ?: Color.White
         val cloudFill = config.colors?.wholeFill(SsColorSet.CLOUD)?.let { Color(it) } ?: Color.White
 
@@ -195,7 +198,7 @@ object SitelenSitelen {
                 val topLeft = Offset(fit.x(drawOp.left).toFloat(), fit.y(drawOp.top).toFloat())
                 val rectSize = Size(((drawOp.right - drawOp.left) * scale).toFloat(), ((drawOp.bottom - drawOp.top) * scale).toFloat())
                 val cornerRadius = CornerRadius((drawOp.radiusX * scale).toFloat(), (drawOp.radiusY * scale).toFloat())
-                drawRoundRect(liFill, topLeft, rectSize, cornerRadius)
+                drawRoundRect(if (drawOp.colorKey == SsColorSet.CLOUD) cloudFill else liFill, topLeft, rectSize, cornerRadius)
                 drawRoundRect(ink, topLeft, rectSize, cornerRadius, style = stroke)
             }
             is DrawOp.Cloud -> {
@@ -234,14 +237,21 @@ object SitelenSitelen {
     }
 
     /**
-     * The cloud (a spelled-out word's container) drawn alone for the color editor, on white, filling the canvas
-     * less [padding] with a 3:2 box. Its whole inside is one area (see [SsColorSet.CLOUD]).
+     * A spelled-out word's container (a [capsule], or a cloud) drawn alone for the color editor, on white, filling the
+     * canvas less [padding] with a 3:2 box. Its whole inside is one area (see [SsColorSet.CLOUD]).
      */
-    fun DrawScope.drawCloudGlyph(colors: SsColorSet?, padding: Float = 0f) {
+    fun DrawScope.drawCloudGlyph(colors: SsColorSet?, padding: Float = 0f, capsule: Boolean = false) {
         drawRect(Color.White)
         val box = cloudBox(size, padding) ?: return
         val outline = max(RenderConfig.DEFAULT.minStrokePx, (box.width / 40f))
         val fill = colors?.wholeFill(SsColorSet.CLOUD)?.let { Color(it) } ?: Color.White
+        if (capsule) {
+            // corners as round, for its size, as a picture's li box and capsule
+            val cornerRadius = CornerRadius(box.width * 0.15f)
+            drawRoundRect(fill, box.topLeft, box.size, cornerRadius)
+            drawRoundRect(Color(0xFF1D1D1B), box.topLeft, box.size, cornerRadius, style = Stroke(outline))
+            return
+        }
         // puffs reach a little past the box: shrink it by the largest puff overhang
         val inset = box.height * 0.12f
         drawCloud(
@@ -531,9 +541,9 @@ fun SitelenSitelenView(
             val clouded = document?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
             if (clouded.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Cloud, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Spelled out in a cloud (no glyph): ${clouded.joinToString(", ")}",
+                        "Spelled out in a ${if (document?.config?.capsules == true) "capsule" else "cloud"} (no glyph): ${clouded.joinToString(", ")}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -545,7 +555,8 @@ fun SitelenSitelenView(
 /**
  * The page settings: crop to the message or show the whole sheet; for a whole sheet, its size and
  * orientation (they don't show otherwise, so they're offered only then); the column width; the line thickness; the
- * colors (when the app provides [LocalColorChoices]); and the captions under each sentence.
+ * colors (when the app provides [LocalColorChoices]); the captions under each sentence; and the container for
+ * spelled-out words (when the app provides [LocalCapsuleChoice]).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -593,6 +604,18 @@ internal fun PageOptions(
             CaptionChip("Latin", UiTags.CAPTION_LATIN, latin) { onCaptionsChange(!latin, pona, english) }
             CaptionChip("sitelen pona", UiTags.CAPTION_PONA, pona) { onCaptionsChange(latin, !pona, english) }
             CaptionChip("English", UiTags.CAPTION_ENGLISH, english) { onCaptionsChange(latin, pona, !english) }
+        }
+        LocalCapsuleChoice.current?.let { choice ->
+            // the whole row (box and label) toggles, and reads as one check box to screen readers
+            Row(
+                Modifier.fillMaxWidth().toggleable(choice.capsules, role = Role.Checkbox, onValueChange = choice.onChange)
+                    .padding(vertical = 8.dp).testTag(UiTags.CAPSULES),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Checkbox(checked = choice.capsules, onCheckedChange = null)
+                Text("Use a capsule, not a cloud, for words with no glyph", style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

@@ -35,6 +35,11 @@ data class RenderConfig(
     val closeGaps: Boolean = true,
     /** Most a glyph may be stretched in one direction to close a gap (1.3 = 30%). */
     val maxGapStretch: Double = 1.3,
+    /**
+     * Draw the container of a spelled-out word (one with no glyph) as a capsule, sitelen sitelen's convention for it:
+     * a rounded box like li's. False draws a cartoon cloud. The app passes the user's choice.
+     */
+    val capsules: Boolean = false,
     /** Fill colors for the glyphs' white regions, or null for black and white. Used when drawing only, never by layout. */
     val colors: SsColorSet? = null,
 ) {

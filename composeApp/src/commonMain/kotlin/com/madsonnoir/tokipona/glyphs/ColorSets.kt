@@ -47,6 +47,12 @@ class ColorChoices(
 /** The color sets, provided by the app around its screens; null where there are none to offer (previews, tests). */
 internal val LocalColorChoices = compositionLocalOf<ColorChoices?> { null }
 
+/** The container for spelled-out words: a capsule, or a cloud when [capsules] is false; [onChange] switches it. */
+internal class CapsuleChoice(val capsules: Boolean, val onChange: (Boolean) -> Unit)
+
+/** The capsule or cloud choice, provided by the app like [LocalColorChoices]; null hides the check box. */
+internal val LocalCapsuleChoice = compositionLocalOf<CapsuleChoice?> { null }
+
 /** Name shown for "no color set". */
 internal const val BLACK_AND_WHITE = "Black and white"
 

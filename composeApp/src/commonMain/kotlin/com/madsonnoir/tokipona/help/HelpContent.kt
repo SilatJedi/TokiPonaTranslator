@@ -91,7 +91,7 @@ internal val HELP_TOPICS: List<HelpTopic> = listOf(
             HelpStep("With sitelen pona, \"Include Latin toki pona\" adds the letters under the glyphs."),
             HelpStep(
                 "Names are written in a cartouche: a box holding one glyph per syllable. Words with no glyph of their " +
-                    "own are spelled out the same way inside a cloud.",
+                    "own are spelled out the same way inside a capsule: a rounded box.",
             ),
         ),
     ),
@@ -148,6 +148,10 @@ internal val HELP_TOPICS: List<HelpTopic> = listOf(
             HelpStep(
                 "\"Captions under each sentence\" adds Latin letters, sitelen pona, the English, or any mix. The English is " +
                     "your own when you wrote in English.",
+            ),
+            HelpStep(
+                "\"Use a capsule, not a cloud\" sets what goes around words with no glyph of their own: a capsule, which is " +
+                    "the usual way in sitelen sitelen, or a cartoon cloud.",
             ),
             HelpStep("These choices are remembered next time you open the app."),
         ),
@@ -206,7 +210,7 @@ internal val HELP_TOPICS: List<HelpTopic> = listOf(
                     "white again. \"Clear glyph\" empties the whole glyph.",
             ),
             HelpStep(
-                "Containers (the boxes around groups of words), the li box, and the cloud around spelled-out words can be " +
+                "Containers (the boxes around groups of words), the li box, and the capsule or cloud around spelled-out words can be " +
                     "colored too. Everything is saved as you paint; the back arrow returns to the translator.",
             ),
         ),

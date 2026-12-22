@@ -78,6 +78,8 @@ data class UiState(
     val columnScale: Float = 1f,
     /** sitelen sitelen line thickness as a share of the default; 1 = the default. */
     val strokeScale: Float = 1f,
+    /** Words with no glyph are spelled out in a capsule (sitelen sitelen's convention); false uses a cartoon cloud. */
+    val capsules: Boolean = true,
     /** Page size and orientation for the sitelen sitelen pages and the picture sent. */
     val paper: PaperSize = PaperSize.LETTER,
     /** Caption sitelen sitelen sentences in Latin letters. */
@@ -149,6 +151,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
                 ?.coerceIn(RenderConfig.MIN_STROKE_SCALE.toFloat(), RenderConfig.MAX_STROKE_SCALE.toFloat()) ?: 1f,
             columnScale = platform.loadSetting(KEY_COLUMN_SCALE)?.toFloatOrNull()
                 ?.coerceIn(SsPageLayout.MIN_COLUMN_SCALE.toFloat(), SsPageLayout.MAX_COLUMN_SCALE.toFloat()) ?: 1f,
+            capsules = platform.loadSetting(KEY_CAPSULES) != "false", // on unless turned off
             captionLatin = platform.loadSetting(KEY_CAP_LATIN) == "true",
             captionPona = platform.loadSetting(KEY_CAP_PONA) == "true",
             captionEnglish = platform.loadSetting(KEY_CAP_ENGLISH) == "true",
@@ -246,6 +249,13 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     fun onCaptionsChange(latin: Boolean, pona: Boolean, english: Boolean) {
         _state.update { it.copy(captionLatin = latin, captionPona = pona, captionEnglish = english) }
         platform.saveSetting(KEY_CAP_LATIN, "$latin"); platform.saveSetting(KEY_CAP_PONA, "$pona"); platform.saveSetting(KEY_CAP_ENGLISH, "$english")
+    }
+
+    /** Spells out words with no glyph in a capsule, or in a cloud when false; remembered for next time. */
+    fun onCapsulesChange(capsules: Boolean) {
+        _state.update { it.copy(capsules = capsules) }
+        platform.saveSetting(KEY_CAPSULES, "$capsules")
+        refreshDocument() // the drawings are cached per document, so make a new one
     }
 
     // ------------------------------------------------------------------ color sets
@@ -464,8 +474,9 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
             return
         }
         val text = currentState.tokiPona
+        val config = RenderConfig.DEFAULT.copy(capsules = currentState.capsules)
         documentJob = viewModelScope.launch {
-            val document = withContext(Dispatchers.Default) { runCatching { glyphs.document(text) }.getOrNull() }
+            val document = withContext(Dispatchers.Default) { runCatching { glyphs.document(text, config = config) }.getOrNull() }
             _state.update { if (it.tokiPona == text) it.copy(sitelenSitelenDocument = document) else it }
         }
     }
@@ -491,6 +502,8 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         const val KEY_COLUMN_SCALE = "ssColumnScale"
         /** Setting key: line thickness. */
         const val KEY_STROKE_SCALE = "ssStrokeScale"
+        /** Setting key: capsules (not clouds) around spelled-out words. */
+        const val KEY_CAPSULES = "ssCapsules"
         /** Setting key: Latin captions. */
         const val KEY_CAP_LATIN = "capLatin"
         /** Setting key: sitelen pona captions. */

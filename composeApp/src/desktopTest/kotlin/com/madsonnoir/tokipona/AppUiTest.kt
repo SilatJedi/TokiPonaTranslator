@@ -39,6 +39,7 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.PALETTE
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SettingsStore
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorMath
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSet
@@ -196,7 +197,8 @@ class AppUiTest {
 
         type("mi moku.")
         waitUntil(timeoutMillis = timeout) { viewModel.state.value.tokiPona.isNotBlank() && viewModel.state.value.tokiPona != "jan Jame li olin e jan Anjela." }
-        assertTrue(viewModel.sitelenSitelenChoices.isEmpty(), "choices reset when the text changes")
+        // the choices reset when the text changes: just after the new text shows, so wait for it
+        waitUntil(timeoutMillis = timeout) { viewModel.sitelenSitelenChoices.isEmpty() }
         waitForIdle() // let any running animation or layout finish before the test ends
     }
 
@@ -282,6 +284,24 @@ class AppUiTest {
         val next = TranslatorViewModel(platform).state.value
         assertEquals(SsFrame.FULL_PAGE, next.frame)
         assertTrue(next.captionEnglish)
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun theCapsuleCheckBoxSwitchesSpelledOutWordsToACloudAndIsRemembered() = runComposeUiTest {
+        val viewModel = launch()
+        type("mi moku e mulapisu.")
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.tokiPona == "mi moku e mulapisu." }
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.sitelenSitelenDocument?.config?.capsules == true } // the default
+        awaitSetting(UiTags.CAPSULES)
+        setting(UiTags.CAPSULES).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.sitelenSitelenDocument?.config?.capsules == false }
+        val drawOps = viewModel.state.value.sitelenSitelenDocument!!.paragraphs(emptyMap()).flatten().flatMap { it.picture.drawOps }
+        assertTrue(drawOps.any { it is DrawOp.Cloud })
+
+        assertEquals("false", platform.settings["ssCapsules"])
+        assertEquals(false, TranslatorViewModel(platform).state.value.capsules) // kept for next time
         waitForIdle() // let any running animation or layout finish before the test ends
     }
 

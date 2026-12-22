@@ -279,9 +279,10 @@ private fun GlyphPainter(
     val currentColor by rememberUpdatedState(color)
     val currentPour by rememberUpdatedState(onPour)
     val cloud = glyphId == SsColorSet.CLOUD
+    val capsule = LocalCapsuleChoice.current?.capsules == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(glyphLabel(glyphId), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(glyphLabel(glyphId, capsule), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             TextButton(
                 onClick = { onClear(glyphId) },
                 enabled = cloud || glyphs.fillRegions(glyphId).isNotEmpty(),
@@ -291,7 +292,7 @@ private fun GlyphPainter(
             }
         }
         Text(
-            if (cloud) "Tap inside the cloud to fill it" else "Tap inside the glyph to fill an area, like a paint bucket",
+            if (cloud) "Tap inside the ${if (capsule) "capsule" else "cloud"} to fill it" else "Tap inside the glyph to fill an area, like a paint bucket",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box(Modifier.weight(1f, fill = false).aspectRatio(1f), contentAlignment = Alignment.Center) {
@@ -318,7 +319,7 @@ private fun GlyphPainter(
                     },
             ) {
                 with(SitelenSitelen) {
-                    if (cloud) drawCloudGlyph(set, paddingPx) else drawGlyph(glyphs, glyphId, set, paddingPx)
+                    if (cloud) drawCloudGlyph(set, paddingPx, capsule) else drawGlyph(glyphs, glyphId, set, paddingPx)
                 }
             }
         }
@@ -494,6 +495,7 @@ private fun GlyphGrid(
     onSelect: (String) -> Unit,
     modifier: Modifier,
 ) {
+    val capsule = LocalCapsuleChoice.current?.capsules == true
     var search by rememberSaveable { mutableStateOf("") }
     // the groups whose check box is on: all of them to start with
     var kinds by remember { mutableStateOf(SsGlyphGroup.entries.toSet()) }
@@ -501,7 +503,8 @@ private fun GlyphGrid(
         val wanted = search.trim()
         groups.filter { it.first in kinds }.map { (group, ids) ->
             group to if (wanted.isEmpty() || group.title.contains(wanted, ignoreCase = true)) ids
-            else ids.filter { glyphLabel(it).contains(wanted, ignoreCase = true) }
+            // "cloud" and "capsule" both find the spelled-out word's container, whichever is in use
+            else ids.filter { id -> listOf(false, true).any { glyphLabel(id, capsule = it).contains(wanted, ignoreCase = true) } }
         }.filter { it.second.isNotEmpty() }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -557,11 +560,11 @@ private fun GlyphGrid(
                     ) {
                         Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
                             with(SitelenSitelen) {
-                                if (id == SsColorSet.CLOUD) drawCloudGlyph(set, 4.dp.toPx()) else drawGlyph(glyphs, id, set, 4.dp.toPx())
+                                if (id == SsColorSet.CLOUD) drawCloudGlyph(set, 4.dp.toPx(), capsule) else drawGlyph(glyphs, id, set, 4.dp.toPx())
                             }
                         }
                         Text(
-                            tileLabel(id), Modifier.widthIn(max = 96.dp),
+                            tileLabel(id, capsule), Modifier.widthIn(max = 96.dp),
                             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -582,7 +585,7 @@ private val FILTER_LABELS = mapOf(
 /**
  * The glyphs that can be painted, by group in the order the grid shows them (Words, Syllables, Containers,
  * Punctuation; see [ssGlyphGroup]), each a to z. A container shows once (its tall and wide versions share its
- * colors), with the cloud around spelled-out words last. Glyphs with nothing to fill are left out.
+ * colors), with the cloud or capsule around spelled-out words last. Glyphs with nothing to fill are left out.
  */
 internal fun paintableGlyphs(glyphs: SsGlyphs): List<Pair<SsGlyphGroup, List<String>>> {
     val ids = glyphs.symbols.keys
@@ -592,9 +595,12 @@ internal fun paintableGlyphs(glyphs: SsGlyphs): List<Pair<SsGlyphGroup, List<Str
     return SsGlyphGroup.entries.mapNotNull { group -> byGroup[group]?.takeIf { it.isNotEmpty() }?.let { group to it } }
 }
 
-/** A glyph's name on its tile, where the heading above already says what kind it is: "ka", "e", "cloud". */
-internal fun tileLabel(id: String): String = when {
-    id == SsColorSet.CLOUD -> "cloud"
+/**
+ * A glyph's name on its tile, where the heading above already says what kind it is: "ka", "e", "cloud" (or "capsule",
+ * when [capsule] says that's how spelled-out words are drawn).
+ */
+internal fun tileLabel(id: String, capsule: Boolean): String = when {
+    id == SsColorSet.CLOUD -> if (capsule) "capsule" else "cloud"
     id == "tp-c-cartouche" -> "cartouche"
     id.startsWith("tp-c-") -> id.removePrefix("tp-c-")
     id.startsWith("tp-syl-") -> id.removePrefix("tp-syl-")
@@ -603,10 +609,10 @@ internal fun tileLabel(id: String): String = when {
 
 /**
  * What to call the glyph [id] above the large drawing (and what the search matches): the word, "cartouche (name)",
- * "e", "cloud (spelled-out word)", "ka" or "period (punctuation)". The grid's headings say which kind a glyph is.
+ * "e", "cloud (spelled-out word)" (or "capsule", when [capsule]), "ka" or "period (punctuation)". The grid's headings say which kind a glyph is.
  */
-internal fun glyphLabel(id: String): String = when {
-    id == SsColorSet.CLOUD -> "cloud (spelled-out word)"
+internal fun glyphLabel(id: String, capsule: Boolean): String = when {
+    id == SsColorSet.CLOUD -> "${if (capsule) "capsule" else "cloud"} (spelled-out word)"
     ssGlyphGroup(id) == SsGlyphGroup.WORDS -> id.removePrefix("tp-wg-")
     id == "tp-c-cartouche" -> "cartouche (name)"
     id.startsWith("tp-c-") -> id.removePrefix("tp-c-")

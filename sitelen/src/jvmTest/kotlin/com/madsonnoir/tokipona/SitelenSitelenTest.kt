@@ -2,6 +2,9 @@ package com.madsonnoir.tokipona
 
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.DrawOp
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSet
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsRenderer
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPicture
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.ParseNote
@@ -55,6 +58,19 @@ class SitelenSitelenTest {
         val picture = com.madsonnoir.tokipona.glyphs.sitelensitelen.SsRenderer().render(layoutSentence(SsLayoutEngine(), sentence))
         assertTrue(picture.drawOps.any { it is DrawOp.RoundRect })
         assertTrue(picture.drawOps.any { it is DrawOp.Symbol && it.id == "tp-wg-jan" })
+    }
+
+    @Test fun spelledOutWordsGetACloudOrACapsule() {
+        val compounds = layoutSentence(SsLayoutEngine(), SsParser(words).parse("jan li moku e glorbs.").single())
+        val cloud = SsRenderer().render(compounds).drawOps
+        assertEquals(1, cloud.count { it is DrawOp.Cloud })
+        assertEquals(listOf(SsColorSet.LI_BOX), cloud.filterIsInstance<DrawOp.RoundRect>().map { it.colorKey })
+        // a capsule is a rounded box in place of the cloud, still colored by the spelled-out word's own color
+        val capsule = SsRenderer(RenderConfig(capsules = true)).render(compounds).drawOps
+        assertTrue(capsule.none { it is DrawOp.Cloud })
+        assertEquals(setOf(SsColorSet.LI_BOX, SsColorSet.CLOUD), capsule.filterIsInstance<DrawOp.RoundRect>().map { it.colorKey }.toSet())
+        // the same glyphs in the same order, only the container differs
+        assertEquals(cloud.filterIsInstance<DrawOp.Symbol>().map { it.id }, capsule.filterIsInstance<DrawOp.Symbol>().map { it.id })
     }
 
     /** The parsed parts of [text] as "KIND:tokens". */

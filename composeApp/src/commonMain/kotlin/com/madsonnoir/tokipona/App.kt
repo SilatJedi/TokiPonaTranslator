@@ -90,6 +90,8 @@ import com.madsonnoir.tokipona.glyphs.ColorChoices
 import com.madsonnoir.tokipona.help.HelpScreen
 import com.madsonnoir.tokipona.glyphs.ColorEditorScreen
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
+import com.madsonnoir.tokipona.glyphs.CapsuleChoice
+import com.madsonnoir.tokipona.glyphs.LocalCapsuleChoice
 import com.madsonnoir.tokipona.glyphs.LocalColorChoices
 import com.madsonnoir.tokipona.glyphs.GlyphText
 import com.madsonnoir.tokipona.glyphs.SitelenPonaImage
@@ -183,7 +185,8 @@ fun App(translatorViewModel: TranslatorViewModel = viewModel { TranslatorViewMod
         val colorChoices = remember(state.colorSets, state.colorSetId, translatorViewModel) {
             ColorChoices(state.colorSets, state.colorSetId, translatorViewModel::onColorSetSelect) { translatorViewModel.onColorEditorOpen(true) }
         }
-        CompositionLocalProvider(LocalColorChoices provides colorChoices) {
+        val capsuleChoice = remember(state.capsules, translatorViewModel) { CapsuleChoice(state.capsules, translatorViewModel::onCapsulesChange) }
+        CompositionLocalProvider(LocalColorChoices provides colorChoices, LocalCapsuleChoice provides capsuleChoice) {
             if (state.colorEditorOpen) {
                 ColorEditorScreen(state, translatorViewModel)
             } else if (state.helpOpen) {
@@ -672,7 +675,7 @@ private fun pictureBuilder(
     return when (state.glyphStyle) {
         GlyphStyle.SITELEN_SITELEN if glyphs != null -> {
             {
-                val pages = ssLayout((document ?: glyphs.document(tokiPona)).paragraphs(choices), state.paper, captions, state.columnScale)
+                val pages = ssLayout((document ?: glyphs.document(tokiPona, config = RenderConfig.DEFAULT.copy(capsules = state.capsules))).paragraphs(choices), state.paper, captions, state.columnScale)
                 pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, state.frame, captions, RenderConfig.DEFAULT.withStrokeScale(state.strokeScale.toDouble()).copy(colors = state.colors))) }
             }
         }
@@ -756,6 +759,8 @@ object UiTags {
     const val CAPTION_PONA = "captionPona"
     /** The English caption chip. */
     const val CAPTION_ENGLISH = "captionEnglish"
+    /** The check box that spells out words with no glyph in a capsule (unchecked: a cloud). */
+    const val CAPSULES = "capsules"
     /** The chip that picks [style]. */
     fun style(style: GlyphStyle) = "style_${style.name}"
     /** The wide layout's tools panel (writing, page settings, send and copy). */

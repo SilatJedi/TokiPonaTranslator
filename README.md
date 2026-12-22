@@ -31,15 +31,16 @@ to read it.
     (green check uses it, red X goes back). Picks stay until you change the text, and the picture you send uses them.
   - **Captions** under each sentence: any mix of Latin, sitelen pona and English. The English caption is your
     original English when you wrote in English, otherwise a translation back from toki pona.
-  - Words with no glyph are spelled out in syllables inside a cartoon cloud; names go in cartouches.
+  - Words with no glyph are spelled out in syllables inside a capsule (sitelen sitelen's convention for this, a
+    rounded box like li's) or, with the check box under the captions turned off, a cartoon cloud. Names go in cartouches.
   - **Colors**: a dropdown picks a color set (or Black and white); used on screen and in the picture you send.
     **Edit colors** opens the coloring screen: pick a glyph from the grid (with search), pick a color, and tap inside
     the large glyph to fill the enclosed area there up to its lines, like a paint bucket (the eraser empties it).
-    The cloud around spelled-out words and the li box fill whole. **+** opens a color picker (saturation and
+    The capsule or cloud around spelled-out words (one color for both) and the li box fill whole. **+** opens a color picker (saturation and
     brightness square, hue strip, hex code); its colors join the palette and are kept for every set. On Android,
     the system Back gesture leaves the coloring screen too. New, Copy, Rename and Delete manage the
     sets; there's no limit to how many. Changes are saved as you paint.
-- Frame, paper, orientation, caption and color choices are remembered between launches.
+- Frame, paper, orientation, caption, capsule and color choices are remembered between launches.
 - **Help**: the ⓘ button in the top bar (and Help under Send/Copy) opens a guide to the whole app: a list of topics,
   each a few steps with screenshots. Each platform shows its own screenshots (phones, desktop window, browser);
   CI makes them on every push to `main` and commits any that changed (`./gradlew :composeApp:helpScreenshots` makes

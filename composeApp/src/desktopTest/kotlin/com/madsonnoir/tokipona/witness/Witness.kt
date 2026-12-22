@@ -118,7 +118,7 @@ private class Ledger(private val file: File) {
 }
 
 /** The settings the harness resets before each case. */
-private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "ssColumnScale", "ssStrokeScale", "capLatin", "capPona", "capEnglish", "ssColorSet", "colorSets", "colorCustom")
+private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "ssColumnScale", "ssStrokeScale", "ssCapsules", "capLatin", "capPona", "capEnglish", "ssColorSet", "colorSets", "colorCustom")
 
 // ------------------------------------------------------------------ cases
 
@@ -500,9 +500,10 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
         "gallery", "Rendering gallery",
         listOf(
             "Names sit in cartouches, filled to the border with even padding.",
-            "Words with no glyph are spelled in a cloud with a 20% heavier outline.",
+            "Words with no glyph are spelled in a capsule (a rounded box); with it turned off, in a cloud with a 20% heavier outline.",
             "Containers that touch meet cleanly, with no double gaps.",
         ),
+        version = 2,
     ) {
         viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
         for (sentence in listOf(
@@ -517,6 +518,10 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             waitFor { viewModel.state.value.sitelenSitelenDocument != null && viewModel.state.value.tokiPona == sentence }
             pause(2500)
         }
+        paste("mi wile moku e mulapisu.")
+        pause(1500)
+        say("The capsule turned off: a cloud"); viewModel.onCapsulesChange(false); pause(2500)
+        say("The capsule back on"); viewModel.onCapsulesChange(true); pause(2000)
     },
     WitnessCase(
         "colors", "Coloring sitelen sitelen with the paint bucket",
@@ -526,11 +531,11 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             "Color never leaks past a line, and no white shows between a color and its line.",
             "Lines and black parts stay black; untouched areas stay white.",
             "On the coloring screen, the large glyph and its thumbnail change the instant paint is poured.",
-            "The li box and the cloud around a spelled-out word fill whole, with their outlines still black.",
+            "The li box and the capsule around a spelled-out word fill whole, with their outlines still black.",
             "A custom color from the picker joins the palette and paints like the others.",
             "Back on the translator, the page shows the colors; Black and white brings back the plain drawing.",
         ),
-        version = 3,
+        version = 4,
     ) {
         val sentence = "jan pona li moku e kili. sina suwi. mi wile moku e mulapisu."
         say("Writing \"$sentence\" in sitelen sitelen")
@@ -553,12 +558,12 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
                 pause(300)
             }
         }
-        say("Filling the li box and the cloud")
+        say("Filling the li box and the capsule")
         viewModel.pourColor(id, SsColorSet.LI_BOX, 0.5, 0.5, PALETTE[20])
         pause(800)
         viewModel.pourColor(id, SsColorSet.CLOUD, 0.5, 0.5, PALETTE[18])
         pause(800)
-        say("A custom color (#2E7D8C) poured into the cloud")
+        say("A custom color (#2E7D8C) poured into the capsule")
         viewModel.addCustomColor(0xFF2E7D8C)
         viewModel.pourColor(id, SsColorSet.CLOUD, 0.5, 0.5, 0xFF2E7D8C)
         pause(1500)
