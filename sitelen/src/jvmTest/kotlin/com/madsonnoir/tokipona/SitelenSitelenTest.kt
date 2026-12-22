@@ -90,7 +90,16 @@ class SitelenSitelenTest {
         val parser = SsParser(words)
         val sentence = parser.parse("jan Tina li pona.").single()
         assertEquals(listOf("te", "na"), sentence.parts.first().parts!!.single { it.separator == "cartouche" }.tokens)
-        assertTrue(parser.warnings.any { it is ParseNote.SyllableSwapped && it.from.startsWith("ti") })
+        val swap = parser.warnings.filterIsInstance<ParseNote.SyllableSwapped>().single()
+        assertEquals("ti", swap.from)
+        assertEquals("te", swap.to)
+    }
+
+    @Test fun nameSyllablesThatArentTokiPonaAreDropped() {
+        val parser = SsParser(words)
+        val sentence = parser.parse("jan Xamu li pona.").single()
+        assertEquals(listOf("mu"), sentence.parts.first().parts!!.single { it.separator == "cartouche" }.tokens)
+        assertEquals("xa", parser.warnings.filterIsInstance<ParseNote.SyllableDropped>().single().syllable)
     }
 
     @Test fun nameInsideObjectStaysInOneContainer() {
