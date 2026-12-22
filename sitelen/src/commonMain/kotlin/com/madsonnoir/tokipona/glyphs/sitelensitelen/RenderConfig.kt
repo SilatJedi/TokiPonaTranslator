@@ -35,6 +35,8 @@ data class RenderConfig(
     val closeGaps: Boolean = true,
     /** Most a glyph may be stretched in one direction to close a gap (1.3 = 30%). */
     val maxGapStretch: Double = 1.3,
+    /** Fill colors for the glyphs' white regions, or null for black and white. Used when drawing only, never by layout. */
+    val colors: SsColorSet? = null,
 ) {
     /** This look with lines [scale] times as thick (kept between [MIN_STROKE_SCALE] and [MAX_STROKE_SCALE]). */
     fun withStrokeScale(scale: Double): RenderConfig {

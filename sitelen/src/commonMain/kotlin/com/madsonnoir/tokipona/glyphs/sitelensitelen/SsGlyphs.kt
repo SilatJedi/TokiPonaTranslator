@@ -32,6 +32,9 @@ class SsGlyphs private constructor(val symbols: Map<String, Symbol>) {
     /** Overlap control: see [SsOcclusion]; limits come from [RenderConfig]. */
     val occlusion: SsOcclusion by lazy { SsOcclusion(this) }
 
+    /** Paint-bucket areas for coloring: see [SsBucket]. */
+    val bucket: SsBucket by lazy { SsBucket(this) }
+
     /** Words that have a glyph (the parser drops anything else and reports it). */
     val words: Set<String> = symbols.keys.filter { it.startsWith("tp-wg-") }.map { it.removePrefix("tp-wg-") }.toSet()
 
