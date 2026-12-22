@@ -1,5 +1,7 @@
 package com.madsonnoir.tokipona.witness
 
+import com.madsonnoir.tokipona.glyphs.PALETTE
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,7 +118,7 @@ private class Ledger(private val file: File) {
 }
 
 /** The settings the harness resets before each case. */
-private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "ssColumnScale", "ssStrokeScale", "capLatin", "capPona", "capEnglish")
+private val SETTING_KEYS = listOf("ssFrame", "ssPaper", "ssColumnScale", "ssStrokeScale", "capLatin", "capPona", "capEnglish", "ssColorSet", "colorSets", "colorCustom")
 
 // ------------------------------------------------------------------ cases
 
@@ -515,6 +517,74 @@ val WITNESS_CASES: List<WitnessCase> = listOf(
             waitFor { viewModel.state.value.sitelenSitelenDocument != null && viewModel.state.value.tokiPona == sentence }
             pause(2500)
         }
+    },
+    WitnessCase(
+        "colors", "Coloring sitelen sitelen with the paint bucket",
+        listOf(
+            "Each pour fills just the enclosed area it lands in, up to the lines, like a paint bucket.",
+            "Areas inside one shape (sina's eyes and mouth, jan's face) fill separately.",
+            "Color never leaks past a line, and no white shows between a color and its line.",
+            "Lines and black parts stay black; untouched areas stay white.",
+            "On the coloring screen, the large glyph and its thumbnail change the instant paint is poured.",
+            "The li box and the cloud around a spelled-out word fill whole, with their outlines still black.",
+            "A custom color from the picker joins the palette and paints like the others.",
+            "Back on the translator, the page shows the colors; Black and white brings back the plain drawing.",
+        ),
+        version = 3,
+    ) {
+        val sentence = "jan pona li moku e kili. sina suwi. mi wile moku e mulapisu."
+        say("Writing \"$sentence\" in sitelen sitelen")
+        paste(sentence)
+        viewModel.onGlyphStyleChange(GlyphStyle.SITELEN_SITELEN)
+        waitFor { viewModel.state.value.sitelenSitelenDocument != null && viewModel.state.value.tokiPona == sentence }
+        pause(1500)
+        say("Making a color set and pouring paint into every area, one at a time")
+        val id = viewModel.createColorSet("Witness colors")
+        val bucket = viewModel.state.value.sitelenSitelenGlyphs?.bucket
+        var next = 0
+        for (glyph in listOf("tp-wg-jan", "tp-wg-pona", "tp-wg-moku", "tp-wg-kili", "tp-wg-sina", "tp-wg-suwi", "tp-c-li", "tp-c-e")) {
+            // one pour per enclosed area: the first grid point found in each
+            val poured = HashSet<Int>()
+            for (row in 0 until 30) for (column in 0 until 30) {
+                val x = (column + 0.5) / 30; val y = (row + 0.5) / 30
+                val area = bucket?.areaAt(glyph, x, y) ?: continue
+                if (!poured.add(area)) continue
+                viewModel.pourColor(id, glyph, x, y, PALETTE[next++ % 16])
+                pause(300)
+            }
+        }
+        say("Filling the li box and the cloud")
+        viewModel.pourColor(id, SsColorSet.LI_BOX, 0.5, 0.5, PALETTE[20])
+        pause(800)
+        viewModel.pourColor(id, SsColorSet.CLOUD, 0.5, 0.5, PALETTE[18])
+        pause(800)
+        say("A custom color (#2E7D8C) poured into the cloud")
+        viewModel.addCustomColor(0xFF2E7D8C)
+        viewModel.pourColor(id, SsColorSet.CLOUD, 0.5, 0.5, 0xFF2E7D8C)
+        pause(1500)
+        say("Opening the coloring screen (jan is shown): pouring pale colors into its areas")
+        viewModel.onColorEditorOpen(true)
+        pause(1500)
+        val poured = HashSet<Int>()
+        for (row in 0 until 30) for (column in 0 until 30) {
+            val x = (column + 0.5) / 30; val y = (row + 0.5) / 30
+            val area = bucket?.areaAt("tp-wg-jan", x, y) ?: continue
+            if (!poured.add(area)) continue
+            viewModel.pourColor(id, "tp-wg-jan", x, y, PALETTE[16 + area % 8])
+            pause(700)
+        }
+        pause(1200)
+        say("Back to the translator")
+        viewModel.onColorEditorOpen(false)
+        pause(2500)
+        say("Black and white")
+        viewModel.onColorSetSelect(null)
+        pause(2000)
+        say("Colors again, then the test set is deleted")
+        viewModel.onColorSetSelect(id)
+        pause(2000)
+        viewModel.deleteColorSet(id)
+        pause(1200)
     },
 )
 

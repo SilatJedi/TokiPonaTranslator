@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -36,6 +38,13 @@ import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
+import com.madsonnoir.tokipona.glyphs.PALETTE
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SettingsStore
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorMath
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSet
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSetStore
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -759,6 +768,213 @@ class AppUiTest {
         awaitOutput("mi olin e sina.")
         awaitTag(UiTags.SEND)
         onNodeWithTag(UiTags.COPY).assertExists()
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    /** The color sets kept in [platform]'s settings, as the app keeps them. */
+    private fun colorStore(platform: FakePlatform = this.platform) = SsColorSetStore(object : SettingsStore {
+        override fun load(key: String) = platform.settings[key]
+        override fun save(key: String, value: String) { platform.settings[key] = value }
+    })
+
+    /** Types "I love you.", waits for "mi olin e sina." and switches to sitelen sitelen. */
+    private fun ComposeUiTest.showSitelenSitelen(viewModel: TranslatorViewModel) {
+        type("I love you.")
+        awaitOutput("mi olin e sina.")
+        onNodeWithTag(UiTags.style(GlyphStyle.SITELEN_SITELEN)).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.sitelenSitelenDocument != null }
+    }
+
+    @Test
+    fun aColorSetPickedFromTheDropdownColorsThePictureAndIsRemembered() = runComposeUiTest {
+        // a saved set with red poured into every area of mi, olin and sina
+        val red = 0xFFE53935
+        val glyphs = com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs.parse(java.io.File(System.getProperty("app.resources"), "sitelen_sitelen.txt").readText())
+        var set = SsColorSet("Red")
+        for (word in listOf("mi", "olin", "sina")) for (row in 0 until 40) for (column in 0 until 40) {
+            set = set.pour(glyphs.bucket, "tp-wg-$word", (column + 0.5) / 40, (row + 0.5) / 40, red) // one fill per area
+        }
+        val id = colorStore().save(set)
+
+        val viewModel = launch()
+        showSitelenSitelen(viewModel)
+        awaitSetting(UiTags.COLOR_SET_MENU)
+        setting(UiTags.COLOR_SET_MENU).scrollToIfNeeded().assertTextContains("Black and white", substring = true)
+        setting(UiTags.COLOR_SET_MENU).performClick()
+        awaitTag(UiTags.colorSetItem(id))
+        onNodeWithTag(UiTags.colorSetItem(id)).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colorSetId == id }
+        setting(UiTags.COLOR_SET_MENU).assertTextContains("Red", substring = true)
+        assertEquals(id, platform.settings["ssColorSet"])
+        assertEquals(id, TranslatorViewModel(platform).state.value.colorSetId) // remembered on the next launch
+
+        // the picture that's copied is drawn in the set's colors
+        onNodeWithTag(UiTags.COPY).scrollToIfNeeded().performClick()
+        waitUntil(timeoutMillis = timeout) { platform.sent.isNotEmpty() && !viewModel.state.value.exporting }
+        val image = ImageIO.read(ByteArrayInputStream(platform.sent.single().png!!))
+        var redPixels = 0
+        for (x in 0 until image.width step 2) for (y in 0 until image.height step 2) {
+            val rgb = image.getRGB(x, y)
+            if ((rgb shr 16 and 0xFF) > 200 && (rgb shr 8 and 0xFF) < 90 && (rgb and 0xFF) < 90) redPixels++
+        }
+        assertTrue(redPixels > 100, "the copied picture should have red regions, found $redPixels red pixels")
+
+        // back to black and white
+        setting(UiTags.COLOR_SET_MENU).performClick()
+        awaitTag(UiTags.colorSetItem(null))
+        onNodeWithTag(UiTags.colorSetItem(null)).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colorSetId == null }
+        assertEquals("", platform.settings["ssColorSet"])
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun theColorEditorMakesPaintsRenamesCopiesAndDeletesSets() = runComposeUiTest {
+        val viewModel = launch()
+        showSitelenSitelen(viewModel)
+        awaitSetting(UiTags.COLOR_EDIT)
+        setting(UiTags.COLOR_EDIT).scrollToIfNeeded().performClick()
+        awaitTag(UiTags.COLOR_EDITOR)
+        onNodeWithTag(UiTags.COLOR_RENAME).assertIsNotEnabled() // black and white can't be painted or renamed
+
+        // a new set, named in the dialog, is put in use
+        onNodeWithTag(UiTags.COLOR_NEW).performClick()
+        awaitTag(UiTags.COLOR_NAME_FIELD)
+        onNodeWithTag(UiTags.COLOR_NAME_FIELD).performTextReplacement("Spring")
+        onNodeWithTag(UiTags.COLOR_DIALOG_OK).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.name == "Spring" }
+        val id = viewModel.state.value.colorSetId!!
+
+        // the grid starts with the Words heading; searching a group's name shows only that group
+        awaitTag(UiTags.COLOR_SEARCH)
+        awaitTag(UiTags.colorGroup("WORDS"))
+        onNodeWithTag(UiTags.COLOR_SEARCH).performTextReplacement("punctuation")
+        awaitTag(UiTags.colorGroup("PUNCTUATION"))
+        onNodeWithTag(UiTags.colorGroup("WORDS")).assertDoesNotExist()
+        awaitTag(UiTags.colorGlyph("tp-wg-period"))
+        // "la" is a mark between clauses, so it's under Punctuation, not Words (its label says so, and search finds it there)
+        onNodeWithTag(UiTags.COLOR_SEARCH).performTextReplacement("la (punctuation")
+        awaitTag(UiTags.colorGlyph("tp-wg-la"))
+        onNodeWithTag(UiTags.colorGroup("PUNCTUATION")).assertExists()
+        onNodeWithTag(UiTags.colorGroup("WORDS")).assertDoesNotExist()
+        assertTrue(
+            onNodeWithTag(UiTags.colorGlyph("tp-wg-la")).fetchSemanticsNode().positionInRoot.y >
+                onNodeWithTag(UiTags.colorGroup("PUNCTUATION")).fetchSemanticsNode().positionInRoot.y,
+            "la is listed under the Punctuation heading",
+        )
+
+        // the check boxes: all on to start; unchecking Word hides the words, checking it again brings them back
+        onNodeWithTag(UiTags.COLOR_SEARCH).performTextReplacement("")
+        awaitTag(UiTags.colorGroup("WORDS"))
+        onNodeWithTag(UiTags.colorFilter("WORDS")).assertIsOn()
+        onNodeWithTag(UiTags.colorFilter("WORDS")).performClick()
+        onNodeWithTag(UiTags.colorFilter("WORDS")).assertIsOff()
+        onNodeWithTag(UiTags.colorGroup("WORDS")).assertDoesNotExist()
+        awaitTag(UiTags.colorGroup("SYLLABLES")) // the next group moves up to the top
+        onNodeWithTag(UiTags.colorFilter("WORDS")).performClick()
+        awaitTag(UiTags.colorGroup("WORDS"))
+        // with only Punctuation checked, only marks show
+        for (kind in listOf("WORDS", "SYLLABLES", "CONTAINERS")) onNodeWithTag(UiTags.colorFilter(kind)).performClick()
+        awaitTag(UiTags.colorGroup("PUNCTUATION"))
+        onNodeWithTag(UiTags.colorGroup("WORDS")).assertDoesNotExist()
+        onNodeWithTag(UiTags.colorGroup("SYLLABLES")).assertDoesNotExist()
+        onNodeWithTag(UiTags.colorGroup("CONTAINERS")).assertDoesNotExist()
+        for (kind in listOf("WORDS", "SYLLABLES", "CONTAINERS")) onNodeWithTag(UiTags.colorFilter(kind)).performClick()
+
+        // find the cartouche, pick the first color and tap the middle of the large glyph: the bucket fills it
+        onNodeWithTag(UiTags.COLOR_SEARCH).performTextReplacement("cartouche")
+        awaitTag(UiTags.colorGlyph("tp-c-cartouche"))
+        onNodeWithTag(UiTags.colorGlyph("tp-c-cartouche")).performClick()
+        onNodeWithTag(UiTags.colorSwatch(0)).performClick()
+        onNodeWithTag(UiTags.COLOR_CANVAS).performTouchInput { click(center) }
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.fillsFor("tp-c-cartouche")?.map { it.color } == listOf(PALETTE[0]) }
+        assertEquals(listOf(PALETTE[0]), colorStore().all().single { it.id == id }.set.fillsFor("tp-c-cartouche").map { it.color }) // saved at once
+        // pouring another color in the same area replaces the first
+        onNodeWithTag(UiTags.colorSwatch(1)).performClick()
+        onNodeWithTag(UiTags.COLOR_CANVAS).performTouchInput { click(center) }
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.fillsFor("tp-c-cartouche")?.map { it.color } == listOf(PALETTE[1]) }
+        // tapping outside the glyph (the corner of the canvas) pours nothing
+        onNodeWithTag(UiTags.COLOR_CANVAS).performTouchInput { click(Offset(2f, 2f)) }
+        waitForIdle()
+        assertEquals(1, viewModel.state.value.colors?.fillsFor("tp-c-cartouche")?.size)
+
+        // a copy keeps the colors and is put in use
+        onNodeWithTag(UiTags.COLOR_DUPLICATE).performClick()
+        awaitTag(UiTags.COLOR_NAME_FIELD)
+        onNodeWithTag(UiTags.COLOR_NAME_FIELD).assertTextContains("Spring copy", substring = true)
+        onNodeWithTag(UiTags.COLOR_DIALOG_OK).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colorSets.size == 2 }
+        val copyId = viewModel.state.value.colorSetId!!
+        assertTrue(copyId != id)
+        assertEquals(listOf(PALETTE[1]), viewModel.state.value.colors?.fillsFor("tp-c-cartouche-wide")?.map { it.color }) // tall and wide versions share it
+
+        // the eraser empties the area back to white, in the copy only
+        onNodeWithTag(UiTags.COLOR_ERASER).performClick()
+        onNodeWithTag(UiTags.COLOR_CANVAS).performTouchInput { click(center) }
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.fillsFor("tp-c-cartouche")?.isEmpty() == true }
+        assertEquals(listOf(PALETTE[1]), viewModel.state.value.colorSets.single { it.id == id }.set.fillsFor("tp-c-cartouche").map { it.color })
+
+        // rename the copy
+        onNodeWithTag(UiTags.COLOR_RENAME).performClick()
+        awaitTag(UiTags.COLOR_NAME_FIELD)
+        onNodeWithTag(UiTags.COLOR_NAME_FIELD).performTextReplacement("Summer")
+        onNodeWithTag(UiTags.COLOR_DIALOG_OK).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.name == "Summer" }
+
+        // delete it: the other set stays, and sitelen sitelen goes back to black and white
+        onNodeWithTag(UiTags.COLOR_DELETE).performClick()
+        awaitTag(UiTags.COLOR_DIALOG_OK)
+        onNodeWithTag(UiTags.COLOR_DIALOG_OK).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colorSets.size == 1 }
+        assertEquals(null, viewModel.state.value.colorSetId)
+        assertEquals(listOf("Spring"), TranslatorViewModel(platform).state.value.colorSets.map { it.set.name }) // kept for next time
+
+        // back to the translator
+        onNodeWithTag(UiTags.COLOR_EDITOR_BACK).performClick()
+        awaitTag(UiTags.layoutRoot(AppLayout.COMPACT))
+        onNodeWithTag(UiTags.COLOR_EDITOR).assertDoesNotExist()
+        waitForIdle() // let any running animation or layout finish before the test ends
+    }
+
+    @Test
+    fun customColorsAreMadeWithThePickerAndTheCloudCanBePainted() = runComposeUiTest {
+        val viewModel = launch()
+        showSitelenSitelen(viewModel)
+        viewModel.onColorEditorOpen(true)
+        awaitTag(UiTags.COLOR_NEW)
+        viewModel.createColorSet("Custom")
+        awaitTag(UiTags.COLOR_CUSTOM_ADD)
+
+        // the picker: type a hex code, use it; it joins the palette, is remembered, and is the color in use
+        onNodeWithTag(UiTags.COLOR_CUSTOM_ADD).performClick()
+        awaitTag(UiTags.COLOR_HEX_FIELD)
+        onNodeWithTag(UiTags.COLOR_HEX_FIELD).performTextReplacement("#123456")
+        onNodeWithTag(UiTags.COLOR_PICKER_OK).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.customColors == listOf(0xFF123456) }
+        assertEquals("#123456", platform.settings["colorCustom"])
+        assertEquals(listOf(0xFF123456), TranslatorViewModel(platform).state.value.customColors) // kept for next time
+        awaitTag(UiTags.customSwatch(0))
+
+        // the cloud: one area, filled by a tap anywhere inside it, with the custom color
+        onNodeWithTag(UiTags.COLOR_SEARCH).performTextReplacement("cloud")
+        awaitTag(UiTags.colorGlyph(SsColorSet.CLOUD))
+        onNodeWithTag(UiTags.colorGlyph(SsColorSet.CLOUD)).performClick()
+        onNodeWithTag(UiTags.COLOR_CANVAS).performTouchInput { click(center) }
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.wholeFill(SsColorSet.CLOUD) == 0xFF123456 }
+        // Clear glyph empties it again
+        onNodeWithTag(UiTags.COLOR_CLEAR_GLYPH).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.colors?.wholeFill(SsColorSet.CLOUD) == null }
+
+        // dragging on the picker's square changes the color away from where it started
+        onNodeWithTag(UiTags.COLOR_CUSTOM_ADD).performClick()
+        awaitTag(UiTags.COLOR_PICKER_SQUARE)
+        onNodeWithTag(UiTags.COLOR_PICKER_HUE).performTouchInput { click(Offset(width * 0.66f, centerY)) } // a blue hue
+        // the very corner (full color, full brightness) must take a tap, rounded clip or not
+        onNodeWithTag(UiTags.COLOR_PICKER_SQUARE).performTouchInput { click(Offset(width - 1f, 1f)) }
+        onNodeWithTag(UiTags.COLOR_PICKER_OK).performClick()
+        waitUntil(timeoutMillis = timeout) { viewModel.state.value.customColors.size == 2 }
+        val picked = viewModel.state.value.customColors.first()
+        assertTrue((picked and 0xFF) > 200 && (picked shr 16 and 0xFF) < 80, "expected a bright blue, got ${SsColorMath.toHex(picked)}")
         waitForIdle() // let any running animation or layout finish before the test ends
     }
 }

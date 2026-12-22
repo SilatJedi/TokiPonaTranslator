@@ -16,3 +16,5 @@ columnWidth=2
 pictureMode=1
 wideLayout=2
 writingLabels=3
+copyOnly=1
+colors=3
