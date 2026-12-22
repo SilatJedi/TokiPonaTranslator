@@ -92,6 +92,25 @@ compose.desktop {
     }
 }
 
+// Help screenshots: drives the real app and saves the pictures the Help screen shows, one set per platform
+// (mobile, desktop, web) in src/commonMain/composeResources/files/help/. CI runs it on every push to main and commits
+// what changed; pictures whose inputs haven't changed are skipped.
+//   ./gradlew :composeApp:helpScreenshots                 only what's needed
+//   ./gradlew :composeApp:helpScreenshots -Pforce=true    every picture
+tasks.register<Test>("helpScreenshots") {
+    group = "documentation"
+    description = "Makes the Help screen's screenshots from the real app."
+    val desktopTest = tasks.named<Test>("desktopTest")
+    testClassesDirs = desktopTest.get().testClassesDirs
+    classpath = desktopTest.get().classpath
+    filter { includeTestsMatching("com.madsonnoir.tokipona.help.HelpScreenshots") }
+    systemProperty("help.screenshots", layout.projectDirectory.dir("src/commonMain/composeResources/files/help").asFile.absolutePath)
+    // the script fingerprints the app's sources from here, to skip pictures whose inputs haven't changed
+    systemProperty("help.root", rootProject.layout.projectDirectory.asFile.absolutePath)
+    systemProperty("help.force", providers.gradleProperty("force").getOrElse("false")) // -Pforce=true remakes them all
+    outputs.upToDateWhen { false } // the script decides per picture what needs making
+}
+
 // Witness Tests: the real app driven at human speed for visual QA.
 //   ./gradlew :composeApp:witness               cases not yet passed (new or failed); passes are kept in witness-ledger.txt
 //   ./gradlew :composeApp:witness -Pall=true    every case
