@@ -35,6 +35,10 @@ the shared Compose UI with per-platform code, `androidApp` is the Android shell,
 9. **UI text** is short and plain; segmented-button labels are capitalized ("Fit to Message").
 10. **Don't break saved data.** Setting keys (`ssFrame`, `ssPaper`, `colorSets`…) and stored formats (color sets
     carry a version header) never change meaning; add a migration when a format changes.
+11. **Use current APIs, not deprecated ones.** When writing code, check that what you call isn't deprecated (rule 1)
+    and use its replacement, as named in its deprecation note. Fix deprecation warnings as they appear rather than
+    letting them pile up. If something deprecated is the only way to do the job, keep it, add a comment saying why,
+    and suppress the warning only at that spot.
 
 ## Things that are easy to get wrong
 - **Compose scopes:** inside `Column`/`Row` content, `BoxWithConstraints`'s `maxWidth`/`maxHeight` can't be
