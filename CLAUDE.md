@@ -76,3 +76,4 @@ When asked to sort changes into changelists ("changelist task"):
 | Help screenshots | `./gradlew :composeApp:helpScreenshots` (`-Pforce=true` remakes all) |
 | Unused imports | `python3 tools/check_unused_imports.py` |
 | Pre-commit hook (once per clone) | `git config core.hooksPath .githooks` |
+| Publish a release (desktop installers + web) | `git tag v1.2.0 && git push origin v1.2.0` |

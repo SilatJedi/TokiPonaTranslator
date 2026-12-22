@@ -150,6 +150,15 @@ Five Gradle modules:
   tests, desktop/Android/web builds, Android device tests on an emulator, and the iOS compile. Failed runs attach
   test reports and snapshot output.
 
+## Releases
+Push a version tag to publish a GitHub release: `git tag v1.2.0 && git push origin v1.2.0`. The release workflow
+(`.github/workflows/release.yml`) runs the tests, builds the macOS `.dmg`, Windows `.msi` and Linux `.deb` installers
+(each on its own OS) and the web app (a zipped static site), and attaches them to a release named after the tag, with
+notes from the commits. Tags must be `vMAJOR.MINOR.PATCH` (MAJOR 1-255, MINOR 0-255, PATCH 0-65535: the Windows
+installer's limits); the version goes into the installers. Mobile builds aren't released yet (Android has only
+debug builds, iOS has no Xcode project). The installers aren't code-signed, so macOS and Windows warn when they're
+first opened.
+
 ## Customizing
 The word data is plain text in `composeApp/src/commonMain/composeResources/files/dictionary/`; no code changes needed:
 - `english-words.txt`: English → toki pona, in `[sections]` (`[verbs]`, `[nouns]`, `[adjectives]`, `[sentence-idioms]`…)

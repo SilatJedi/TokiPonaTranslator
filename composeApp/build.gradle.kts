@@ -83,7 +83,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "TokiPonaTranslator"
-            packageVersion = "1.0.0"
+            // the release workflow passes the tag's version (v1.2.0 -> -PappVersion=1.2.0); local builds use 1.0.0
+            packageVersion = providers.gradleProperty("appVersion").getOrElse("1.0.0")
             // "ilo ante pi toki pona" in sitelen sitelen
             macOS { iconFile.set(project.file("icons/icon.icns")) }
             windows { iconFile.set(project.file("icons/icon.ico")) }

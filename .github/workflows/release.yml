@@ -1,0 +1,123 @@
+name: Release
+
+# Push a version tag to publish a release:  git tag v1.2.0 && git push origin v1.2.0
+# Only builds that can run in production go in: the desktop installers (macOS .dmg, Windows .msi, Linux .deb) and
+# the web app (a static site, zipped). Android (debug builds only so far) and iOS (no Xcode project yet) are left out.
+on:
+  push:
+    tags: ["v*"]
+
+# one release run per tag at a time
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # Windows installers need MAJOR.MINOR.BUILD (at most 255.255.65535), so tags must be vX.Y.Z
+      - id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag $TAG isn't vMAJOR.MINOR.PATCH (like v1.2.0)"; exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          if [ "$MAJOR" -lt 1 ] || [ "$MAJOR" -gt 255 ] || [ "$MINOR" -gt 255 ] || [ "$PATCH" -gt 65535 ]; then
+            echo "::error::$VERSION is out of range: MAJOR 1-255, MINOR 0-255, PATCH 0-65535 (installer limits)"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  tests:
+    name: Tests
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Engine and UI tests
+        run: xvfb-run --auto-servernum ./gradlew :core:jvmTest :sitelen:jvmTest :composeApp:desktopTest
+
+  desktop:
+    # each installer can only be built on its own operating system
+    name: Desktop installer (${{ matrix.os }})
+    needs: [version, tests]
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            format: dmg
+          - os: windows-latest
+            format: msi
+          - os: ubuntu-latest
+            format: deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the installer
+        shell: bash
+        run: ./gradlew :composeApp:packageDistributionForCurrentOS -PappVersion=${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.format }}
+          path: composeApp/build/compose/binaries/**/*.${{ matrix.format }}
+          if-no-files-found: error
+
+  web:
+    name: Web app
+    needs: [version, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the site
+        run: ./gradlew :composeApp:wasmJsBrowserDistribution
+      - name: Zip it
+        run: |
+          cd composeApp/build/dist/wasmJs/productionExecutable
+          zip -r "$GITHUB_WORKSPACE/TokiPonaTranslator-web-${{ needs.version.outputs.version }}.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: TokiPonaTranslator-web-${{ needs.version.outputs.version }}.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: [version, desktop, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the GitHub release with the builds attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find dist -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.deb' -o -name '*.zip' \) -print0 \
+            | xargs -0 gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                --title "Toki Pona Translator ${{ needs.version.outputs.version }}" --generate-notes
