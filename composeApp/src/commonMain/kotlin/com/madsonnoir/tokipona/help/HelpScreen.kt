@@ -89,11 +89,12 @@ private fun TopicList(onOpen: (String) -> Unit) {
         }
         items(HELP_TOPICS, key = { it.id }) { topic ->
             ListItem(
-                headlineContent = { Text(topic.title) },
+                modifier = Modifier.clickable { onOpen(topic.id) }.testTag(UiTags.helpTopic(topic.id)),
                 supportingContent = { Text(topic.summary) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable { onOpen(topic.id) }.testTag(UiTags.helpTopic(topic.id)),
-            )
+            ) {
+                Text(topic.title) // the headline
+            }
             HorizontalDivider()
         }
     }
