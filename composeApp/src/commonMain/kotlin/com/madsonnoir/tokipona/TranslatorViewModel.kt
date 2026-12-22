@@ -100,6 +100,10 @@ data class UiState(
     val colorSetId: String? = null,
     /** The coloring screen is showing instead of the translator. */
     val colorEditorOpen: Boolean = false,
+    /** The help is showing instead of the translator. */
+    val helpOpen: Boolean = false,
+    /** The help topic being read (a HelpTopic id), or null for the list of topics. */
+    val helpTopic: String? = null,
     /** Colors made with the color picker, newest first (at most [MAX_CUSTOM_COLORS]); kept for every set. */
     val customColors: List<Long> = emptyList(),
 ) {
@@ -252,6 +256,12 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         _state.update { it.copy(colorSetId = known) }
         platform.saveSetting(KEY_COLOR_SET, known.orEmpty())
     }
+
+    /** Opens (true) or closes (false) the help, at its list of topics. */
+    fun onHelpOpen(open: Boolean) = _state.update { it.copy(helpOpen = open, helpTopic = null) }
+
+    /** Shows help topic [id], or the list of topics when null. */
+    fun onHelpTopic(id: String?) = _state.update { it.copy(helpTopic = id) }
 
     /** Opens (true) or closes (false) the coloring screen. */
     fun onColorEditorOpen(open: Boolean) = _state.update { it.copy(colorEditorOpen = open) }

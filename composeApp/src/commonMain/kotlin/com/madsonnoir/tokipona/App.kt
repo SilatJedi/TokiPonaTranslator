@@ -85,6 +85,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madsonnoir.tokipona.glyphs.ColorChoices
+import com.madsonnoir.tokipona.help.HelpScreen
 import com.madsonnoir.tokipona.glyphs.ColorEditorScreen
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.LocalColorChoices
@@ -179,9 +180,19 @@ fun App(translatorViewModel: TranslatorViewModel = viewModel { TranslatorViewMod
         CompositionLocalProvider(LocalColorChoices provides colorChoices) {
             if (state.colorEditorOpen) {
                 ColorEditorScreen(state, translatorViewModel)
+            } else if (state.helpOpen) {
+                HelpScreen(state, translatorViewModel)
             } else Scaffold(
                 topBar = {
-                    CenterAlignedTopAppBar(title = { Text("Toki Pona Translator", fontWeight = FontWeight.SemiBold) })
+                    CenterAlignedTopAppBar(
+                        title = { Text("Toki Pona Translator", fontWeight = FontWeight.SemiBold) },
+                        // help is always a tap away, even before anything is typed
+                        actions = {
+                            IconButton(onClick = { translatorViewModel.onHelpOpen(true) }, modifier = Modifier.testTag(UiTags.HELP_TOP)) {
+                                Icon(Icons.Outlined.Info, contentDescription = "Help")
+                            }
+                        },
+                    )
                 },
             ) { padding ->
                 val tablet = remember { isTabletDevice() }
@@ -605,6 +616,12 @@ private fun Actions(state: UiState, viewModel: TranslatorViewModel, compact: Boo
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        // under the note when it shows; otherwise at the bottom of the actions
+        TextButton(onClick = { viewModel.onHelpOpen(true) }, modifier = Modifier.testTag(UiTags.HELP_BUTTON)) {
+            Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Help")
+        }
     }
 }
 
@@ -768,6 +785,20 @@ object UiTags {
     fun example(index: Int) = "example$index"
     /** The [index]th sitelen sitelen page. */
     fun ssPage(index: Int) = "ssPage$index"
+    /** The Help button under the actions. */
+    const val HELP_BUTTON = "helpButton"
+    /** The help button in the top bar. */
+    const val HELP_TOP = "helpTop"
+    /** The help screen. */
+    const val HELP_SCREEN = "helpScreen"
+    /** The help screen's back arrow. */
+    const val HELP_BACK = "helpBack"
+    /** Help topic [id] in the list of topics. */
+    fun helpTopic(id: String) = "helpTopic_$id"
+    /** The page of help topic [id]. */
+    fun helpPage(id: String) = "helpPage_$id"
+    /** Help screenshot [name] on a topic's page. */
+    fun helpImage(name: String) = "helpImage_$name"
     /** The color set dropdown in the page settings. */
     const val COLOR_SET_MENU = "colorSetMenu"
     /** A color set in a color set menu, by id; null is black and white. */
