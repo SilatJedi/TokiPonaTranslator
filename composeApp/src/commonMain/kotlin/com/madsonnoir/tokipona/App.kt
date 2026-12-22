@@ -125,8 +125,8 @@ private val LightScheme = lightColorScheme(
 )
 
 /** Title case for segmented-button labels: each word capitalized except short joining words ("Fit to Message"). */
-internal fun titleCase(text: String): String = text.split(' ').mapIndexed { i, w ->
-    if (i > 0 && w in TITLE_CASE_SMALL_WORDS) w else w.replaceFirstChar { it.uppercaseChar() }
+internal fun titleCase(text: String): String = text.split(' ').mapIndexed { i, word ->
+    if (i > 0 && word in TITLE_CASE_SMALL_WORDS) word else word.replaceFirstChar { it.uppercaseChar() }
 }.joinToString(" ")
 
 /** Words left in lowercase by [titleCase] unless they come first. */
@@ -150,22 +150,22 @@ private val EXAMPLES = listOf("I love you.", "Good morning, my friend!", "mi oli
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }, layout: AppLayout? = null) {
+fun App(translatorViewModel: TranslatorViewModel = viewModel { TranslatorViewModel() }, layout: AppLayout? = null) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
-        val s by vm.state.collectAsState()
+        val state by translatorViewModel.state.collectAsState()
         val font = rememberSitelenPonaFont()
         val textMeasurer = rememberTextMeasurer()
-        val captions = remember(textMeasurer, font, s.captionLatin, s.captionPona, s.captionEnglish, s.result) {
-            SsCaptions(textMeasurer, font, s.captionLatin, s.captionPona, s.captionEnglish, vm::englishCaption)
+        val captions = remember(textMeasurer, font, state.captionLatin, state.captionPona, state.captionEnglish, state.result) {
+            SsCaptions(textMeasurer, font, state.captionLatin, state.captionPona, state.captionEnglish, translatorViewModel::englishCaption)
         }
 
         /** Captures everything the picture needs now, so it can be built on a background thread. */
-        fun pictureBuilder(): () -> ByteArray? = pictureBuilder(s, vm.ssChoices.toMap(), font, textMeasurer, captions)
+        fun pictureBuilder(): () -> ByteArray? = pictureBuilder(state, translatorViewModel.sitelenSitelenChoices.toMap(), font, textMeasurer, captions)
         // Send / Copy requests (from the buttons or an automated run) are answered with the current builder.
-        val currentBuilder by rememberUpdatedState<() -> (() -> ByteArray?)>({ pictureBuilder() })
-        LaunchedEffect(vm) {
-            vm.exportRequests.collect { copy ->
-                vm.export(copy, currentBuilder())
+        val currentBuilder by rememberUpdatedState { pictureBuilder() }
+        LaunchedEffect(translatorViewModel) {
+            translatorViewModel.exportRequests.collect { copy ->
+                translatorViewModel.export(copy, currentBuilder())
             }
         }
 
@@ -179,8 +179,8 @@ fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }, layout: A
                 val chosen = layout ?: chooseLayout(maxWidth.value, maxHeight.value, tablet)
                 Box(Modifier.fillMaxSize().testTag(UiTags.layoutRoot(chosen))) {
                     when (chosen) {
-                        AppLayout.COMPACT -> CompactLayout(s, vm, font, captions)
-                        AppLayout.WIDE -> WideLayout(s, vm, font, captions)
+                        AppLayout.COMPACT -> CompactLayout(state, translatorViewModel, font, captions)
+                        AppLayout.WIDE -> WideLayout(state, translatorViewModel, font, captions)
                     }
                 }
             }
@@ -193,9 +193,9 @@ fun App(vm: TranslatorViewModel = viewModel { TranslatorViewModel() }, layout: A
  * showing it switches to [CompactPictureLayout], so the picture is seen whole.
  */
 @Composable
-private fun CompactLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
-    if (s.tokiPona.isNotBlank() && s.glyphStyle == GlyphStyle.SITELEN_SITELEN) {
-        CompactPictureLayout(s, vm, font, captions)
+private fun CompactLayout(state: UiState, viewModel: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
+    if (state.tokiPona.isNotBlank() && state.glyphStyle == GlyphStyle.SITELEN_SITELEN) {
+        CompactPictureLayout(state, viewModel, font, captions)
         return
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -205,16 +205,16 @@ private fun CompactLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            LanguageBar(s.effective, vm::onSwapDirection)
-            InputCard(s, vm::onInputChange)
+            LanguageBar(state.effective, viewModel::onSwapDirection)
+            InputCard(state, viewModel::onInputChange)
 
-            if (s.input.isBlank()) Examples(vm::onInputChange)
+            if (state.input.isBlank()) Examples(viewModel::onInputChange)
 
-            s.result?.let { ResultCard(s, it) }
+            state.result?.let { ResultCard(state, it) }
 
-            if (s.tokiPona.isNotBlank()) {
-                GlyphCard(s, vm, font, captions)
-                Actions(s, vm)
+            if (state.tokiPona.isNotBlank()) {
+                GlyphCard(state, viewModel, font, captions)
+                Actions(state, viewModel)
             }
             Spacer(Modifier.size(8.dp))
         }
@@ -227,17 +227,17 @@ private fun CompactLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?
  * page settings sit behind a button.
  */
 @Composable
-private fun CompactPictureLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
+private fun CompactPictureLayout(state: UiState, viewModel: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
     Box(Modifier.fillMaxSize().testTag(UiTags.PICTURE_MODE), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LanguageBar(s.effective, vm::onSwapDirection)
-            InputCard(s, vm::onInputChange, minLines = 1, collapsible = true)
-            s.result?.let { ResultCard(s, it, foldable = true) }
-            GlyphCard(s, vm, font, captions, controls = true, fit = true, settingsFolded = true, modifier = Modifier.weight(1f))
-            Actions(s, vm, compact = true)
+            LanguageBar(state.effective, viewModel::onSwapDirection)
+            InputCard(state, viewModel::onInputChange, minLines = 1, collapsible = true)
+            state.result?.let { ResultCard(state, it, foldable = true) }
+            GlyphCard(state, viewModel, font, captions, controls = true, fit = true, settingsFolded = true, modifier = Modifier.weight(1f))
+            Actions(state, viewModel, compact = true)
         }
     }
 }
@@ -247,13 +247,13 @@ private fun CompactPictureLayout(s: UiState, vm: TranslatorViewModel, font: Font
  * left (writing, page settings, send and copy) and the translation and pictures filling the rest.
  */
 @Composable
-private fun WideLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
+private fun WideLayout(state: UiState, viewModel: TranslatorViewModel, font: FontFamily?, captions: SsCaptions) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LanguageBar(s.effective, vm::onSwapDirection)
-        InputCard(s, vm::onInputChange, minLines = 3)
+        LanguageBar(state.effective, viewModel::onSwapDirection)
+        InputCard(state, viewModel::onInputChange, minLines = 3)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // tools
             Column(
@@ -261,34 +261,34 @@ private fun WideLayout(s: UiState, vm: TranslatorViewModel, font: FontFamily?, c
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (s.input.isBlank()) Examples(vm::onInputChange)
-                if (s.tokiPona.isNotBlank()) {
+                if (state.input.isBlank()) Examples(viewModel::onInputChange)
+                if (state.tokiPona.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            WritingSelector(s, vm)
-                            if (s.glyphStyle == GlyphStyle.SITELEN_SITELEN && s.ssDoc != null) {
-                                PageOptions(s.frame, vm::onFrameChange, s.paper, vm::onPaperChange, captions, vm::onCaptionsChange, s.columnScale, vm::onColumnScaleChange, s.strokeScale, vm::onStrokeScaleChange)
+                            WritingSelector(state, viewModel)
+                            if (state.glyphStyle == GlyphStyle.SITELEN_SITELEN && state.sitelenSitelenDocument != null) {
+                                PageOptions(state.frame, viewModel::onFrameChange, state.paper, viewModel::onPaperChange, captions, viewModel::onCaptionsChange, state.columnScale, viewModel::onColumnScaleChange, state.strokeScale, viewModel::onStrokeScaleChange)
                             }
                         }
                     }
-                    Actions(s, vm)
+                    Actions(state, viewModel)
                 }
                 Spacer(Modifier.size(8.dp))
             }
             // translation and pictures. A sitelen sitelen picture is fitted into the space left under the
             // translation, so it is always seen whole; the text views (Latin, sitelen pona) scroll if long.
-            val fitPicture = s.tokiPona.isNotBlank() && s.glyphStyle == GlyphStyle.SITELEN_SITELEN
+            val fitPicture = state.tokiPona.isNotBlank() && state.glyphStyle == GlyphStyle.SITELEN_SITELEN
             Column(
                 Modifier.weight(1f).fillMaxHeight().testTag(UiTags.CONTENT_PANEL)
                     .then(if (fitPicture) Modifier else Modifier.verticalScroll(rememberScrollState())),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                s.result?.let { ResultCard(s, it) }
+                state.result?.let { ResultCard(state, it) }
                 if (fitPicture) {
-                    GlyphCard(s, vm, font, captions, controls = false, fit = true, modifier = Modifier.weight(1f))
-                } else if (s.tokiPona.isNotBlank()) {
-                    GlyphCard(s, vm, font, captions, controls = false)
-                } else if (s.result == null) {
+                    GlyphCard(state, viewModel, font, captions, controls = false, fit = true, modifier = Modifier.weight(1f))
+                } else if (state.tokiPona.isNotBlank()) {
+                    GlyphCard(state, viewModel, font, captions, controls = false)
+                } else if (state.result == null) {
                     Text(
                         "Your translation and glyphs will appear here.",
                         Modifier.padding(top = 24.dp).fillMaxWidth(),
@@ -327,21 +327,21 @@ private fun LanguageBar(direction: Direction, onSwap: () -> Unit) {
  * one line until it has focus (picture mode).
  */
 @Composable
-private fun InputCard(s: UiState, onInputChange: (String) -> Unit, minLines: Int = 4, collapsible: Boolean = false) {
+private fun InputCard(state: UiState, onInputChange: (String) -> Unit, minLines: Int = 4, collapsible: Boolean = false) {
     // A collapsible box is one line until it has focus, then grows so the text can be read while editing.
     var focused by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         TextField(
-            value = s.input,
+            value = state.input,
             onValueChange = onInputChange,
             modifier = Modifier.fillMaxWidth().testTag(UiTags.INPUT).onFocusChanged { focused = it.isFocused },
             minLines = if (collapsible && focused) 3 else minLines,
             maxLines = if (collapsible && !focused) 1 else Int.MAX_VALUE,
             textStyle = MaterialTheme.typography.titleMedium,
             placeholder = {
-                Text(if (s.effective == Direction.EN_TO_TP) "Type English" else "Type or paste toki pona (Latin or glyphs)")
+                Text(if (state.effective == Direction.EN_TO_TP) "Type English" else "Type or paste toki pona (Latin or glyphs)")
             },
-            trailingIcon = if (s.input.isEmpty()) null else {
+            trailingIcon = if (state.input.isEmpty()) null else {
                 {
                     IconButton(onClick = { onInputChange("") }, modifier = Modifier.testTag(UiTags.CLEAR)) {
                         Icon(Icons.Default.Close, contentDescription = "Clear text")
@@ -355,13 +355,13 @@ private fun InputCard(s: UiState, onInputChange: (String) -> Unit, minLines: Int
                 unfocusedIndicatorColor = Color.Transparent,
             ),
         )
-        if (s.autoSwitched || s.hasGlyphs) {
+        if (state.autoSwitched || state.hasGlyphs) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (s.autoSwitched) {
-                    Note(Icons.Outlined.AutoAwesome, "Looks like ${s.effective.from}, so translating to ${s.effective.to}", UiTags.AUTO_NOTE)
+                if (state.autoSwitched) {
+                    Note(Icons.Outlined.AutoAwesome, "Looks like ${state.effective.from}, so translating to ${state.effective.to}", UiTags.AUTO_NOTE)
                 }
-                if (s.hasGlyphs) {
-                    Note(Icons.Outlined.Info, "Glyph message detected, read as: ${s.sourceText}", UiTags.GLYPH_NOTE)
+                if (state.hasGlyphs) {
+                    Note(Icons.Outlined.Info, "Glyph message detected, read as: ${state.sourceText}", UiTags.GLYPH_NOTE)
                 }
             }
         }
@@ -399,7 +399,7 @@ private fun Examples(onPick: (String) -> Unit) {
  * shows it as one line until tapped.
  */
 @Composable
-private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translation, foldable: Boolean = false) {
+private fun ResultCard(state: UiState, result: com.madsonnoir.tokipona.core.Translation, foldable: Boolean = false) {
     var showGloss by rememberSaveable { mutableStateOf(false) }
     var folded by rememberSaveable { mutableStateOf(true) }
     Card(
@@ -414,7 +414,7 @@ private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translat
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(s.effective.to, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(state.effective.to, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
                     result.output, Modifier.weight(1f).testTag(UiTags.OUTPUT), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -426,7 +426,7 @@ private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translat
         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    s.effective.to, Modifier.weight(1f),
+                    state.effective.to, Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 if (foldable) {
@@ -469,8 +469,8 @@ private fun ResultCard(s: UiState, result: com.madsonnoir.tokipona.core.Translat
  */
 @Composable
 private fun GlyphCard(
-    s: UiState,
-    vm: TranslatorViewModel,
+    state: UiState,
+    viewModel: TranslatorViewModel,
     font: FontFamily?,
     captions: SsCaptions,
     controls: Boolean = true,
@@ -484,7 +484,7 @@ private fun GlyphCard(
             Modifier.padding(16.dp).fillMaxWidth().then(if (fit) Modifier.fillMaxHeight() else Modifier),
             verticalArrangement = Arrangement.spacedBy(if (settingsFolded) 8.dp else 16.dp),
         ) {
-            if (controls) WritingSelector(s, vm)
+            if (controls) WritingSelector(state, viewModel)
             if (settingsFolded) {
                 // picture mode: page settings and the Latin switch behind a button, so the picture gets the room
                 TextButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.testTag(UiTags.PAGE_SETTINGS_TOGGLE)) {
@@ -493,22 +493,22 @@ private fun GlyphCard(
                     Text(if (settingsOpen) "Hide page settings" else "Page settings")
                     Icon(if (settingsOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
                 }
-                if (settingsOpen && s.ssDoc != null) Column(
+                if (settingsOpen && state.sitelenSitelenDocument != null) Column(
                     // the open settings share the card with the picture and scroll within their part, so the
                     // picture and its header (full-screen button) always stay on screen
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    PageOptions(s.frame, vm::onFrameChange, s.paper, vm::onPaperChange, captions, vm::onCaptionsChange, s.columnScale, vm::onColumnScaleChange, s.strokeScale, vm::onStrokeScaleChange)
-                    IncludeLatinSwitch(s, vm)
+                    PageOptions(state.frame, viewModel::onFrameChange, state.paper, viewModel::onPaperChange, captions, viewModel::onCaptionsChange, state.columnScale, viewModel::onColumnScaleChange, state.strokeScale, viewModel::onStrokeScaleChange)
+                    IncludeLatinSwitch(state, viewModel)
                 }
             }
             GlyphText(
-                s.tokiPona, s.glyphStyle, font, s.ssGlyphs, s.ssDoc, vm.ssChoices,
-                s.frame, vm::onFrameChange, captions, vm::onCaptionsChange,
-                s.paper, vm::onPaperChange, ssShowOptions = controls && !settingsFolded, ssFitToSpace = fit,
-                ssColumnScale = s.columnScale, onSsColumnScaleChange = vm::onColumnScaleChange,
-                ssStrokeScale = s.strokeScale, onSsStrokeScaleChange = vm::onStrokeScaleChange,
+                state.tokiPona, state.glyphStyle, font, state.sitelenSitelenGlyphs, state.sitelenSitelenDocument, viewModel.sitelenSitelenChoices,
+                state.frame, viewModel::onFrameChange, captions, viewModel::onCaptionsChange,
+                state.paper, viewModel::onPaperChange, sitelenSitelenShowOptions = controls && !settingsFolded, sitelenSitelenFitToSpace = fit,
+                sitelenSitelenColumnScale = state.columnScale, onSsColumnScaleChange = viewModel::onColumnScaleChange,
+                sitelenSitelenStrokeScale = state.strokeScale, onSsStrokeScaleChange = viewModel::onStrokeScaleChange,
                 modifier = if (fit) Modifier.weight(1f) else Modifier,
             )
         }
@@ -521,7 +521,7 @@ private fun GlyphCard(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WritingSelector(s: UiState, vm: TranslatorViewModel) {
+private fun WritingSelector(state: UiState, viewModel: TranslatorViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Writing", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val styles = GlyphStyle.entries
@@ -530,8 +530,8 @@ private fun WritingSelector(s: UiState, vm: TranslatorViewModel) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 styles.forEachIndexed { i, style ->
                     SegmentedButton(
-                        selected = s.glyphStyle == style,
-                        onClick = { vm.onGlyphStyleChange(style) },
+                        selected = state.glyphStyle == style,
+                        onClick = { viewModel.onGlyphStyleChange(style) },
                         shape = SegmentedButtonDefaults.itemShape(i, styles.size),
                         enabled = style.available,
                         modifier = Modifier.testTag(UiTags.style(style)).semantics { contentDescription = style.label },
@@ -548,15 +548,15 @@ private fun WritingSelector(s: UiState, vm: TranslatorViewModel) {
  * (picture mode) keeps just the buttons and status; the switch is in the page settings there.
  */
 @Composable
-private fun Actions(s: UiState, vm: TranslatorViewModel, compact: Boolean = false) {
-    val glyphs = s.glyphStyle != GlyphStyle.LATIN
+private fun Actions(state: UiState, viewModel: TranslatorViewModel, compact: Boolean = false) {
+    val glyphs = state.glyphStyle != GlyphStyle.LATIN
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Send only where there's a share sheet; elsewhere it would just repeat Copy, which then takes the row
-            if (vm.canShare) {
+            if (viewModel.canShare) {
                 Button(
-                    onClick = { vm.requestExport(copy = false) },
-                    enabled = !s.exporting,
+                    onClick = { viewModel.requestExport(copy = false) },
+                    enabled = !state.exporting,
                     modifier = Modifier.weight(1f).testTag(UiTags.SEND),
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -564,27 +564,27 @@ private fun Actions(s: UiState, vm: TranslatorViewModel, compact: Boolean = fals
                     Text(if (glyphs) "Send picture" else "Send text")
                 }
                 OutlinedButton(
-                    onClick = { vm.requestExport(copy = true) },
-                    enabled = !s.exporting,
+                    onClick = { viewModel.requestExport(copy = true) },
+                    enabled = !state.exporting,
                     modifier = Modifier.weight(1f).testTag(UiTags.COPY),
                 ) { CopyLabel() }
             } else {
                 Button(
-                    onClick = { vm.requestExport(copy = true) },
-                    enabled = !s.exporting,
+                    onClick = { viewModel.requestExport(copy = true) },
+                    enabled = !state.exporting,
                     modifier = Modifier.weight(1f).testTag(UiTags.COPY),
                 ) { CopyLabel() }
             }
         }
-        if (s.status.isNotBlank()) {
-            Note(Icons.Default.CheckCircle, s.status, UiTags.STATUS, color = MaterialTheme.colorScheme.primary)
+        if (state.status.isNotBlank()) {
+            Note(Icons.Default.CheckCircle, state.status, UiTags.STATUS, color = MaterialTheme.colorScheme.primary)
         }
         if (glyphs && !compact) {
             HorizontalDivider()
-            IncludeLatinSwitch(s, vm)
+            IncludeLatinSwitch(state, viewModel)
             Note(
                 Icons.Outlined.Info,
-                if (vm.canShare) {
+                if (viewModel.canShare) {
                     "Glyphs are sent as a picture, with the sitelen pona text as its caption. " +
                         "Paste the caption into this app to read and translate it."
                 } else {
@@ -607,7 +607,7 @@ private fun CopyLabel() {
 
 /** The "Include Latin toki pona" switch with its description. */
 @Composable
-private fun IncludeLatinSwitch(s: UiState, vm: TranslatorViewModel) {
+private fun IncludeLatinSwitch(state: UiState, viewModel: TranslatorViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Include Latin toki pona", style = MaterialTheme.typography.bodyLarge)
@@ -616,7 +616,7 @@ private fun IncludeLatinSwitch(s: UiState, vm: TranslatorViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = s.includeLatin, onCheckedChange = vm::onIncludeLatinChange, modifier = Modifier.testTag(UiTags.INCLUDE_LATIN))
+        Switch(checked = state.includeLatin, onCheckedChange = viewModel::onIncludeLatinChange, modifier = Modifier.testTag(UiTags.INCLUDE_LATIN))
     }
 }
 
@@ -626,23 +626,23 @@ private fun IncludeLatinSwitch(s: UiState, vm: TranslatorViewModel) {
  * background thread without reading UI state.
  */
 private fun pictureBuilder(
-    s: UiState,
+    state: UiState,
     choices: Map<Pair<Int, Int>, Int>,
     font: FontFamily?,
     textMeasurer: TextMeasurer,
     captions: SsCaptions,
 ): () -> ByteArray? {
-    val glyphs = s.ssGlyphs
-    val doc = s.ssDoc
-    val tokiPona = s.tokiPona
-    return when {
-        s.glyphStyle == GlyphStyle.SITELEN_SITELEN && glyphs != null -> {
+    val glyphs = state.sitelenSitelenGlyphs
+    val document = state.sitelenSitelenDocument
+    val tokiPona = state.tokiPona
+    return when (state.glyphStyle) {
+        GlyphStyle.SITELEN_SITELEN if glyphs != null -> {
             {
-                val pages = ssLayout((doc ?: glyphs.document(tokiPona)).paragraphs(choices), s.paper, captions, s.columnScale)
-                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, s.frame, captions, RenderConfig.DEFAULT.withStrokeScale(s.strokeScale.toDouble()))) }
+                val pages = ssLayout((document ?: glyphs.document(tokiPona)).paragraphs(choices), state.paper, captions, state.columnScale)
+                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, state.frame, captions, RenderConfig.DEFAULT.withStrokeScale(state.strokeScale.toDouble()))) }
             }
         }
-        s.glyphStyle == GlyphStyle.SITELEN_PONA && font != null -> {
+        GlyphStyle.SITELEN_PONA if font != null -> {
             { encodePng(SitelenPonaImage.render(tokiPona, font, textMeasurer)) }
         }
         else -> { { null } }

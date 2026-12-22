@@ -145,33 +145,33 @@ object SitelenSitelen {
     /** Parsed path cache shared by all drawings; paths are immutable once parsed. */
     private val pathCache = SharedCache<String, Path>()
 
-    /** The parsed (cached) path for SVG path data [d]. */
-    private fun basePath(d: String): Path = pathCache.getOrPut(d) { PathParser().parsePathString(d).toPath() }
+    /** The parsed (cached) path for SVG path data [pathData]. */
+    private fun basePath(pathData: String): Path = pathCache.getOrPut(pathData) { PathParser().parsePathString(pathData).toPath() }
 
     /** Converts an [Affine] to a Compose [Matrix]. */
-    private fun matrixOf(a: Affine): Matrix {
-        val m = Matrix()
-        m.values[Matrix.ScaleX] = a.sx.toFloat()
-        m.values[Matrix.ScaleY] = a.sy.toFloat()
-        m.values[Matrix.TranslateX] = a.tx.toFloat()
-        m.values[Matrix.TranslateY] = a.ty.toFloat()
-        return m
+    private fun matrixOf(affine: Affine): Matrix {
+        val matrix = Matrix()
+        matrix.values[Matrix.ScaleX] = affine.scaleX.toFloat()
+        matrix.values[Matrix.ScaleY] = affine.scaleY.toFloat()
+        matrix.values[Matrix.TranslateX] = affine.translateX.toFloat()
+        matrix.values[Matrix.TranslateY] = affine.translateY.toFloat()
+        return matrix
     }
 
-    /** Draws [pic] fitted to [size] (centered horizontally, top aligned), black ink on [background]. */
+    /** Draws [picture] fitted to [size] (centered horizontally, top aligned), black ink on [background]. */
     fun DrawScope.drawPicture(
-        pic: SsPicture,
+        picture: SsPicture,
         glyphs: SsGlyphs,
         background: Color = Color.White,
         config: RenderConfig = RenderConfig.DEFAULT,
     ) {
         drawRect(background)
-        val k = min(size.width / pic.viewW, size.height / pic.viewH)
-        if (!(k > 0.0) || !k.isFinite()) return // nothing to draw into
-        val fit = Affine(k, k, (size.width - pic.viewW * k) / 2 - pic.viewX * k, -pic.viewY * k)
+        val scale = min(size.width / picture.viewWidth, size.height / picture.viewHeight)
+        if (!(scale > 0.0) || !scale.isFinite()) return // nothing to draw into
+        val fit = Affine(scale, scale, (size.width - picture.viewWidth * scale) / 2 - picture.viewX * scale, -picture.viewY * scale)
         // the original renderer uses a fixed (non-scaling) stroke; keep it proportional to the picture width.
         // Doubled from upstream's 1/200 so the lines read like inked art and hold up at small sizes.
-        val width = max(config.minStrokePx, (pic.viewW * k / config.strokeDivisor).toFloat())
+        val width = max(config.minStrokePx, (picture.viewWidth * scale / config.strokeDivisor).toFloat())
         // Each path keeps the art's own line ends: most interior lines (e.g. the legs of sina) have flat
         // ends so they stop exactly on the outline instead of poking through it.
         val strokes = mapOf(
@@ -183,40 +183,40 @@ object SitelenSitelen {
         val stroke = strokes.getValue(true to true)
         val ink = Color(0xFF1D1D1B)
 
-        for (op in pic.ops) when (op) {
+        for (drawOp in picture.drawOps) when (drawOp) {
             is DrawOp.RoundRect -> {
-                val tl = Offset(fit.x(op.left).toFloat(), fit.y(op.top).toFloat())
-                val sz = Size(((op.right - op.left) * k).toFloat(), ((op.bottom - op.top) * k).toFloat())
-                val r = CornerRadius((op.rx * k).toFloat(), (op.ry * k).toFloat())
-                drawRoundRect(Color.White, tl, sz, r)
-                drawRoundRect(ink, tl, sz, r, style = stroke)
+                val topLeft = Offset(fit.x(drawOp.left).toFloat(), fit.y(drawOp.top).toFloat())
+                val rectSize = Size(((drawOp.right - drawOp.left) * scale).toFloat(), ((drawOp.bottom - drawOp.top) * scale).toFloat())
+                val cornerRadius = CornerRadius((drawOp.radiusX * scale).toFloat(), (drawOp.radiusY * scale).toFloat())
+                drawRoundRect(Color.White, topLeft, rectSize, cornerRadius)
+                drawRoundRect(ink, topLeft, rectSize, cornerRadius, style = stroke)
             }
             is DrawOp.Cloud -> {
                 // Stroke every puff at double width, then paint the puffs and the middle white: only the
                 // outer half of each stroke survives, and only where it's on the cloud's outside edge.
-                val puffs = cloudPuffs(op.left, op.top, op.right, op.bottom)
-                val r0 = puffs.minOf { it[2] }
+                val puffs = cloudPuffs(drawOp.left, drawOp.top, drawOp.right, drawOp.bottom)
+                val smallestPuffRadius = puffs.minOf { it[2] }
                 // Every glyph line in a picture is drawn [width] wide, so that's the thickest line the cloud
                 // holds; the cloud outline is 20% heavier. Half of this stroke shows (the inner half is
                 // painted over), hence the x2.
                 val outline = Stroke(width * config.cloudStrokeFactor * 2)
-                for (p in puffs) drawCircle(ink, (p[2] * k).toFloat(), Offset(fit.x(p[0]).toFloat(), fit.y(p[1]).toFloat()), style = outline)
-                for (p in puffs) drawCircle(Color.White, (p[2] * k).toFloat(), Offset(fit.x(p[0]).toFloat(), fit.y(p[1]).toFloat()))
+                for (puff in puffs) drawCircle(ink, (puff[2] * scale).toFloat(), Offset(fit.x(puff[0]).toFloat(), fit.y(puff[1]).toFloat()), style = outline)
+                for (puff in puffs) drawCircle(Color.White, (puff[2] * scale).toFloat(), Offset(fit.x(puff[0]).toFloat(), fit.y(puff[1]).toFloat()))
                 drawRect(
                     Color.White,
-                    Offset(fit.x(op.left + r0).toFloat(), fit.y(op.top + r0).toFloat()),
-                    Size(((op.right - op.left - 2 * r0) * k).toFloat(), ((op.bottom - op.top - 2 * r0) * k).toFloat()),
+                    Offset(fit.x(drawOp.left + smallestPuffRadius).toFloat(), fit.y(drawOp.top + smallestPuffRadius).toFloat()),
+                    Size(((drawOp.right - drawOp.left - 2 * smallestPuffRadius) * scale).toFloat(), ((drawOp.bottom - drawOp.top - 2 * smallestPuffRadius) * scale).toFloat()),
                 )
             }
             is DrawOp.Symbol -> {
-                val sym = glyphs.symbols[op.id] ?: continue
-                val total = fit * op.transform * Affine.viewport(sym.vbX, sym.vbY, sym.vbW, sym.vbH, op.x, op.y, op.w, op.h)
-                val m = matrixOf(total)
-                for (e in sym.elements) {
-                    val p = Path().apply { addPath(basePath(e.d)); transform(m) }
-                    if (e.fillWhite) drawPath(p, Color.White)
-                    if (e.fillBlack) drawPath(p, ink)
-                    if (e.stroke) drawPath(p, ink, style = strokes.getValue(e.roundCap to e.roundJoin))
+                val symbol = glyphs.symbols[drawOp.id] ?: continue
+                val total = fit * drawOp.transform * Affine.viewport(symbol.viewBoxX, symbol.viewBoxY, symbol.viewBoxWidth, symbol.viewBoxHeight, drawOp.x, drawOp.y, drawOp.width, drawOp.height)
+                val matrix = matrixOf(total)
+                for (element in symbol.elements) {
+                    val path = Path().apply { addPath(basePath(element.pathData)); transform(matrix) }
+                    if (element.fillWhite) drawPath(path, Color.White)
+                    if (element.fillBlack) drawPath(path, ink)
+                    if (element.stroke) drawPath(path, ink, style = strokes.getValue(element.roundCap to element.roundJoin))
                 }
             }
         }
@@ -231,13 +231,13 @@ object SitelenSitelen {
         config: RenderConfig = RenderConfig.DEFAULT,
     ) {
         drawRect(Color.White)
-        val k = min(size.width / view.w, size.height / view.h).toFloat()
-        if (!(k > 0f) || !k.isFinite()) return // no room to draw (a window squeezed to nothing): leave it blank
-        for (p in page.placements) {
-            val l = ((p.x - view.x) * k).toFloat(); val t = ((p.y - view.y) * k).toFloat()
-            val r = size.width - l - (p.w * k).toFloat(); val b = size.height - t - (p.h * k).toFloat()
-            inset(l, t, r, b) { drawPicture(p.pic, glyphs, Color.Transparent, config) }
-            if (captions != null) with(captions) { draw(p, k, (-view.x * k).toFloat(), (-view.y * k).toFloat()) }
+        val scale = min(size.width / view.width, size.height / view.height).toFloat()
+        if (!(scale > 0f) || !scale.isFinite()) return // no room to draw (a window squeezed to nothing): leave it blank
+        for (placement in page.placements) {
+            val left = ((placement.x - view.x) * scale).toFloat(); val top = ((placement.y - view.y) * scale).toFloat()
+            val right = size.width - left - (placement.width * scale).toFloat(); val bottom = size.height - top - (placement.height * scale).toFloat()
+            inset(left, top, right, bottom) { drawPicture(placement.picture, glyphs, Color.Transparent, config) }
+            if (captions != null) with(captions) { draw(placement, scale, (-view.x * scale).toFloat(), (-view.y * scale).toFloat()) }
         }
     }
 
@@ -256,45 +256,45 @@ object SitelenSitelen {
         val views = pages.map { it.viewport(frame) }
         val baseDpi = when { pages.size <= 2 -> 150; pages.size <= 6 -> 100; else -> 72 }
         // a short message cropped to fit is only a couple of inches wide: draw it at least 1080 px across
-        val dpi = maxOf(baseDpi, minOf(600, (1080 / views.maxOf { it.w }).toInt()))
-        val pw = ceil(views.maxOf { it.w } * dpi).toInt().coerceAtLeast(1)
-        val heights = views.map { ceil(it.h * dpi).toInt().coerceAtLeast(1) }
+        val dpi = maxOf(baseDpi, minOf(600, (1080 / views.maxOf { it.width }).toInt()))
+        val pixelWidth = ceil(views.maxOf { it.width } * dpi).toInt().coerceAtLeast(1)
+        val heights = views.map { ceil(it.height * dpi).toInt().coerceAtLeast(1) }
         val gap = dpi / 10
-        val totalH = heights.sum() + (pages.size - 1) * gap
-        val bitmap = ImageBitmap(pw, totalH)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, GraphicsCanvas(bitmap), Size(pw.toFloat(), totalH.toFloat())) {
+        val totalHeight = heights.sum() + (pages.size - 1) * gap
+        val bitmap = ImageBitmap(pixelWidth, totalHeight)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, GraphicsCanvas(bitmap), Size(pixelWidth.toFloat(), totalHeight.toFloat())) {
             drawRect(if (pages.size > 1) Color(0xFFDDDDDD) else Color.White)
             var top = 0f
             pages.forEachIndexed { i, page ->
-                val w = (views[i].w * dpi).toFloat(); val h = heights[i].toFloat()
-                inset(0f, top, (pw - w).coerceAtLeast(0f), totalH - top - h) { drawPage(page, glyphs, views[i], captions, config) }
-                top += h + gap
+                val pageWidth = (views[i].width * dpi).toFloat(); val pageHeight = heights[i].toFloat()
+                inset(0f, top, (pixelWidth - pageWidth).coerceAtLeast(0f), totalHeight - top - pageHeight) { drawPage(page, glyphs, views[i], captions, config) }
+                top += pageHeight + gap
             }
         }
         return bitmap
     }
 }
 
-/** Pages for [doc] with the reader's chosen variants (drawings rendered off the main thread) and [captions]. */
+/** Pages for [document] with the reader's chosen variants (drawings rendered off the main thread) and [captions]. */
 @Composable
 fun rememberSsPages(
-    doc: SsDocument?,
+    document: SsDocument?,
     choices: Map<Pair<Int, Int>, Int>,
     paper: PaperSize = PaperSize.LETTER,
     captions: SsCaptions? = null,
     columnScale: Float = 1f,
 ): List<SsPage> {
     val snapshot = choices.toMap()
-    val paras by produceState<List<List<SsSentencePic>>>(emptyList(), doc, snapshot) {
-        value = if (doc == null) emptyList() else withContext(Dispatchers.Default) { doc.paragraphs(snapshot) }
+    val paras by produceState(emptyList(), document, snapshot) {
+        value = if (document == null) emptyList() else withContext(Dispatchers.Default) { document.paragraphs(snapshot) }
     }
     return remember(paras, paper, captions, columnScale) { ssLayout(paras, paper, captions, columnScale) }
 }
 
 /** Flows sentence drawings onto pages in columns [columnScale] times the default width, leaving room for [captions]. */
 fun ssLayout(paras: List<List<SsSentencePic>>, paper: PaperSize, captions: SsCaptions?, columnScale: Float = 1f): List<SsPage> =
-    SsPageLayout.layoutSentences(paras, paper, columnScale.toDouble()) { sp, colW ->
-        if (captions?.enabled == true) captions.height(sp, colW) else 0.0
+    SsPageLayout.layoutSentences(paras, paper, columnScale.toDouble()) { sentencePicture, columnWidth ->
+        if (captions?.enabled == true) captions.height(sentencePicture, columnWidth) else 0.0
     }
 
 /**
@@ -307,7 +307,7 @@ fun ssLayout(paras: List<List<SsSentencePic>>, paper: PaperSize, captions: SsCap
 fun SitelenSitelenView(
     tokiPona: String,
     glyphs: SsGlyphs?,
-    doc: SsDocument?,
+    document: SsDocument?,
     choices: MutableMap<Pair<Int, Int>, Int>,
     frame: SsFrame,
     onFrameChange: (SsFrame) -> Unit,
@@ -325,19 +325,19 @@ fun SitelenSitelenView(
 ) {
     val drawConfig = remember(strokeScale) { RenderConfig.DEFAULT.withStrokeScale(strokeScale.toDouble()) }
     CompositionLocalProvider(LocalDrawConfig provides drawConfig) {
-        val pages = rememberSsPages(doc, choices, paper, captions, columnScale)
+        val pages = rememberSsPages(document, choices, paper, captions, columnScale)
         // The page shown when pages are shown one at a time (fitToSpace), and the viewer's starting page when open.
         var shown by remember(pages.size) { mutableIntStateOf(0) }
-        var viewing by remember(doc) { mutableStateOf<Int?>(null) }
+        var viewing by remember(document) { mutableStateOf<Int?>(null) }
         val viewingStart = viewing
         // The sentence whose layouts are being chosen from, or null when the picker is closed.
-        var picking by remember(doc) { mutableStateOf<Pair<Int, Int>?>(null) }
+        var picking by remember(document) { mutableStateOf<Pair<Int, Int>?>(null) }
         val pickingKey = picking
-        if (doc != null && glyphs != null && pickingKey != null) {
+        if (document != null && glyphs != null && pickingKey != null) {
             LayoutPicker(
-                doc, glyphs, pickingKey,
+                document, glyphs, pickingKey,
                 selected = choices[pickingKey] ?: 0,
-                onPick = { v -> if (v == 0) choices.remove(pickingKey) else choices[pickingKey] = v; picking = null },
+                onPick = { variant -> if (variant == 0) choices.remove(pickingKey) else choices[pickingKey] = variant; picking = null },
                 onDismiss = { picking = null },
             )
         }
@@ -347,7 +347,7 @@ fun SitelenSitelenView(
         Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
                 glyphs == null -> Text("Loading sitelen sitelen glyphs…", style = MaterialTheme.typography.bodySmall)
-                doc == null || pages.isEmpty() -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
+                document == null || pages.isEmpty() -> Text(tokiPona, style = MaterialTheme.typography.titleLarge)
                 else -> {
                     if (showOptions) {
                         PageOptions(
@@ -356,7 +356,7 @@ fun SitelenSitelenView(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (pages.any { p -> p.placements.any { it.variantCount > 1 } }) {
+                        if (pages.any { page -> page.placements.any { it.variantCount > 1 } }) {
                             Icon(
                                 Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -379,7 +379,7 @@ fun SitelenSitelenView(
                         val page = pages[index]
                         val view = page.viewport(frame)
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            val ratio = (view.w / view.h).toFloat()
+                            val ratio = (view.width / view.height).toFloat()
                             val fitsByHeight = constraints.hasBoundedHeight && maxWidth / maxHeight > ratio
                             val size = if (fitsByHeight) Modifier.size(maxHeight * ratio, maxHeight)
                             else Modifier.fillMaxWidth().aspectRatio(ratio)
@@ -402,7 +402,7 @@ fun SitelenSitelenView(
                     } else {
                         pages.forEachIndexed { i, page ->
                             val view = page.viewport(frame)
-                            PageCanvas(page, i, view, glyphs, captions, pickAt, Modifier.fillMaxWidth().aspectRatio((view.w / view.h).toFloat()))
+                            PageCanvas(page, i, view, glyphs, captions, pickAt, Modifier.fillMaxWidth().aspectRatio((view.width / view.height).toFloat()))
                             if (pages.size > 1) {
                                 Text(
                                     "Page ${i + 1} of ${pages.size}", Modifier.fillMaxWidth(),
@@ -414,7 +414,7 @@ fun SitelenSitelenView(
                     }
                 }
             }
-            val clouded = doc?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
+            val clouded = document?.warnings.orEmpty().filterIsInstance<ParseNote.SpelledOut>().map { it.word }.distinct()
             if (clouded.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.Cloud, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -489,18 +489,18 @@ private class Segment(val label: String, val tag: String, val selected: Boolean,
 @Composable
 private fun Segmented(segments: List<Segment>) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        segments.forEachIndexed { i, seg ->
+        segments.forEachIndexed { i, segment ->
             SegmentedButton(
-                selected = seg.selected,
-                onClick = seg.onClick,
+                selected = segment.selected,
+                onClick = segment.onClick,
                 shape = SegmentedButtonDefaults.itemShape(i, segments.size),
-                modifier = Modifier.testTag(seg.tag),
+                modifier = Modifier.testTag(segment.tag),
                 // Static icons (a check when selected, else the segment's own icon): settings switch instantly.
                 icon = {
-                    val icon = if (seg.selected) Icons.Default.Check else seg.icon
+                    val icon = if (segment.selected) Icons.Default.Check else segment.icon
                     if (icon != null) Icon(icon, null, Modifier.size(SegmentedButtonDefaults.IconSize))
                 },
-                label = { Text(seg.label, maxLines = 1) },
+                label = { Text(segment.label, maxLines = 1) },
             )
         }
     }
@@ -533,14 +533,14 @@ private fun OptionLabel(text: String) {
 @Suppress("AssignedValueIsNeverRead")
 @Composable
 private fun LayoutPicker(
-    doc: SsDocument,
+    document: SsDocument,
     glyphs: SsGlyphs,
     key: Pair<Int, Int>,
     selected: Int,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val count = doc.variantCount(key)
+    val count = document.variantCount(key)
     // The layout shown in the large preview, or null when it's closed.
     var previewing by remember(key) { mutableStateOf<Int?>(null) }
     // The layout whose preview was just closed: hovering it again won't reopen the preview until the mouse leaves.
@@ -554,7 +554,7 @@ private fun LayoutPicker(
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Choose a layout", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    doc.text(key) + " · $count layouts",
+                    document.text(key) + " · $count layouts",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
@@ -567,13 +567,13 @@ private fun LayoutPicker(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(count) { v ->
+                    items(count) { variant ->
                         LayoutThumbnail(
-                            doc, glyphs, key, v, v == selected,
-                            hoverPreviewAllowed = suppressed != v,
-                            onHoverEnd = { if (suppressed == v) suppressed = null },
-                            onClick = { onPick(v) },
-                            onPreview = { previewing = v },
+                            document, glyphs, key, variant, variant == selected,
+                            hoverPreviewAllowed = suppressed != variant,
+                            onHoverEnd = { if (suppressed == variant) suppressed = null },
+                            onClick = { onPick(variant) },
+                            onPreview = { previewing = variant },
                         )
                     }
                 }
@@ -583,11 +583,11 @@ private fun LayoutPicker(
             }
         }
     }
-    previewing?.let { v ->
+    previewing?.let { variant ->
         LayoutPreview(
-            doc, glyphs, key, v, v == selected,
-            onConfirm = { previewing = null; onPick(v) },
-            onCancel = { previewing = null; suppressed = v },
+            document, glyphs, key, variant, variant == selected,
+            onConfirm = { previewing = null; onPick(variant) },
+            onCancel = { previewing = null; suppressed = variant },
         )
     }
 }
@@ -598,7 +598,7 @@ private fun LayoutPicker(
  */
 @Composable
 private fun LayoutThumbnail(
-    doc: SsDocument,
+    document: SsDocument,
     glyphs: SsGlyphs,
     key: Pair<Int, Int>,
     variant: Int,
@@ -608,8 +608,8 @@ private fun LayoutThumbnail(
     onClick: () -> Unit,
     onPreview: () -> Unit,
 ) {
-    val pic by produceState<SsPicture?>(null, doc, key, variant) {
-        value = withContext(Dispatchers.Default) { doc.variant(key, variant) }
+    val picture by produceState<SsPicture?>(null, document, key, variant) {
+        value = withContext(Dispatchers.Default) { document.variant(key, variant) }
     }
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
@@ -634,9 +634,9 @@ private fun LayoutThumbnail(
                 .padding(10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            val p = pic
-            if (p == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-            else FittedPicture(p, glyphs, Modifier.fillMaxSize())
+            val loadedPicture = picture
+            if (loadedPicture == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            else FittedPicture(loadedPicture, glyphs, Modifier.fillMaxSize())
             if (selected) {
                 Icon(
                     Icons.Default.CheckCircle, contentDescription = "Selected",
@@ -659,7 +659,7 @@ private fun LayoutThumbnail(
  */
 @Composable
 private fun LayoutPreview(
-    doc: SsDocument,
+    document: SsDocument,
     glyphs: SsGlyphs,
     key: Pair<Int, Int>,
     variant: Int,
@@ -667,8 +667,8 @@ private fun LayoutPreview(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val pic by produceState<SsPicture?>(null, doc, key, variant) {
-        value = withContext(Dispatchers.Default) { doc.variant(key, variant) }
+    val picture by produceState<SsPicture?>(null, document, key, variant) {
+        value = withContext(Dispatchers.Default) { document.variant(key, variant) }
     }
     Dialog(onDismissRequest = onCancel) {
         Surface(
@@ -686,8 +686,8 @@ private fun LayoutPreview(
                         .clip(MaterialTheme.shapes.large).background(Color.White).padding(16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val p = pic
-                    if (p == null) CircularProgressIndicator() else FittedPicture(p, glyphs, Modifier.fillMaxSize())
+                    val loadedPicture = picture
+                    if (loadedPicture == null) CircularProgressIndicator() else FittedPicture(loadedPicture, glyphs, Modifier.fillMaxSize())
                 }
                 Row(
                     Modifier.fillMaxWidth(),
@@ -710,20 +710,20 @@ private fun LayoutPreview(
 }
 
 /**
- * Draws [pic] scaled to fit entirely inside the box (centered both ways), with a small margin because ink can
+ * Draws [picture] scaled to fit entirely inside the box (centered both ways), with a small margin because ink can
  * reach slightly past the drawing's own bounds; anything beyond the box is clipped.
  */
 @Composable
-private fun FittedPicture(pic: SsPicture, glyphs: SsGlyphs, modifier: Modifier = Modifier) {
+private fun FittedPicture(picture: SsPicture, glyphs: SsGlyphs, modifier: Modifier = Modifier) {
     val config = LocalDrawConfig.current
     Canvas(modifier.clipToBounds()) {
-        val mx = size.width * FIT_MARGIN; val my = size.height * FIT_MARGIN
-        val w = size.width - 2 * mx; val h = size.height - 2 * my
-        val k = min(w / pic.viewW, h / pic.viewH).toFloat()
-        val drawnW = (pic.viewW * k).toFloat(); val drawnH = (pic.viewH * k).toFloat()
-        val left = mx + (w - drawnW) / 2; val top = my + (h - drawnH) / 2
-        inset(left, top, size.width - left - drawnW, size.height - top - drawnH) {
-            with(SitelenSitelen) { drawPicture(pic, glyphs, config = config) }
+        val marginX = size.width * FIT_MARGIN; val marginY = size.height * FIT_MARGIN
+        val availableWidth = size.width - 2 * marginX; val availableHeight = size.height - 2 * marginY
+        val scale = min(availableWidth / picture.viewWidth, availableHeight / picture.viewHeight).toFloat()
+        val drawnWidth = (picture.viewWidth * scale).toFloat(); val drawnHeight = (picture.viewHeight * scale).toFloat()
+        val left = marginX + (availableWidth - drawnWidth) / 2; val top = marginY + (availableHeight - drawnHeight) / 2
+        inset(left, top, size.width - left - drawnWidth, size.height - top - drawnHeight) {
+            with(SitelenSitelen) { drawPicture(picture, glyphs, config = config) }
         }
     }
 }
@@ -760,11 +760,11 @@ private fun PageCanvas(
         modifier.testTag(tag)
             .background(Color.White, RoundedCornerShape(4.dp))
             .pointerInput(page, view) {
-                fun hit(o: Offset): PagePlacement? {
-                    val k = min(size.width / view.w, size.height / view.h)
-                    return page.sentenceAt(o.x / k + view.x, o.y / k + view.y)?.takeIf { it.key != null }
+                fun hit(offset: Offset): PagePlacement? {
+                    val scale = min(size.width / view.width, size.height / view.height)
+                    return page.sentenceAt(offset.x / scale + view.x, offset.y / scale + view.y)?.takeIf { it.key != null }
                 }
-                detectTapGestures(onTap = { o -> hit(o)?.takeIf { it.variantCount > 1 }?.let { onPick(it.key!!) } })
+                detectTapGestures(onTap = { offset -> hit(offset)?.takeIf { it.variantCount > 1 }?.let { onPick(it.key!!) } })
             },
     ) {
         with(SitelenSitelen) { drawPage(page, glyphs, view, captions, config) }
@@ -814,7 +814,7 @@ private fun PictureViewer(
                 val page = pages[i]
                 val view = page.viewport(frame)
                 BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 72.dp), contentAlignment = Alignment.Center) {
-                    val ratio = (view.w / view.h).toFloat()
+                    val ratio = (view.width / view.height).toFloat()
                     val size = if (maxWidth / maxHeight > ratio) Modifier.size(maxHeight * ratio, maxHeight)
                     else Modifier.size(maxWidth, maxWidth / ratio)
                     val zoom = if (i == pager.currentPage) {
@@ -920,8 +920,8 @@ private fun ColumnWidthSlider(paper: PaperSize, scale: Float, onChange: (Float) 
                     value = (choices.last - columns).toFloat(),
                     valueRange = 0f..positions.toFloat(),
                     steps = positions - 1,
-                    onValueChange = { v ->
-                        val picked = choices.last - v.roundToInt().coerceIn(0, positions)
+                    onValueChange = { newValue ->
+                        val picked = choices.last - newValue.roundToInt().coerceIn(0, positions)
                         if (picked != columns) onChange(SsPageLayout.scaleFor(paper, picked).toFloat())
                     },
                     modifier = Modifier.weight(1f).testTag(UiTags.COLUMN_WIDTH),

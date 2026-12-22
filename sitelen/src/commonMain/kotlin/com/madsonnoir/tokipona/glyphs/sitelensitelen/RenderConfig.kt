@@ -24,7 +24,7 @@ data class RenderConfig(
     /** Cloud outline weight relative to the glyph lines inside it. */
     val cloudStrokeFactor: Float = 1.2f,
     /**
-     * Size each free-standing glyph by its measured ink so it fills its cell and touches its neighbors,
+     * Size each freestanding glyph by its measured ink so it fills its cell and touches its neighbors,
      * instead of a fixed 1.2x allowance for the empty margins in its artwork. Glyphs inside a container
      * (li, e, lon, cartouche, cloud...) keep the original sizing, so they keep their padding.
      */
@@ -38,8 +38,8 @@ data class RenderConfig(
 ) {
     /** This look with lines [scale] times as thick (kept between [MIN_STROKE_SCALE] and [MAX_STROKE_SCALE]). */
     fun withStrokeScale(scale: Double): RenderConfig {
-        val k = scale.coerceIn(MIN_STROKE_SCALE, MAX_STROKE_SCALE)
-        return copy(strokeDivisor = strokeDivisor / k, minStrokePx = (minStrokePx * k).toFloat())
+        val factor = scale.coerceIn(MIN_STROKE_SCALE, MAX_STROKE_SCALE)
+        return copy(strokeDivisor = strokeDivisor / factor, minStrokePx = (minStrokePx * factor).toFloat())
     }
 
     companion object {

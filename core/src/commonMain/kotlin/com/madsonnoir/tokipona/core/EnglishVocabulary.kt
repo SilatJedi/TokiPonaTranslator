@@ -205,7 +205,7 @@ internal enum class K {
     COMMA,
     /** A word toki pona leaves out: the, a, just, please... */
     DROP,
-    /** A word the dictionary doesn't know; kept in [brackets]. */
+    /** A word the dictionary doesn't know; kept in brackets. */
     UNKNOWN,
     /** "like" as a verb, which toki pona says with "pona tawa". */
     LIKE,

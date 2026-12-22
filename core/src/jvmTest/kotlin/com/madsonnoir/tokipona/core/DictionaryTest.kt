@@ -11,16 +11,16 @@ class DictionaryTest {
     init { TestDictionary.install() }
 
     /** The dictionary folder. */
-    private val dir = AppFiles.file("dictionary")
+    private val directory = AppFiles.file("dictionary")
 
     @Test
     fun everyListedFileExistsAndNoOtherFilesAreIgnored() {
-        assertEquals(Dictionary.FILES.sorted(), dir.list()!!.filter { it.endsWith(".txt") }.sorted())
+        assertEquals(Dictionary.FILES.sorted(), directory.list()!!.filter { it.endsWith(".txt") }.sorted())
     }
 
     @Test
     fun everyTokiPonaWordHasFiveFields() {
-        val bad = Dictionary.lines("toki-pona-words.txt").filter { it.count { c -> c == '|' } != 4 }
+        val bad = Dictionary.lines("toki-pona-words.txt").filter { it.count { character -> character == '|' } != 4 }
         assertTrue(bad.isEmpty(), "Lines need word|noun|modifier|verb|intransitive: $bad")
     }
 
@@ -59,7 +59,7 @@ class DictionaryTest {
         assertEquals("I love you.", TokiPonaToEnglish().translate("mi olin e sina").output)
     }
 
-    /** Checks "key = value" [lines] in [where] are well formed and have no repeated keys. */
+    /** Checks "key = value" [lines] in [where] are well-formed and have no repeated keys. */
     private fun checkPairs(where: String, lines: List<String>) {
         assertTrue(lines.isNotEmpty(), "$where is empty")
         val notPairs = lines.filter { '=' !in it || it.startsWith("=") }

@@ -110,16 +110,16 @@ class TokiPonaToEnglish {
         val outSentences = mutableListOf<String>()
         val glossSentences = mutableListOf<String>()
 
-        SENTENCE_RE.findAll(text).forEach { m ->
-            val chunk = m.value
-            val punct = chunk.takeLastWhile { it in ".!?:;" }
-            val words = tokenize(chunk.dropLast(punct.length))
+        SENTENCE_RE.findAll(text).forEach { match ->
+            val chunk = match.value
+            val punctuation = chunk.takeLastWhile { it in ".!?:;" }
+            val words = tokenize(chunk.dropLast(punctuation.length))
             if (words.isEmpty()) return@forEach
             val names = words.filter { isName(it) }.toSet()
             words.filter { !isName(it) && !Lexicon.isWord(it) }.forEach { if (it !in unknown) unknown += it }
             var sentence = translateSentence(words, names)
-            if ('?' in punct && !sentence.endsWith("?")) sentence = sentence.trimEnd('.', '!') + "?"
-            if ('!' in punct && sentence.endsWith(".")) sentence = sentence.dropLast(1) + "!"
+            if ('?' in punctuation && !sentence.endsWith("?")) sentence = sentence.trimEnd('.', '!') + "?"
+            if ('!' in punctuation && sentence.endsWith(".")) sentence = sentence.dropLast(1) + "!"
             outSentences += sentence
             glossSentences += words.joinToString(" ") { glossOf(it) }
         }
@@ -133,25 +133,25 @@ class TokiPonaToEnglish {
      * the name is also a dictionary word ("waso Su", "soweli Ku"); a capitalized first word is a name only
      * if it isn't a dictionary word ("Mi olin e sina" is sentence case).
      */
-    private fun tokenize(s: String): List<String> =
-        s.split(WORD_SPLIT_RE)
-            .map { t -> t.filter { it.isLetter() || it == '-' } }
+    private fun tokenize(text: String): List<String> =
+        text.split(WORD_SPLIT_RE)
+            .map { token -> token.filter { it.isLetter() || it == '-' } }
             .filter { it.isNotEmpty() }
-            .mapIndexed { i, t ->
-                val name = t.first().isUpperCase() && (i > 0 || !Lexicon.isWord(t.lowercase()))
-                if (name) t else t.lowercase()
+            .mapIndexed { i, token ->
+                val name = token.first().isUpperCase() && (i > 0 || !Lexicon.isWord(token.lowercase()))
+                if (name) token else token.lowercase()
             }
 
     /** A proper name: [tokenize] keeps names capitalized and lowercases everything else. */
-    private fun isName(t: String) = t.first().isUpperCase()
+    private fun isName(word: String) = word.first().isUpperCase()
 
     /** One word's gloss, for the word-by-word line under a translation. */
-    private fun glossOf(w: String): String {
-        if (isName(w)) return w
-        if (w in Lexicon.PARTICLES && w != "a" && w != "en" && w != "anu") return "[$w]"
-        val e = Lexicon.get(w) ?: return "[$w?]"
-        if (w in adjectiveFirst || w == "ala") return e.mod.ifBlank { e.noun }
-        return e.noun.ifBlank { e.mod }.ifBlank { e.verb }.ifBlank { w }
+    private fun glossOf(word: String): String {
+        if (isName(word)) return word
+        if (word in Lexicon.PARTICLES && word != "a" && word != "en" && word != "anu") return "[$word]"
+        val entry = Lexicon.get(word) ?: return "[$word?]"
+        if (word in adjectiveFirst || word == "ala") return entry.modifier.ifBlank { entry.noun }
+        return entry.noun.ifBlank { entry.modifier }.ifBlank { entry.verb }.ifBlank { word }
     }
 
     // ---------------------------------------------------------------- sentences
@@ -172,20 +172,20 @@ class TokiPonaToEnglish {
 
         smellSentence(words)?.let { return it + if (exclaim) "!" else "." }
 
-        val laIdx = words.indexOf("la")
-        val result = if (laIdx > 0 && laIdx < words.size - 1) {
-            val ctx = words.subList(0, laIdx)
-            val main = words.subList(laIdx + 1, words.size)
-            val ctxKey = ctx.joinToString(" ")
-            val ctxEn = laIdioms[ctxKey] ?: when {
-                "li" in ctx || (ctx.first() in setOf("mi", "sina") && ctx.size > 1) ->
-                    "If " + lowerFirst(clause(ctx, names), names)
-                ctx.first() == "tenpo" -> "At the time of " + np(ctx, Role.OBJECT)
-                else -> "As for " + np(ctx, Role.OBJECT)
+        val laIndex = words.indexOf("la")
+        val result = if (laIndex > 0 && laIndex < words.size - 1) {
+            val context = words.subList(0, laIndex)
+            val main = words.subList(laIndex + 1, words.size)
+            val contextKey = context.joinToString(" ")
+            val contextEnglish = laIdioms[contextKey] ?: when {
+                "li" in context || (context.first() in setOf("mi", "sina") && context.size > 1) ->
+                    "If " + lowerFirst(clause(context, names), names)
+                context.first() == "tenpo" -> "At the time of " + np(context, Role.OBJECT)
+                else -> "As for " + np(context, Role.OBJECT)
             }
             // nested "la": recurse so "A la B la C" still works
-            val mainEn = translateSentence(main, names).trimEnd('.', '!', '?')
-            "$ctxEn, ${lowerFirst(mainEn, names)}"
+            val mainEnglish = translateSentence(main, names).trimEnd('.', '!', '?')
+            "$contextEnglish, ${lowerFirst(mainEnglish, names)}"
         } else {
             clause(words, names)
         }
@@ -210,24 +210,24 @@ class TokiPonaToEnglish {
         if (words.size < 4 || words[0] != "kon") return null
         val li = words.indexOf("li")
         if (li < 2) return null
-        val pred = words.drop(li + 1).filter { it != "a" }
+        val predicate = words.drop(li + 1).filter { it != "a" }
         val owner = words.subList(1, li)
-        if (pred.isEmpty() || pred.any { it !in smellWords && it != "mute" && it != "ala" }) return null
-        if (pred.first() !in smellWords || "e" in owner || "pi" in owner) return null
-        val subj = np(owner, Role.SUBJECT)
-        val plural = subj in setOf("I", "you", "we", "they", "you all") || subj.endsWith("s") && !subj.endsWith("ss")
-        val neg = "ala" in pred
-        val very = if ("mute" in pred) "really " else ""
-        val adj = smellWords.getValue(pred.first())
-        val verb = when { neg -> if (plural) "don't smell" else "doesn't smell"; plural -> "smell"; else -> "smells" }
-        return English.capitalize("$subj $verb $very$adj")
+        if (predicate.isEmpty() || predicate.any { it !in smellWords && it != "mute" && it != "ala" }) return null
+        if (predicate.first() !in smellWords || "e" in owner || "pi" in owner) return null
+        val subject = np(owner, Role.SUBJECT)
+        val plural = subject in setOf("I", "you", "we", "they", "you all") || subject.endsWith("s") && !subject.endsWith("ss")
+        val negated = "ala" in predicate
+        val very = if ("mute" in predicate) "really " else ""
+        val adjective = smellWords.getValue(predicate.first())
+        val verb = when { negated -> if (plural) "don't smell" else "doesn't smell"; plural -> "smell"; else -> "smells" }
+        return English.capitalize("$subject $verb $very$adjective")
     }
 
     /** Lower-cases the first letter, except for "I" and the sentence's [names]. */
-    private fun lowerFirst(s: String, names: Set<String>): String {
-        val first = s.substringBefore(' ').trimEnd(',', '.', '!', '?')
-        return if (first == "I" || s.startsWith("I'") || first in names) s
-        else s.replaceFirstChar { it.lowercaseChar() }
+    private fun lowerFirst(text: String, names: Set<String>): String {
+        val first = text.substringBefore(' ').trimEnd(',', '.', '!', '?')
+        return if (first == "I" || text.startsWith("I'") || first in names) text
+        else text.replaceFirstChar { it.lowercaseChar() }
     }
 
     /**
@@ -237,10 +237,10 @@ class TokiPonaToEnglish {
         if (words.isEmpty()) return ""
 
         // Vocative / imperative with "o"
-        val oIdx = words.indexOf("o")
-        if (oIdx > 0) {
-            val addressee = np(words.subList(0, oIdx), Role.SUBJECT)
-            val rest = words.subList(oIdx + 1, words.size)
+        val oIndex = words.indexOf("o")
+        if (oIndex > 0) {
+            val addressee = np(words.subList(0, oIndex), Role.SUBJECT)
+            val rest = words.subList(oIndex + 1, words.size)
             if (rest.isEmpty()) return "Hey $addressee!"
             // the speaker's own set phrase after the name ("jan Sala o, mi pakala" -> "Sala, I'm sorry");
             // others stay literal ("jan Ana o, sina pona" -> "Ana, you are good")
@@ -249,15 +249,15 @@ class TokiPonaToEnglish {
             val body = if (isStatement) clause(rest, names).trimEnd('.') else imperative(rest)
             return "$addressee, ${lowerFirst(body, names)}"
         }
-        if (oIdx == 0) return imperative(words.drop(1))
+        if (oIndex == 0) return imperative(words.drop(1))
 
-        val liIdx = words.indexOf("li")
+        val liIndex = words.indexOf("li")
         val subject: List<String>
         val predicates: List<List<String>>
         when {
-            liIdx > 0 -> {
-                subject = words.subList(0, liIdx)
-                predicates = splitOn(words.subList(liIdx + 1, words.size), "li")
+            liIndex > 0 -> {
+                subject = words.subList(0, liIndex)
+                predicates = splitOn(words.subList(liIndex + 1, words.size), "li")
             }
             words.first() in setOf("mi", "sina") && words.size > 1 -> {
                 subject = listOf(words.first())
@@ -267,45 +267,45 @@ class TokiPonaToEnglish {
         }
 
         // "X li pona tawa Y" is how toki pona says "Y likes X": "sina pona tawa mi" -> "I like you"
-        predicates.singleOrNull()?.let { p ->
-            val neg = p.getOrNull(1) == "ala"
-            val rest = if (neg) listOf(p[0]) + p.drop(2) else p
+        predicates.singleOrNull()?.let { predicateWords ->
+            val negated = predicateWords.getOrNull(1) == "ala"
+            val rest = if (negated) listOf(predicateWords[0]) + predicateWords.drop(2) else predicateWords
             if (rest.size >= 3 && rest[0] == "pona" && rest[1] == "tawa" && "e" !in rest && "la" !in rest) {
                 val liker = rest.drop(2)
                 val likerPerson = personOf(liker)
-                val like = if (neg) "${English.doAux(likerPerson)}n't like" else English.conjugate("like", likerPerson)
+                val like = if (negated) "${English.doAux(likerPerson)}n't like" else English.conjugate("like", likerPerson)
                 return English.capitalize("${np(liker, Role.SUBJECT)} $like ${np(subject, Role.OBJECT)}")
             }
         }
 
         val person = personOf(subject)
-        val subjEn = np(subject, Role.SUBJECT)
-        val vps = predicates.filter { it.isNotEmpty() }.map { predicate(it) }
-        if (vps.isEmpty()) return English.capitalize(subjEn)
+        val subjectEnglish = np(subject, Role.SUBJECT)
+        val verbPhrases = predicates.filter { it.isNotEmpty() }.map { predicate(it) }
+        if (verbPhrases.isEmpty()) return English.capitalize(subjectEnglish)
 
-        val first = vps.first()
+        val first = verbPhrases.first()
         if (first.copula && first.complement.startsWith("\u0000")) {
-            val q = first.complement.drop(1)
-            return "${English.capitalize(q)} ${English.copula(person)} ${if (subjEn == "I") "I" else subjEn.replaceFirstChar { c -> if (isName(subjEn.substringBefore(' '))) c else c.lowercaseChar() }}?"
+            val questionWord = first.complement.drop(1)
+            return "${English.capitalize(questionWord)} ${English.copula(person)} ${if (subjectEnglish == "I") "I" else subjectEnglish.replaceFirstChar { character -> if (isName(subjectEnglish.substringBefore(' '))) character else character.lowercaseChar() }}?"
         }
-        val firstText = if (first.yesNo) question(subjEn, first, person) else statement(subjEn, first, person)
-        val more = vps.drop(1).joinToString("") { " and " + vpText(it, person) }
+        val firstText = if (first.yesNo) question(subjectEnglish, first, person) else statement(subjectEnglish, first, person)
+        val more = verbPhrases.drop(1).joinToString("") { " and " + vpText(it, person) }
         return English.capitalize(firstText + more) + if (first.yesNo) "?" else ""
     }
 
     /** A command: "o moku" -> "Eat!", "o moku ala" -> "Don't eat!". */
     private fun imperative(words: List<String>): String {
         if (words.isEmpty()) return ""
-        val vp = predicate(words)
-        var body = if (vp.copula) "be ${vp.complement}" else "${vp.verb} ${vp.complement}"
+        val verbPhrase = predicate(words)
+        var body = if (verbPhrase.copula) "be ${verbPhrase.complement}" else "${verbPhrase.verb} ${verbPhrase.complement}"
         if (words.takeLast(2) == listOf("e", "sina")) body = body.replace(YOU_AT_END_RE, "yourself") // "o awen e sina"
-        return English.capitalize((if (vp.negated) "don't " else "") + body.trim()) + "!"
+        return English.capitalize((if (verbPhrase.negated) "don't " else "") + body.trim()) + "!"
     }
 
-    /** Splits [words] at every [sep], keeping empty parts. */
-    private fun splitOn(words: List<String>, sep: String): List<List<String>> {
+    /** Splits [words] at every [separator], keeping empty parts. */
+    private fun splitOn(words: List<String>, separator: String): List<List<String>> {
         val out = mutableListOf(mutableListOf<String>())
-        for (w in words) if (w == sep) out += mutableListOf<String>() else out.last() += w
+        for (word in words) if (word == separator) out += mutableListOf<String>() else out.last() += word
         return out
     }
 
@@ -321,27 +321,27 @@ class TokiPonaToEnglish {
     // ---------------------------------------------------------------- verb phrases
 
     /** A plain statement: subject then verb phrase. */
-    private fun statement(subj: String, vp: VP, person: Person) = "$subj ${vpText(vp, person)}"
+    private fun statement(subject: String, verbPhrase: VP, person: Person) = "$subject ${vpText(verbPhrase, person)}"
 
     /** The verb phrase conjugated for [person], with "not" or "do not" when negated. */
-    private fun vpText(vp: VP, person: Person): String {
-        val comp = if (vp.complement.isBlank()) "" else " ${vp.complement}"
+    private fun vpText(verbPhrase: VP, person: Person): String {
+        val comp = if (verbPhrase.complement.isBlank()) "" else " ${verbPhrase.complement}"
         return when {
-            vp.copula -> English.copula(person) + (if (vp.negated) " not" else "") + comp
-            vp.verb.startsWith("can ") -> (if (vp.negated) "cannot" else "can") + vp.verb.removePrefix("can") + comp
-            vp.negated -> "${English.doAux(person)} not ${vp.verb}$comp"
-            else -> English.conjugate(vp.verb, person) + comp
+            verbPhrase.copula -> English.copula(person) + (if (verbPhrase.negated) " not" else "") + comp
+            verbPhrase.verb.startsWith("can ") -> (if (verbPhrase.negated) "cannot" else "can") + verbPhrase.verb.removePrefix("can") + comp
+            verbPhrase.negated -> "${English.doAux(person)} not ${verbPhrase.verb}$comp"
+            else -> English.conjugate(verbPhrase.verb, person) + comp
         }
     }
 
     /** A yes/no question: "do/does", "can" or "is/are" moved in front of the subject. */
-    private fun question(subj: String, vp: VP, person: Person): String {
-        val comp = if (vp.complement.isBlank()) "" else " ${vp.complement}"
-        val s = if (subj == "I" || subj.first().isUpperCase() && isName(subj.substringBefore(' '))) subj else subj.replaceFirstChar { it.lowercaseChar() }
+    private fun question(subject: String, verbPhrase: VP, person: Person): String {
+        val comp = if (verbPhrase.complement.isBlank()) "" else " ${verbPhrase.complement}"
+        val subjectText = if (subject == "I" || subject.first().isUpperCase() && isName(subject.substringBefore(' '))) subject else subject.replaceFirstChar { it.lowercaseChar() }
         return when {
-            vp.copula -> "${English.copula(person)} $s$comp"
-            vp.verb.startsWith("can ") -> "can $s${vp.verb.removePrefix("can")}$comp"
-            else -> "${English.doAux(person)} $s ${vp.verb}$comp"
+            verbPhrase.copula -> "${English.copula(person)} $subjectText$comp"
+            verbPhrase.verb.startsWith("can ") -> "can $subjectText${verbPhrase.verb.removePrefix("can")}$comp"
+            else -> "${English.doAux(person)} $subjectText ${verbPhrase.verb}$comp"
         }
     }
 
@@ -349,102 +349,103 @@ class TokiPonaToEnglish {
      * Translates the words after "li" (or after mi/sina): preverbs, verb and objects, prepositions, or a description with "is".
      */
     private fun predicate(input: List<String>): VP {
-        val t = input.toMutableList()
+        val words = input.toMutableList()
         var yesNo = false
         var negated = false
 
-        if (t.size >= 3 && t[1] == "ala" && t[2] == t[0]) { yesNo = true; t.removeAt(2); t.removeAt(1) }
-        if (t.size >= 2 && t[1] == "ala") { negated = true; t.removeAt(1) }
+        if (words.size >= 3 && words[1] == "ala" && words[2] == words[0]) { yesNo = true; words.removeAt(2); words.removeAt(1) }
+        if (words.size >= 2 && words[1] == "ala") { negated = true; words.removeAt(1) }
         // "ala" closing the predicate negates all of it: "ona li pilin pona ala" -> "they don't feel good"
-        if (!negated && t.size >= 3 && t.last() == "ala" && "e" !in t && t.none { it in Lexicon.PREPOSITIONS }) {
-            negated = true; t.removeAt(t.size - 1)
+        if (!negated && words.size >= 3 && words.last() == "ala" && "e" !in words && words.none { it in Lexicon.PREPOSITIONS }) {
+            negated = true; words.removeAt(words.size - 1)
         }
 
         // "kama" + a noun phrase = become: "ona li kama soweli Kisa" -> "they become Kisa",
         // also after a preverb: "ona li ken kama kulupu suli" -> "they can become a big group"
-        val k = if (t.getOrNull(0) in Lexicon.PREVERBS && t.getOrNull(1) == "kama") 1 else 0
-        if (t.size >= k + 2 && t[k] == "kama" && "e" !in t && t.drop(k + 1).none { it in Lexicon.PREPOSITIONS } &&
-            (t.drop(k + 1).any { isName(it) } || t[k + 1] in BECOME_NOUNS)
+        val preverbSkip = if (words.getOrNull(0) in Lexicon.PREVERBS && words.getOrNull(1) == "kama") 1 else 0
+        if (words.size >= preverbSkip + 2 && words[preverbSkip] == "kama" && "e" !in words && words.drop(preverbSkip + 1).none { it in Lexicon.PREPOSITIONS } &&
+            (words.drop(preverbSkip + 1).any { isName(it) } || words[preverbSkip + 1] in BECOME_NOUNS)
         ) {
-            val rest = t.drop(k + 1)
+            val rest = words.drop(preverbSkip + 1)
             val phrase = np(rest, Role.OBJECT)
             // a named thing is definite: "becomes the reptile Jesa"; a bare name needs nothing: "becomes Kisa"
-            val obj = when {
+            val objectText = when {
                 rest.none { isName(it) } -> English.article(phrase)
                 isName(phrase.substringBefore(' ')) -> phrase
                 else -> "the $phrase"
             }
-            val verb = if (k == 1) "${Lexicon.PREVERBS[t[0]]} become" else "become"
-            return VP(false, verb, obj, negated, yesNo)
+            val verb = if (preverbSkip == 1) "${Lexicon.PREVERBS[words[0]]} become" else "become"
+            return VP(false, verb, objectText, negated, yesNo)
         }
 
         // "tawa" + only manner words is moving, not a place: "li tawa wawa" -> "moves fast", "tawa taso" -> "just goes"
-        if (t.size >= 2 && t[0] == "tawa" && t.drop(1).all { it in MANNER_WORDS }) {
-            val how = t.drop(1).joinToString(" ") { if (it == "wawa") "fast" else adverbs[it] ?: "" }.trim()
+        if (words.size >= 2 && words[0] == "tawa" && words.drop(1).all { it in MANNER_WORDS }) {
+            val how = words.drop(1).joinToString(" ") { if (it == "wawa") "fast" else adverbs[it] ?: "" }.trim()
             return VP(false, "move", how, negated, yesNo)
         }
 
         // preverb + preposition: "mi wile tawa ma Kanata" -> "I want to go to Kanata", "sina ken sama mi" -> "you can be like me"
         // ("alasa lon" is hunting somewhere, so only these preverbs)
-        if (t.size >= 3 && (t[0] == "wile" || t[0] == "ken" || (t[0] == "awen" && t[1] == "lon")) &&
-            t[1] in Lexicon.PREPOSITIONS && "e" !in t
+        if (words.size >= 3 && (words[0] == "wile" || words[0] == "ken" || (words[0] == "awen" && words[1] == "lon")) &&
+            words[1] in Lexicon.PREPOSITIONS && "e" !in words
         ) {
-            val pv = Lexicon.PREVERBS.getValue(t[0])
+            val preverb = Lexicon.PREVERBS.getValue(words[0])
             // "lon poka sina": the second preposition belongs to the first ("next to you")
-            val (target, more) = if (t[1] != "tawa" && t[2] in Lexicon.PREPOSITIONS) t.drop(2) to "" else targetAndPreps(t.drop(2))
-            if (t[1] == "tawa" && target.isEmpty()) return VP(false, "$pv go", more, negated, yesNo) // "ken tawa lon kon": move in the air
-            val obj = np(target, Role.OBJECT)
+            val (target, more) = if (words[1] != "tawa" && words[2] in Lexicon.PREPOSITIONS) words.drop(2) to "" else targetAndPreps(words.drop(2))
+            if (words[1] == "tawa" && target.isEmpty()) return VP(false, "$preverb go", more, negated, yesNo) // "ken tawa lon kon": move in the air
+            val objectText = np(target, Role.OBJECT)
             val tail = if (more.isEmpty()) "" else " $more"
             return when {
-                t[0] == "awen" -> VP(false, "stay", prepPhrase("lon", target) + tail, negated, yesNo)
-                t[1] == "tawa" -> VP(false, "$pv go", (if (obj == "house") "home" else "to ${theIfBare(obj)}") + tail, negated, yesNo)
-                t[1] == "kepeken" -> VP(false, "$pv use", obj + tail, negated, yesNo)
-                else -> VP(false, "$pv be", prepPhrase(t[1], target) + tail, negated, yesNo)
+                words[0] == "awen" -> VP(false, "stay", prepPhrase("lon", target) + tail, negated, yesNo)
+                words[1] == "tawa" -> VP(false, "$preverb go", (if (objectText == "house") "home" else "to ${theIfBare(objectText)}") + tail, negated, yesNo)
+                words[1] == "kepeken" -> VP(false, "$preverb use", objectText + tail, negated, yesNo)
+                else -> VP(false, "$preverb be", prepPhrase(words[1], target) + tail, negated, yesNo)
             }
         }
 
         // "awen" + a description is staying that way: "sina awen pona" -> "you stay good"
-        if (t.size >= 2 && t[0] == "awen" && t[1] in adjectiveFirst && "e" !in t && t.none { it in Lexicon.PREPOSITIONS }) {
-            return VP(false, "stay", adjectivePhrase(t.drop(1)), negated, yesNo)
+        if (words.size >= 2 && words[0] == "awen" && words[1] in adjectiveFirst && "e" !in words && words.none { it in Lexicon.PREPOSITIONS }) {
+            return VP(false, "stay", adjectivePhrase(words.drop(1)), negated, yesNo)
         }
         // starting or stopping to move: "ona li open tawa" -> "they start to move"
-        if (t.size >= 2 && (t[0] == "open" || t[0] == "pini") && t[1] == "tawa" && t.drop(2).all { it in MANNER_WORDS }) {
-            val how = t.drop(2).joinToString(" ") { if (it == "wawa") "fast" else adverbs[it] ?: "" }.trim()
-            return VP(false, if (t[0] == "open") "start to move" else "stop moving", how, negated, yesNo)
+        if (words.size >= 2 && (words[0] == "open" || words[0] == "pini") && words[1] == "tawa" && words.drop(2).all { it in MANNER_WORDS }) {
+            val how = words.drop(2).joinToString(" ") { if (it == "wawa") "fast" else adverbs[it] ?: "" }.trim()
+            return VP(false, if (words[0] == "open") "start to move" else "stop moving", how, negated, yesNo)
         }
 
         // preverb + verb ("wile moku" -> "want to eat")
         var preverb: String? = null
-        if (t.size >= 2 && t[0] in Lexicon.PREVERBS && t[1] !in Lexicon.PARTICLES &&
-            t[1] !in Lexicon.PREPOSITIONS && !isCompound(t[0], t[1])
+        if (words.size >= 2 && words[0] in Lexicon.PREVERBS && words[1] !in Lexicon.PARTICLES &&
+            words[1] !in Lexicon.PREPOSITIONS && !isCompound(words[0], words[1])
         ) {
-            val next = Lexicon.get(t[1])
+            val next = Lexicon.get(words[1])
             if (next != null && (next.verb.isNotBlank() || next.intrans.isNotBlank())) {
-                preverb = Lexicon.PREVERBS[t[0]]
-                t.removeAt(0)
-                if (t.size >= 3 && t[1] == "ala" && t[2] == t[0]) { yesNo = true; t.removeAt(2); t.removeAt(1) }
-                if (t.size >= 2 && t[1] == "ala") { negated = true; t.removeAt(1) }
+                preverb = Lexicon.PREVERBS[words[0]]
+                words.removeAt(0)
+                if (words.size >= 3 && words[1] == "ala" && words[2] == words[0]) { yesNo = true; words.removeAt(2); words.removeAt(1) }
+                if (words.size >= 2 && words[1] == "ala") { negated = true; words.removeAt(1) }
             }
         }
 
         // split into head / objects / prepositional phrases
         val head = mutableListOf<String>()
         val objects = mutableListOf<MutableList<String>>()
-        val preps = mutableListOf<Pair<String, MutableList<String>>>()
+        val prepositionPhrases = mutableListOf<Pair<String, MutableList<String>>>()
         var current: MutableList<String> = head
-        for (i in t.indices) {
-            val w = t[i]
-            val prev = t.getOrNull(i - 1)
-            when {
-                w == "e" -> { current = mutableListOf(); objects += current }
-                w in Lexicon.PREPOSITIONS && current.isNotEmpty() && i + 1 < t.size &&
-                    !(prev != null && isCompound(prev, w)) && t[i + 1] != "e" -> {
-                    current = mutableListOf(); preps += w to current
+        for (i in words.indices) {
+            val word = words[i]
+            val previousWord = words.getOrNull(i - 1)
+            when (word) {
+                "e" -> { current = mutableListOf(); objects += current }
+                in Lexicon.PREPOSITIONS if current.isNotEmpty() && i + 1 < words.size &&
+                        !(previousWord != null && isCompound(previousWord, word)) && words[i + 1] != "e" -> {
+                    current = mutableListOf(); prepositionPhrases += word to current
                 }
-                else -> current += w
+
+                else -> current += word
             }
         }
-        val prepText = preps.joinToString("") { (p, np) -> " " + prepPhrase(p, np) }
+        val prepositionText = prepositionPhrases.joinToString("") { (preposition, nounPhrase) -> " " + prepPhrase(preposition, nounPhrase) }
 
         // The head itself is a preposition: "ona li lon tomo", "mi tawa ma"
         if (head.size > 1 && head[0] in Lexicon.PREPOSITIONS && objects.isEmpty() && preverb == null &&
@@ -452,55 +453,55 @@ class TokiPonaToEnglish {
         ) {
             val rest = np(head.drop(1), Role.OBJECT)
             return when (head[0]) {
-                "tawa" -> VP(false, "go", (if (rest == "house") "home" else "to ${theIfBare(rest)}") + prepText, negated, yesNo)
-                "kepeken" -> VP(false, "use", "$rest$prepText", negated, yesNo)
-                else -> VP(true, "", prepPhrase(head[0], head.drop(1)) + prepText, negated, yesNo)
+                "tawa" -> VP(false, "go", (if (rest == "house") "home" else "to ${theIfBare(rest)}") + prepositionText, negated, yesNo)
+                "kepeken" -> VP(false, "use", "$rest$prepositionText", negated, yesNo)
+                else -> VP(true, "", prepPhrase(head[0], head.drop(1)) + prepositionText, negated, yesNo)
             }
         }
 
-        val h = head.firstOrNull() ?: return VP(true, "", prepText.trim(), negated, yesNo)
-        val entry = Lexicon.get(h)
-        val mods = head.drop(1)
+        val headWord = head.firstOrNull() ?: return VP(true, "", prepositionText.trim(), negated, yesNo)
+        val entry = Lexicon.get(headWord)
+        val modifiers = head.drop(1)
         // "pilin ike" is listed as a noun ("sadness"), but as a predicate it's a feeling: "mi pilin ike tawa sina"
-        val headIsCompound = mods.isNotEmpty() && isCompound(h, mods[0]) && h != "pilin"
+        val headIsCompound = modifiers.isNotEmpty() && isCompound(headWord, modifiers[0]) && headWord != "pilin"
 
         fun withPreverb(verb: String) = if (preverb != null) "$preverb $verb" else verb
 
         if (objects.isNotEmpty()) {
             val verb = entry?.verb?.ifBlank { null }
                 ?: entry?.intrans?.ifBlank { null }
-                ?: "treat as ${entry?.noun ?: "[$h]"}"
-            val objText = objects.filter { it.isNotEmpty() }.joinToString(" and ") { np(it, Role.OBJECT) }
-            val adv = mods.joinToString("") { " " + (adverbs[it] ?: Lexicon.get(it)?.mod ?: "[$it]") }
-            return VP(false, withPreverb(verb), (objText + adv + prepText).trim(), negated, yesNo)
+                ?: "treat as ${entry?.noun ?: "[$headWord]"}"
+            val objectsText = objects.filter { it.isNotEmpty() }.joinToString(" and ") { np(it, Role.OBJECT) }
+            val adverbText = modifiers.joinToString("") { " " + (adverbs[it] ?: Lexicon.get(it)?.modifier ?: "[$it]") }
+            return VP(false, withPreverb(verb), (objectsText + adverbText + prepositionText).trim(), negated, yesNo)
         }
 
         if (entry != null && entry.intrans.isNotBlank() && !headIsCompound &&
-            (h !in adjectiveFirst || preverb != null)
+            (headWord !in adjectiveFirst || preverb != null)
         ) {
-            val adv = if (h in setOf("pilin", "lukin", "kute")) {
-                mods.joinToString("") { " " + (Lexicon.get(it)?.mod ?: "[$it]") } // "feel good", "look nice"
+            val adverbText = if (headWord in setOf("pilin", "lukin", "kute")) {
+                modifiers.joinToString("") { " " + (Lexicon.get(it)?.modifier ?: "[$it]") } // "feel good", "look nice"
             } else {
-                mods.joinToString("") { " " + (adverbs[it] ?: Lexicon.get(it)?.mod ?: "[$it]") }
+                modifiers.joinToString("") { " " + (adverbs[it] ?: Lexicon.get(it)?.modifier ?: "[$it]") }
             }
-            val towards = if (h == "pilin") prepText.replaceFirst(" to ", " toward ") else prepText // feel bad toward you
-            return VP(false, withPreverb(entry.intrans), (adv + towards).trim(), negated, yesNo)
+            val towards = if (headWord == "pilin") prepositionText.replaceFirst(" to ", " toward ") else prepositionText // feel bad toward you
+            return VP(false, withPreverb(entry.intrans), (adverbText + towards).trim(), negated, yesNo)
         }
 
         // "ni li seme?" -> "What is this?"
         if (head == listOf("seme") || head == listOf("jan", "seme")) {
-            val q = if (head.size == 2) "who" else "what"
-            return VP(true, "", "\u0000$q", negated, yesNo) // marker handled in clause()
+            val questionWord = if (head.size == 2) "who" else "what"
+            return VP(true, "", "\u0000$questionWord", negated, yesNo) // marker handled in clause()
         }
 
         // copula
-        val complement = when {
-            h in adjectiveFirst && headIsCompound -> np(head, Role.OBJECT)
-            h in adjectiveFirst -> adjectivePhrase(head)
+        val complement = when (headWord) {
+            in adjectiveFirst if headIsCompound -> np(head, Role.OBJECT)
+            in adjectiveFirst -> adjectivePhrase(head)
             else -> English.article(np(head, Role.OBJECT))
         }
-        return if (preverb != null) VP(false, "$preverb be", (complement + prepText).trim(), negated, yesNo)
-        else VP(true, "", (complement + prepText).trim(), negated, yesNo)
+        return if (preverb != null) VP(false, "$preverb be", (complement + prepositionText).trim(), negated, yesNo)
+        else VP(true, "", (complement + prepositionText).trim(), negated, yesNo)
     }
 
     /**
@@ -514,55 +515,55 @@ class TokiPonaToEnglish {
         }
         if (cuts.isEmpty()) return words to ""
         val target = words.take(cuts.first())
-        val preps = cuts.mapIndexed { n, i -> prepPhrase(words[i], words.subList(i + 1, cuts.getOrElse(n + 1) { words.size })) }
-        return target to preps.joinToString(" ")
+        val prepositionPhrases = cuts.mapIndexed { position, i -> prepPhrase(words[i], words.subList(i + 1, cuts.getOrElse(position + 1) { words.size })) }
+        return target to prepositionPhrases.joinToString(" ")
     }
 
     /**
      * An English prepositional phrase: "lon tomo" -> "in the house" ("at home" for one's own house; "lon poka" -> "next to").
      */
-    private fun prepPhrase(prep: String, words: List<String>): String {
+    private fun prepPhrase(preposition: String, words: List<String>): String {
         // "lon poka sina" -> "next to you", not "in your side"
-        if (prep == "lon" && words.size > 1 && words[0] == "poka") {
+        if (preposition == "lon" && words.size > 1 && words[0] == "poka") {
             val of = words.drop(if (words[1] == "pi" && words.size > 2) 2 else 1) // "lon poka pi kulupu ante"
             return "next to ${theIfBare(np(of, Role.OBJECT))}"
         }
-        val obj = np(words, Role.OBJECT)
-        return when (prep) {
-            "lon" -> if (obj == "house" || obj == "my house") "at home" else "in ${theIfBare(obj)}"
-            "tawa" -> "to ${theIfBare(obj)}"
-            "tan" -> "from ${theIfBare(obj)}"
-            "kepeken" -> "with ${theIfBare(obj)}"
-            "sama" -> "like ${theIfBare(obj)}"
-            "poka" -> "with ${theIfBare(obj)}"
-            else -> "$prep $obj"
+        val objectText = np(words, Role.OBJECT)
+        return when (preposition) {
+            "lon" -> if (objectText == "house" || objectText == "my house") "at home" else "in ${theIfBare(objectText)}"
+            "tawa" -> "to ${theIfBare(objectText)}"
+            "tan" -> "from ${theIfBare(objectText)}"
+            "kepeken" -> "with ${theIfBare(objectText)}"
+            "sama" -> "like ${theIfBare(objectText)}"
+            "poka" -> "with ${theIfBare(objectText)}"
+            else -> "$preposition $objectText"
         }
     }
 
-    /** Adds "the" before [np] unless it is a pronoun, a name, possessive or otherwise already definite. */
-    private fun theIfBare(np: String): String {
+    /** Adds "the" before [nounPhrase] unless it is a pronoun, a name, possessive or otherwise already definite. */
+    private fun theIfBare(nounPhrase: String): String {
         val pronouns = setOf("me", "you", "them", "us", "it", "this", "everything", "nothing", "everyone", "who", "what")
-        val first = np.substringBefore(' ')
-        return if (np in pronouns || first in setOf("my", "your", "their", "our", "this", "all", "many", "no", "which") ||
-            first.firstOrNull()?.isUpperCase() == true || first.startsWith("[")) np else "the $np"
+        val first = nounPhrase.substringBefore(' ')
+        return if (nounPhrase in pronouns || first in setOf("my", "your", "their", "our", "this", "all", "many", "no", "which") ||
+            first.firstOrNull()?.isUpperCase() == true || first.startsWith("[")) nounPhrase else "the $nounPhrase"
     }
 
     /** An adjective with its intensifiers ("pona mute" -> "very good"). */
     private fun adjectivePhrase(words: List<String>): String {
-        val head = Lexicon.get(words[0])?.mod?.ifBlank { null } ?: "[${words[0]}]"
+        val head = Lexicon.get(words[0])?.modifier?.ifBlank { null } ?: "[${words[0]}]"
         val parts = mutableListOf<String>()
         var intensifier = ""
-        for (w in words.drop(1)) when (w) {
+        for (word in words.drop(1)) when (word) {
             "mute" -> intensifier = "very "
             "lili" -> intensifier = "a little "
             "kin" -> parts += "too"
-            else -> parts += (adverbs[w] ?: Lexicon.get(w)?.mod ?: "[$w]")
+            else -> parts += (adverbs[word] ?: Lexicon.get(word)?.modifier ?: "[$word]")
         }
         return (intensifier + head + parts.joinToString("") { " $it" }).trim()
     }
 
-    /** Whether "[a] [b]" starts a dictionary compound ("jan pona", "tomo tawa"), which must not be split. */
-    private fun isCompound(a: String, b: String) = "$a $b" in Lexicon.COMPOUNDS
+    /** Whether "[first] [second]" starts a dictionary compound ("jan pona", "tomo tawa"), which must not be split. */
+    private fun isCompound(first: String, second: String) = "$first $second" in Lexicon.COMPOUNDS
 
     // ---------------------------------------------------------------- noun phrases
 
@@ -584,8 +585,8 @@ class TokiPonaToEnglish {
         val piParts = splitOn(words, "pi").filter { it.isNotEmpty() }
         if (piParts.size > 1) {
             // a whole "pi" compound, optionally followed by modifiers: "jan pi kama sona (mi)" -> "(my) learner"
-            val piIdx = words.indexOf("pi")
-            for (end in words.size downTo piIdx + 2) {
+            val piIndex = words.indexOf("pi")
+            for (end in words.size downTo piIndex + 2) {
                 val gloss = Lexicon.COMPOUNDS[words.take(end).joinToString(" ")] ?: continue
                 val rest = words.drop(end)
                 // translate the modifiers around a stand-in head ("ijo" = "thing"), then swap the gloss in
@@ -599,66 +600,66 @@ class TokiPonaToEnglish {
     /**
      * Translates a simple noun phrase (no en/anu/pi): names, pronouns, compounds, the head noun and its modifiers.
      */
-    private fun baseNp(seg: List<String>, role: Role): String {
-        if (seg.isEmpty()) return ""
+    private fun baseNp(segment: List<String>, role: Role): String {
+        if (segment.isEmpty()) return ""
 
         // names: "jan Ana", "ma Kanata", or a bare name
-        if (isName(seg[0])) return seg.joinToString(" ")
-        if (seg.size >= 2 && seg[0] in nameHeads && isName(seg[1])) {
-            val names = seg.drop(1).takeWhile { isName(it) }
-            val rest = seg.drop(1 + names.size)
+        if (isName(segment[0])) return segment.joinToString(" ")
+        if (segment.size >= 2 && segment[0] in nameHeads && isName(segment[1])) {
+            val names = segment.drop(1).takeWhile { isName(it) }
+            val rest = segment.drop(1 + names.size)
             val name = names.joinToString(" ")
-            return if (rest.isEmpty()) name else "$name (${baseNp(listOf(seg[0]) + rest, role)})"
+            return if (rest.isEmpty()) name else "$name (${baseNp(listOf(segment[0]) + rest, role)})"
         }
 
         // pronoun heads
-        if (seg[0] in setOf("mi", "sina", "ona")) {
-            val plural = seg.getOrNull(1) == "mute"
-            val p = when (seg[0]) {
+        if (segment[0] in setOf("mi", "sina", "ona")) {
+            val plural = segment.getOrNull(1) == "mute"
+            val pronoun = when (segment[0]) {
                 "mi" -> if (plural) (if (role == Role.SUBJECT) "we" else "us") else (if (role == Role.SUBJECT) "I" else "me")
                 "sina" -> if (plural) "you all" else "you"
                 else -> if (role == Role.SUBJECT) "they" else "them"
             }
-            val rest = seg.drop(if (plural) 2 else 1)
-            return if (rest.isEmpty()) p else "$p (${rest.joinToString(" ") { Lexicon.get(it)?.mod ?: "[$it]" }})"
+            val rest = segment.drop(if (plural) 2 else 1)
+            return if (rest.isEmpty()) pronoun else "$pronoun (${rest.joinToString(" ") { Lexicon.get(it)?.modifier ?: "[$it]" }})"
         }
 
         // compound head, longest first
         var head: String? = null
         var consumed = 1
-        for (len in minOf(4, seg.size) downTo 2) {
-            Lexicon.COMPOUNDS[seg.take(len).joinToString(" ")]?.let { head = it; consumed = len }
+        for (length in minOf(4, segment.size) downTo 2) {
+            Lexicon.COMPOUNDS[segment.take(length).joinToString(" ")]?.let { head = it; consumed = length }
             if (head != null) break
         }
-        val headWord = head ?: (Lexicon.get(seg[0])?.noun?.ifBlank { null } ?: Lexicon.get(seg[0])?.mod?.ifBlank { null } ?: "[${seg[0]}]")
+        val headWord = head ?: (Lexicon.get(segment[0])?.noun?.ifBlank { null } ?: Lexicon.get(segment[0])?.modifier?.ifBlank { null } ?: "[${segment[0]}]")
 
         val dets = mutableListOf<String>()
-        val adjs = mutableListOf<String>()
+        val adjectives = mutableListOf<String>()
         val names = mutableListOf<String>()
         var plural = false
-        val mods = seg.drop(consumed)
+        val modifiers = segment.drop(consumed)
         var i = 0
-        while (i < mods.size) {
-            val w = mods[i]
-            val pair = mods.getOrNull(i + 1)?.let { "$w $it" }
+        while (i < modifiers.size) {
+            val word = modifiers[i]
+            val pair = modifiers.getOrNull(i + 1)?.let { "$word $it" }
             when {
-                pair != null && pair in Lexicon.COMPOUNDS && w !in setOf("mi", "sina", "ona") -> {
-                    adjs += Lexicon.COMPOUNDS.getValue(pair); i++
+                pair != null && pair in Lexicon.COMPOUNDS && word !in setOf("mi", "sina", "ona") -> {
+                    adjectives += Lexicon.COMPOUNDS.getValue(pair); i++
                 }
-                w == "mi" && mods.getOrNull(i + 1) == "mute" -> { dets += "our"; i++ }
-                w == "sina" && mods.getOrNull(i + 1) == "mute" -> { dets += "your"; i++ }
-                w == "mi" -> dets += "my"
-                w == "sina" -> dets += "your"
-                w == "ona" -> dets += "their"
-                w == "ni" -> dets.add(0, "this")
-                w == "ale" || w == "ali" -> { dets.add(0, "all"); plural = true }
-                w == "mute" -> plural = true
-                w == "ala" -> dets.add(0, "no")
-                w == "seme" -> dets.add(0, "which")
-                w == "tu" -> { dets += "two"; plural = true }
-                w == "wan" -> dets += "one"
-                isName(w) -> names += w
-                else -> adjs += (Lexicon.get(w)?.mod?.ifBlank { null } ?: Lexicon.get(w)?.noun ?: "[$w]")
+                word == "mi" && modifiers.getOrNull(i + 1) == "mute" -> { dets += "our"; i++ }
+                word == "sina" && modifiers.getOrNull(i + 1) == "mute" -> { dets += "your"; i++ }
+                word == "mi" -> dets += "my"
+                word == "sina" -> dets += "your"
+                word == "ona" -> dets += "their"
+                word == "ni" -> dets.add(0, "this")
+                word == "ale" || word == "ali" -> { dets.add(0, "all"); plural = true }
+                word == "mute" -> plural = true
+                word == "ala" -> dets.add(0, "no")
+                word == "seme" -> dets.add(0, "which")
+                word == "tu" -> { dets += "two"; plural = true }
+                word == "wan" -> dets += "one"
+                isName(word) -> names += word
+                else -> adjectives += (Lexicon.get(word)?.modifier?.ifBlank { null } ?: Lexicon.get(word)?.noun ?: "[$word]")
             }
             i++
         }
@@ -667,7 +668,7 @@ class TokiPonaToEnglish {
         if (plural && " " !in noun && !noun.startsWith("[")) noun = English.pluralize(noun)
         else if (plural && "all" !in dets) dets += "many"
         // grammar words with no gloss (a stray e, la, pi...) add nothing rather than an empty word
-        val pieces = (dets + adjs.reversed() + noun + names).filter { it.isNotBlank() }
+        val pieces = (dets + adjectives.reversed() + noun + names).filter { it.isNotBlank() }
         return pieces.joinToString(" ")
     }
 }
@@ -677,7 +678,7 @@ class TokiPonaToEnglish {
 private val SENTENCE_RE = Regex("[^.!?:;\\n]+[.!?:;]*")
 /** Spaces and punctuation between words. */
 private val WORD_SPLIT_RE = Regex("[\\s,\"“”()]+")
-/** "thing"/"things", the stand-in head that [np] swaps for a compound's gloss. */
+/** "thing"/"things", the stand-in head that np swaps for a compound's gloss. */
 private val THING_RE = Regex("\\bthings?\\b")
 
 /** After "li tawa"/"li lon", these describe the action ("tawa taso" = just go), not a place. */
