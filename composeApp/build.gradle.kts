@@ -95,7 +95,7 @@ compose.desktop {
 // Witness Tests: the real app driven at human speed for visual QA.
 //   ./gradlew :composeApp:witness               cases not yet passed (new or failed); passes are kept in witness-ledger.txt
 //   ./gradlew :composeApp:witness -Pall=true    every case
-//   ./gradlew :composeApp:witness -Pcase=typing one case (ids: typing, debounce, swap, detect, layouts, options, export, longtap, gallery)
+//   ./gradlew :composeApp:witness -Pcase=typing one case (ids: typing, debounce, swap, detect, layouts, options, export, longtap, gallery, colors)
 tasks.register<JavaExec>("witness") {
     group = "verification"
     description = "Runs the app under scripted automation for visual QA (Witness Tests)."

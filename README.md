@@ -32,7 +32,14 @@ to read it.
   - **Captions** under each sentence: any mix of Latin, sitelen pona and English. The English caption is your
     original English when you wrote in English, otherwise a translation back from toki pona.
   - Words with no glyph are spelled out in syllables inside a cartoon cloud; names go in cartouches.
-- Frame, paper, orientation and caption choices are remembered between launches.
+  - **Colors**: a dropdown picks a color set (or Black and white); used on screen and in the picture you send.
+    **Edit colors** opens the coloring screen: pick a glyph from the grid (with search), pick a color, and tap inside
+    the large glyph to fill the enclosed area there up to its lines, like a paint bucket (the eraser empties it).
+    The cloud around spelled-out words and the li box fill whole. **+** opens a color picker (saturation and
+    brightness square, hue strip, hex code); its colors join the palette and are kept for every set. On Android,
+    the system Back gesture leaves the coloring screen too. New, Copy, Rename and Delete manage the
+    sets; there's no limit to how many. Changes are saved as you paint.
+- Frame, paper, orientation, caption and color choices are remembered between launches.
 - **Wide layout** for tablets and big landscape windows: the text box across the top, tools (writing, page
   settings, Send/Copy) on the left, and the translation and pictures filling the rest. Tablets use it from 600 dp
   wide; desktop and web only when the window is at least 840×480 dp and clearly landscape (width ≥ 1.2× height).
@@ -150,6 +157,12 @@ every translation the edit changed (accept with `-PupdateSnapshots=true`). Add a
 
 Also: `EnglishToTokiPona(customNames = mapOf("sarah" to "Sala"))` pins name spellings; `SsPageLayout` holds the page
 margins, column count and gaps; `RenderConfig` tunes how sitelen sitelen glyphs are sized and overlapped.
+Color sets (`SsColors.kt`, `SsBucket.kt`) work like a paint bucket. Each glyph is drawn once onto a grid the way
+it looks (white, ink, outside), and its white is split into the areas its lines enclose. A fill is a pour point
+(as fractions of the glyph's viewBox) and a color; drawing paints that point's area clipped to the white shapes,
+before the lines. A set maps glyph id → its pours (a container's tall and wide versions share the base container's).
+Sets are saved as small text files in the app's settings store (`SsColorSetStore`), split into parts so no stored
+value gets too long; sets in the first format (whole shapes) are turned into pours when the glyphs load.
 
 ## Credits
 sitelen sitelen glyphs are jan Same's vectorization of Jonathan Gabel's design, drawn by a Kotlin port of Olaf
