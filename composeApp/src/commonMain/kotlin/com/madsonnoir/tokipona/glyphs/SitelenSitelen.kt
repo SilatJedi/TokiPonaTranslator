@@ -5,6 +5,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
+import androidx.compose.runtime.key
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clipToBounds
 import kotlinx.coroutines.delay
@@ -300,8 +303,6 @@ fun ssLayout(paras: List<List<SsSentencePic>>, paper: PaperSize, captions: SsCap
  * with the send/copy button so the picture you send is the one you see). With [fitToSpace] (the wide layout,
  * whose [modifier] gives a bounded height) one page shows at a time, scaled to fit entirely, with page buttons.
  */
-// The state vars set in click handlers are read on recomposition, which the IDE inspection can't see.
-@Suppress("AssignedValueIsNeverRead")
 @Composable
 fun SitelenSitelenView(
     tokiPona: String,
@@ -774,8 +775,6 @@ private fun PageCanvas(
  * The pictures full screen: each page fitted to the screen. Swipe or use the arrows to change page; pinch, or the
  * + and - buttons, to zoom, and drag to pan while zoomed. Tapping a sentence (when not zoomed) calls [onPick].
  */
-// scale and offset are set in gesture and button handlers and read on recomposition (see SitelenSitelenView).
-@Suppress("AssignedValueIsNeverRead")
 @Composable
 private fun PictureViewer(
     pages: List<SsPage>,
@@ -865,7 +864,7 @@ private fun PictureViewer(
     }
 }
 
-/** A round button for the [PictureViewer]'s controls: black icon and black outline on white, greyed when disabled. */
+/** A round button for the [PictureViewer]'s controls: black icon and black outline on white, grayed when disabled. */
 @Composable
 private fun ViewerButton(icon: ImageVector, description: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     FilledIconButton(
@@ -917,14 +916,14 @@ private fun ColumnWidthSlider(paper: PaperSize, scale: Float, onChange: (Float) 
         if (positions > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Thin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Slider(
+                SteppedSlider(
                     value = (choices.last - columns).toFloat(),
+                    valueRange = 0f..positions.toFloat(),
+                    steps = positions - 1,
                     onValueChange = { v ->
                         val picked = choices.last - v.roundToInt().coerceIn(0, positions)
                         if (picked != columns) onChange(SsPageLayout.scaleFor(paper, picked).toFloat())
                     },
-                    valueRange = 0f..positions.toFloat(),
-                    steps = positions - 1,
                     modifier = Modifier.weight(1f).testTag(UiTags.COLUMN_WIDTH),
                 )
                 Text("Wide", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -958,14 +957,34 @@ private fun StrokeWidthSlider(scale: Float, onChange: (Float) -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Thin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(
+            SteppedSlider(
                 value = scale,
-                onValueChange = { onChange((it * 10).roundToInt() / 10f) }, // snap to the 10% steps
                 valueRange = min..max,
                 steps = ((max - min) * 10).roundToInt() - 1,
+                onValueChange = { onChange((it * 10).roundToInt() / 10f) }, // snap to the 10% steps
                 modifier = Modifier.weight(1f).testTag(UiTags.STROKE_WIDTH),
             )
             Text("Thick", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/**
+ * A Material slider with [steps] stops across [valueRange], showing [value] (owned by the caller) and reporting
+ * moves to [onValueChange]. Built on the state-based Slider, which the plain value-based one is deprecated in favor of.
+ */
+@Composable
+private fun SteppedSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // a new range or step count (e.g. another paper size) starts a fresh state
+    key(valueRange, steps) {
+        val state = rememberSliderState(value, steps, trackRange = valueRange)
+        SideEffect { if (state.value != value) state.value = value } // the caller owns the value; the state shows it
+        Slider(state = state, onValueChange = onValueChange, modifier = modifier)
     }
 }

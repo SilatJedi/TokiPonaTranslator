@@ -76,7 +76,6 @@ class AppUiTest {
     private fun ComposeUiTest.awaitOutput(expected: String) =
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(UiTags.OUTPUT) and hasText(expected)).fetchSemanticsNodes().isNotEmpty() }
 
-    /** Waits until a node tagged [tag] exists. */
     /**
      * Scrolls to this node when it sits in a scrolling container; picture mode doesn't scroll (everything is on
      * screen already), where performScrollTo would fail for want of a scrollable parent.
@@ -112,6 +111,7 @@ class AppUiTest {
         awaitTag(tag)
     }
 
+    /** Waits until a node tagged [tag] exists. */
     private fun ComposeUiTest.awaitTag(tag: String) =
         waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 

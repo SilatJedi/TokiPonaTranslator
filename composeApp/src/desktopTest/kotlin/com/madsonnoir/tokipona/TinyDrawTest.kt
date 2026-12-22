@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.madsonnoir.tokipona.glyphs.SitelenSitelen
@@ -24,7 +25,12 @@ class TinyDrawTest {
     private val glyphs by lazy { SsGlyphs.parse(File(System.getProperty("app.resources"), "sitelen_sitelen.txt").readText()) }
 
     @Test fun pagesWithCaptionsDrawAtTinyAndZeroSizes() {
-        val measurer = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
+        val measurer = TextMeasurer(
+            defaultFontFamilyResolver = createFontFamilyResolver(),
+            defaultDensity = Density(1f),
+            defaultLayoutDirection = LayoutDirection.Ltr,
+            defaultLocaleList = LocaleList.current,
+        )
         val captions = SsCaptions(measurer, ponaFont = null, latin = true, pona = false, english = true, translate = { "I love you." })
         val doc = glyphs.document("mi olin e sina. sina pona.")
         val pages = ssLayout(doc.paragraphs(emptyMap()), PaperSize.LETTER, captions)

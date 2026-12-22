@@ -337,7 +337,7 @@ class TokiPonaToEnglish {
     /** A yes/no question: "do/does", "can" or "is/are" moved in front of the subject. */
     private fun question(subj: String, vp: VP, person: Person): String {
         val comp = if (vp.complement.isBlank()) "" else " ${vp.complement}"
-        val s = if (subj == "I" || subj.first().isUpperCase() && subj.substringBefore(' ').let { isName(it) }) subj else subj.replaceFirstChar { it.lowercaseChar() }
+        val s = if (subj == "I" || subj.first().isUpperCase() && isName(subj.substringBefore(' '))) subj else subj.replaceFirstChar { it.lowercaseChar() }
         return when {
             vp.copula -> "${English.copula(person)} $s$comp"
             vp.verb.startsWith("can ") -> "can $s${vp.verb.removePrefix("can")}$comp"
