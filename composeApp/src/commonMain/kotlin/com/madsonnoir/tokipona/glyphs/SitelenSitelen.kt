@@ -97,9 +97,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -107,6 +109,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
@@ -119,6 +122,7 @@ import com.madsonnoir.tokipona.glyphs.sitelensitelen.InchRect
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PagePlacement
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSet
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsFrame
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsGlyphs
@@ -182,44 +186,153 @@ object SitelenSitelen {
         )
         val stroke = strokes.getValue(true to true)
         val ink = Color(0xFF1D1D1B)
+        // the li box and the cloud are drawn in code, so they're filled whole (see SsColorSet.wholeFill)
+        val liFill = config.colors?.wholeFill(SsColorSet.LI_BOX)?.let { Color(it) } ?: Color.White
+        val cloudFill = config.colors?.wholeFill(SsColorSet.CLOUD)?.let { Color(it) } ?: Color.White
 
         for (drawOp in picture.drawOps) when (drawOp) {
             is DrawOp.RoundRect -> {
                 val topLeft = Offset(fit.x(drawOp.left).toFloat(), fit.y(drawOp.top).toFloat())
                 val rectSize = Size(((drawOp.right - drawOp.left) * scale).toFloat(), ((drawOp.bottom - drawOp.top) * scale).toFloat())
                 val cornerRadius = CornerRadius((drawOp.radiusX * scale).toFloat(), (drawOp.radiusY * scale).toFloat())
-                drawRoundRect(Color.White, topLeft, rectSize, cornerRadius)
+                drawRoundRect(liFill, topLeft, rectSize, cornerRadius)
                 drawRoundRect(ink, topLeft, rectSize, cornerRadius, style = stroke)
             }
             is DrawOp.Cloud -> {
-                // Stroke every puff at double width, then paint the puffs and the middle white: only the
-                // outer half of each stroke survives, and only where it's on the cloud's outside edge.
-                val puffs = cloudPuffs(drawOp.left, drawOp.top, drawOp.right, drawOp.bottom)
-                val smallestPuffRadius = puffs.minOf { it[2] }
                 // Every glyph line in a picture is drawn [width] wide, so that's the thickest line the cloud
-                // holds; the cloud outline is 20% heavier. Half of this stroke shows (the inner half is
-                // painted over), hence the x2.
-                val outline = Stroke(width * config.cloudStrokeFactor * 2)
-                for (puff in puffs) drawCircle(ink, (puff[2] * scale).toFloat(), Offset(fit.x(puff[0]).toFloat(), fit.y(puff[1]).toFloat()), style = outline)
-                for (puff in puffs) drawCircle(Color.White, (puff[2] * scale).toFloat(), Offset(fit.x(puff[0]).toFloat(), fit.y(puff[1]).toFloat()))
-                drawRect(
-                    Color.White,
-                    Offset(fit.x(drawOp.left + smallestPuffRadius).toFloat(), fit.y(drawOp.top + smallestPuffRadius).toFloat()),
-                    Size(((drawOp.right - drawOp.left - 2 * smallestPuffRadius) * scale).toFloat(), ((drawOp.bottom - drawOp.top - 2 * smallestPuffRadius) * scale).toFloat()),
-                )
+                // holds; the cloud outline is 20% heavier.
+                drawCloud(drawOp.left, drawOp.top, drawOp.right, drawOp.bottom, fit, scale, width * config.cloudStrokeFactor, ink, cloudFill)
             }
             is DrawOp.Symbol -> {
                 val symbol = glyphs.symbols[drawOp.id] ?: continue
                 val total = fit * drawOp.transform * Affine.viewport(symbol.viewBoxX, symbol.viewBoxY, symbol.viewBoxWidth, symbol.viewBoxHeight, drawOp.x, drawOp.y, drawOp.width, drawOp.height)
-                val matrix = matrixOf(total)
-                for (element in symbol.elements) {
-                    val path = Path().apply { addPath(basePath(element.pathData)); transform(matrix) }
-                    if (element.fillWhite) drawPath(path, Color.White)
-                    if (element.fillBlack) drawPath(path, ink)
-                    if (element.stroke) drawPath(path, ink, style = strokes.getValue(element.roundCap to element.roundJoin))
-                }
+                drawSymbol(glyphs, drawOp.id, symbol, matrixOf(total), config.colors, ink, strokes)
             }
         }
+    }
+
+    /**
+     * A cartoon cloud filling the box ([left], [top])-([right], [bottom]) (picture units, placed by [fit] at
+     * [scale]) with an [outlineWidth] outline in [ink] and [fill] inside. Every puff is stroked at double width,
+     * then the puffs and the middle are painted [fill]: only the outer half of each stroke survives, and only where
+     * it's on the cloud's outside edge.
+     */
+    private fun DrawScope.drawCloud(
+        left: Double, top: Double, right: Double, bottom: Double,
+        fit: Affine, scale: Double, outlineWidth: Float, ink: Color, fill: Color,
+    ) {
+        val puffs = cloudPuffs(left, top, right, bottom)
+        val smallestPuffRadius = puffs.minOf { it[2] }
+        val outline = Stroke(outlineWidth * 2) // half of it shows (the inner half is painted over)
+        for (puff in puffs) drawCircle(ink, (puff[2] * scale).toFloat(), Offset(fit.x(puff[0]).toFloat(), fit.y(puff[1]).toFloat()), style = outline)
+        for (puff in puffs) drawCircle(fill, (puff[2] * scale).toFloat(), Offset(fit.x(puff[0]).toFloat(), fit.y(puff[1]).toFloat()))
+        drawRect(
+            fill,
+            Offset(fit.x(left + smallestPuffRadius).toFloat(), fit.y(top + smallestPuffRadius).toFloat()),
+            Size(((right - left - 2 * smallestPuffRadius) * scale).toFloat(), ((bottom - top - 2 * smallestPuffRadius) * scale).toFloat()),
+        )
+    }
+
+    /**
+     * The cloud (a spelled-out word's container) drawn alone for the color editor, on white, filling the canvas
+     * less [padding] with a 3:2 box. Its whole inside is one area (see [SsColorSet.CLOUD]).
+     */
+    fun DrawScope.drawCloudGlyph(colors: SsColorSet?, padding: Float = 0f) {
+        drawRect(Color.White)
+        val box = cloudBox(size, padding) ?: return
+        val outline = max(RenderConfig.DEFAULT.minStrokePx, (box.width / 40f))
+        val fill = colors?.wholeFill(SsColorSet.CLOUD)?.let { Color(it) } ?: Color.White
+        // puffs reach a little past the box: shrink it by the largest puff overhang
+        val inset = box.height * 0.12f
+        drawCloud(
+            (box.left + inset).toDouble(), (box.top + inset).toDouble(), (box.right - inset).toDouble(), (box.bottom - inset).toDouble(),
+            Affine(1.0, 1.0, 0.0, 0.0), 1.0, outline, Color(0xFF1D1D1B), fill,
+        )
+    }
+
+    /** The 3:2 box the editor's cloud is drawn in, centered in [size] less [padding]; null if there's no room. */
+    fun cloudBox(size: Size, padding: Float = 0f): Rect? {
+        val width = min(size.width - 2 * padding, (size.height - 2 * padding) * 1.5f)
+        if (!(width > 0f)) return null
+        val height = width / 1.5f
+        val left = (size.width - width) / 2; val top = (size.height - height) / 2
+        return Rect(left, top, left + width, top + height)
+    }
+
+    /** Paint-bucket area outlines in glyph units (see [SsBucket.shape]), by glyph and area; built once each. */
+    private val areaPaths = SharedCache<Pair<String, Int>, Path>()
+
+    /** The path covering area [area] of glyph [id], in the glyph's own units. */
+    private fun areaPath(glyphs: SsGlyphs, id: String, area: Int): Path = areaPaths.getOrPut(id to area) {
+        Path().apply {
+            for (r in glyphs.bucket.shape(id, area)) addRect(Rect(r[0].toFloat(), r[1].toFloat(), r[2].toFloat(), r[3].toFloat()))
+        }
+    }
+
+    /**
+     * Draws one glyph's paths through [matrix], in order: white fills, then any paint-bucket [colors] poured into the
+     * areas they hold (kept inside the white, so the color's edge is the shape's own edge), black fills and lines in
+     * [ink]. The lines are drawn over the color, like a coloring book.
+     *
+     * White is never painted over a colored area: some white shapes overlap inside one area (and an open line with
+     * a white fill, like the arch in ma, fills up to an invisible chord), and painting white there and then the color
+     * again would leave a faint seam along the hidden edge.
+     */
+    private fun DrawScope.drawSymbol(
+        glyphs: SsGlyphs,
+        id: String,
+        symbol: SsGlyphs.Symbol,
+        matrix: Matrix,
+        colors: SsColorSet?,
+        ink: Color,
+        strokes: Map<Pair<Boolean, Boolean>, Stroke>,
+    ) {
+        val painted = colors?.fillsFor(id).orEmpty().mapNotNull { fill ->
+            glyphs.bucket.areaAt(id, fill.x, fill.y)?.let { area -> Path().apply { addPath(areaPath(glyphs, id, area)); transform(matrix) } to Color(fill.color) }
+        }
+        // everywhere color goes, so white can be kept out of it
+        val colored = if (painted.isEmpty()) null else Path().apply { for ((area, _) in painted) addPath(area) }
+        for (element in symbol.elements) {
+            val path = Path().apply { addPath(basePath(element.pathData)); transform(matrix) }
+            if (element.fillWhite) {
+                if (colored == null) {
+                    drawPath(path, Color.White)
+                } else {
+                    clipPath(colored, ClipOp.Difference) { drawPath(path, Color.White) }
+                    clipPath(path) { for ((area, color) in painted) drawPath(area, color) }
+                }
+            }
+            if (element.fillBlack) drawPath(path, ink)
+            if (element.stroke) drawPath(path, ink, style = strokes.getValue(element.roundCap to element.roundJoin))
+        }
+    }
+
+    /**
+     * Where the glyph [id] goes when fitted, centered, inside a canvas of [size] with [padding] px on every side:
+     * the transform from the glyph's viewBox to the canvas. Null if the glyph is unknown or there's no room.
+     */
+    fun glyphFit(glyphs: SsGlyphs, id: String, size: Size, padding: Float = 0f): Affine? {
+        val symbol = glyphs.symbols[id] ?: return null
+        val scale = min((size.width - 2 * padding) / symbol.viewBoxWidth, (size.height - 2 * padding) / symbol.viewBoxHeight)
+        if (!(scale > 0.0) || !scale.isFinite()) return null
+        return Affine(
+            scale, scale,
+            (size.width - symbol.viewBoxWidth * scale) / 2 - symbol.viewBoxX * scale,
+            (size.height - symbol.viewBoxHeight * scale) / 2 - symbol.viewBoxY * scale,
+        )
+    }
+
+    /** Draws the single glyph [id] fitted inside the canvas (see [glyphFit]), on white, with [colors]. */
+    fun DrawScope.drawGlyph(glyphs: SsGlyphs, id: String, colors: SsColorSet?, padding: Float = 0f) {
+        drawRect(Color.White)
+        val symbol = glyphs.symbols[id] ?: return
+        val fit = glyphFit(glyphs, id, size, padding) ?: return
+        val width = max(RenderConfig.DEFAULT.minStrokePx, (symbol.viewBoxWidth * fit.scaleX / 50).toFloat()) // about a glyph's line weight in a picture
+        val stroke = { cap: Boolean, join: Boolean ->
+            Stroke(width, cap = if (cap) StrokeCap.Round else StrokeCap.Butt, join = if (join) StrokeJoin.Round else StrokeJoin.Miter, miter = 10f)
+        }
+        val strokes = listOf(false, true).flatMap { cap -> listOf(false, true).map { join -> (cap to join) to stroke(cap, join) } }.toMap()
+        drawSymbol(glyphs, id, symbol, matrixOf(fit), colors, Color(0xFF1D1D1B), strokes)
     }
 
     /** Draws the [view] part of [page] (default: the whole sheet) fitted to the canvas, on white. */
@@ -323,7 +436,8 @@ fun SitelenSitelenView(
     strokeScale: Float = 1f,
     onStrokeScaleChange: (Float) -> Unit = {},
 ) {
-    val drawConfig = remember(strokeScale) { RenderConfig.DEFAULT.withStrokeScale(strokeScale.toDouble()) }
+    val colors = LocalColorChoices.current?.selected
+    val drawConfig = remember(strokeScale, colors) { RenderConfig.DEFAULT.withStrokeScale(strokeScale.toDouble()).copy(colors = colors) }
     CompositionLocalProvider(LocalDrawConfig provides drawConfig) {
         val pages = rememberSsPages(document, choices, paper, captions, columnScale)
         // The page shown when pages are shown one at a time (fitToSpace), and the viewer's starting page when open.
@@ -430,7 +544,8 @@ fun SitelenSitelenView(
 
 /**
  * The page settings: crop to the message or show the whole sheet; for a whole sheet, its size and
- * orientation (they don't show otherwise, so they're offered only then); the column width; the line thickness; and the captions under each sentence.
+ * orientation (they don't show otherwise, so they're offered only then); the column width; the line thickness; the
+ * colors (when the app provides [LocalColorChoices]); and the captions under each sentence.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -471,6 +586,7 @@ internal fun PageOptions(
         }
         ColumnWidthSlider(paper, columnScale, onColumnScaleChange)
         StrokeWidthSlider(strokeScale, onStrokeScaleChange)
+        LocalColorChoices.current?.let { ColorSetOptions(it) }
         val latin = captions?.latin == true; val pona = captions?.pona == true; val english = captions?.english == true
         OptionLabel("Captions under each sentence")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

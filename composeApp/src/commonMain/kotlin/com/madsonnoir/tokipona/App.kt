@@ -63,6 +63,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,7 +84,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madsonnoir.tokipona.glyphs.ColorChoices
+import com.madsonnoir.tokipona.glyphs.ColorEditorScreen
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
+import com.madsonnoir.tokipona.glyphs.LocalColorChoices
 import com.madsonnoir.tokipona.glyphs.GlyphText
 import com.madsonnoir.tokipona.glyphs.SitelenPonaImage
 import com.madsonnoir.tokipona.glyphs.SitelenSitelen
@@ -169,18 +173,25 @@ fun App(translatorViewModel: TranslatorViewModel = viewModel { TranslatorViewMod
             }
         }
 
-        Scaffold(
-            topBar = {
-                CenterAlignedTopAppBar(title = { Text("Toki Pona Translator", fontWeight = FontWeight.SemiBold) })
-            },
-        ) { padding ->
-            val tablet = remember { isTabletDevice() }
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-                val chosen = layout ?: chooseLayout(maxWidth.value, maxHeight.value, tablet)
-                Box(Modifier.fillMaxSize().testTag(UiTags.layoutRoot(chosen))) {
-                    when (chosen) {
-                        AppLayout.COMPACT -> CompactLayout(state, translatorViewModel, font, captions)
-                        AppLayout.WIDE -> WideLayout(state, translatorViewModel, font, captions)
+        val colorChoices = remember(state.colorSets, state.colorSetId, translatorViewModel) {
+            ColorChoices(state.colorSets, state.colorSetId, translatorViewModel::onColorSetSelect) { translatorViewModel.onColorEditorOpen(true) }
+        }
+        CompositionLocalProvider(LocalColorChoices provides colorChoices) {
+            if (state.colorEditorOpen) {
+                ColorEditorScreen(state, translatorViewModel)
+            } else Scaffold(
+                topBar = {
+                    CenterAlignedTopAppBar(title = { Text("Toki Pona Translator", fontWeight = FontWeight.SemiBold) })
+                },
+            ) { padding ->
+                val tablet = remember { isTabletDevice() }
+                BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                    val chosen = layout ?: chooseLayout(maxWidth.value, maxHeight.value, tablet)
+                    Box(Modifier.fillMaxSize().testTag(UiTags.layoutRoot(chosen))) {
+                        when (chosen) {
+                            AppLayout.COMPACT -> CompactLayout(state, translatorViewModel, font, captions)
+                            AppLayout.WIDE -> WideLayout(state, translatorViewModel, font, captions)
+                        }
                     }
                 }
             }
@@ -639,7 +650,7 @@ private fun pictureBuilder(
         GlyphStyle.SITELEN_SITELEN if glyphs != null -> {
             {
                 val pages = ssLayout((document ?: glyphs.document(tokiPona)).paragraphs(choices), state.paper, captions, state.columnScale)
-                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, state.frame, captions, RenderConfig.DEFAULT.withStrokeScale(state.strokeScale.toDouble()))) }
+                pages.takeIf { it.isNotEmpty() }?.let { encodePng(SitelenSitelen.toPagesImage(it, glyphs, state.frame, captions, RenderConfig.DEFAULT.withStrokeScale(state.strokeScale.toDouble()).copy(colors = state.colors))) }
             }
         }
         GlyphStyle.SITELEN_PONA if font != null -> {
@@ -757,4 +768,56 @@ object UiTags {
     fun example(index: Int) = "example$index"
     /** The [index]th sitelen sitelen page. */
     fun ssPage(index: Int) = "ssPage$index"
+    /** The color set dropdown in the page settings. */
+    const val COLOR_SET_MENU = "colorSetMenu"
+    /** A color set in a color set menu, by id; null is black and white. */
+    fun colorSetItem(id: String?) = "colorSetItem_${id ?: "none"}"
+    /** The Edit colors button under the color set dropdown. */
+    const val COLOR_EDIT = "colorEdit"
+    /** The coloring screen. */
+    const val COLOR_EDITOR = "colorEditor"
+    /** The coloring screen's back button. */
+    const val COLOR_EDITOR_BACK = "colorEditorBack"
+    /** The color set dropdown on the coloring screen. */
+    const val COLOR_EDITOR_MENU = "colorEditorMenu"
+    /** New color set. */
+    const val COLOR_NEW = "colorNew"
+    /** Copy the color set. */
+    const val COLOR_DUPLICATE = "colorDuplicate"
+    /** Rename the color set. */
+    const val COLOR_RENAME = "colorRename"
+    /** Delete the color set. */
+    const val COLOR_DELETE = "colorDelete"
+    /** The name field in the new / copy / rename dialog. */
+    const val COLOR_NAME_FIELD = "colorNameField"
+    /** The dialog's confirm button (create, copy, rename or delete). */
+    const val COLOR_DIALOG_OK = "colorDialogOk"
+    /** The large glyph being painted. */
+    const val COLOR_CANVAS = "colorCanvas"
+    /** Swatch [index] in the palette. */
+    fun colorSwatch(index: Int) = "colorSwatch$index"
+    /** Custom color [index] in the palette (newest first). */
+    fun customSwatch(index: Int) = "customSwatch$index"
+    /** The + button that opens the color picker. */
+    const val COLOR_CUSTOM_ADD = "colorCustomAdd"
+    /** The picker's saturation and brightness square. */
+    const val COLOR_PICKER_SQUARE = "colorPickerSquare"
+    /** The picker's hue strip. */
+    const val COLOR_PICKER_HUE = "colorPickerHue"
+    /** The picker's hex code field. */
+    const val COLOR_HEX_FIELD = "colorHexField"
+    /** The picker's Use color button. */
+    const val COLOR_PICKER_OK = "colorPickerOk"
+    /** The eraser (paints regions back to white). */
+    const val COLOR_ERASER = "colorEraser"
+    /** Clear every color from the glyph being painted. */
+    const val COLOR_CLEAR_GLYPH = "colorClearGlyph"
+    /** The glyph search field. */
+    const val COLOR_SEARCH = "colorSearch"
+    /** The heading of glyph group [name] (an SsGlyphGroup name, e.g. "PUNCTUATION") in the glyph grid. */
+    fun colorGroup(name: String) = "colorGroup_$name"
+    /** The check box that shows or hides glyph group [name] (an SsGlyphGroup name) in the glyph grid. */
+    fun colorFilter(name: String) = "colorFilter_$name"
+    /** The glyph [symbolId] in the glyph grid. */
+    fun colorGlyph(symbolId: String) = "colorGlyph_$symbolId"
 }

@@ -11,7 +11,12 @@ import com.madsonnoir.tokipona.core.normalizeSpaces
 import com.madsonnoir.tokipona.core.Translation
 import com.madsonnoir.tokipona.glyphs.GlyphStyle
 import com.madsonnoir.tokipona.glyphs.SitelenPona
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SettingsStore
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorMath
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSet
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsColorSetStore
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsDocument
+import com.madsonnoir.tokipona.glyphs.sitelensitelen.migrate
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.PaperSize
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.RenderConfig
 import com.madsonnoir.tokipona.glyphs.sitelensitelen.SsPageLayout
@@ -33,6 +38,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
+
+/** Most custom colors kept (the oldest drop off). */
+const val MAX_CUSTOM_COLORS = 12
 
 /** Which way to translate; [from] and [to] are the labels the screen shows. */
 enum class Direction(val from: String, val to: String) {
@@ -86,7 +94,18 @@ data class UiState(
     val status: String = "",
     /** A picture is being built for sending or copying. */
     val exporting: Boolean = false,
-)
+    /** Every saved sitelen sitelen color set, in the order they were made. */
+    val colorSets: List<SsColorSetStore.Entry> = emptyList(),
+    /** The id of the color set in use, or null for black and white. */
+    val colorSetId: String? = null,
+    /** The coloring screen is showing instead of the translator. */
+    val colorEditorOpen: Boolean = false,
+    /** Colors made with the color picker, newest first (at most [MAX_CUSTOM_COLORS]); kept for every set. */
+    val customColors: List<Long> = emptyList(),
+) {
+    /** The colors sitelen sitelen is drawn with, or null for black and white. */
+    val colors: SsColorSet? get() = colorSets.firstOrNull { it.id == colorSetId }?.set
+}
 
 /**
  * Owns the translator screen's state and does the work off the main thread: language detection and
@@ -105,9 +124,21 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     /** The word data (see [Dictionary]): loaded once at start-up; translation waits for it. */
     private val dictionary: Deferred<Boolean> = viewModelScope.async(Dispatchers.Default) { loadDictionary() }
 
+    /** The saved color sets, kept in the settings store (any number of them). */
+    private val colorStore = SsColorSetStore(object : SettingsStore {
+        override fun load(key: String) = platform.loadSetting(key)
+        override fun save(key: String, value: String) = platform.saveSetting(key, value)
+    })
+
+    /** The color sets saved last time, read once at start-up. */
+    private val savedColorSets = colorStore.all()
+
     /** The backing state for [state]. */
     private val _state = MutableStateFlow(
         UiState(
+            colorSets = savedColorSets,
+            colorSetId = platform.loadSetting(KEY_COLOR_SET)?.takeIf { id -> savedColorSets.any { it.id == id } },
+            customColors = platform.loadSetting(KEY_CUSTOM_COLORS).orEmpty().split(',').mapNotNull { SsColorMath.parseHex(it) },
             frame = SsFrame.entries.firstOrNull { it.name == platform.loadSetting(KEY_FRAME) } ?: SsFrame.FIT,
             paper = PaperSize.entries.firstOrNull { it.name == platform.loadSetting(KEY_PAPER) } ?: PaperSize.LETTER,
             strokeScale = platform.loadSetting(KEY_STROKE_SCALE)?.toFloatOrNull()
@@ -137,6 +168,7 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         viewModelScope.launch {
             val glyphs = withContext(Dispatchers.Default) { loadGlyphs() }
             _state.update { it.copy(sitelenSitelenGlyphs = glyphs) }
+            if (glyphs != null) migrateColorSets(glyphs)
             refreshDocument()
         }
     }
@@ -210,6 +242,83 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
     fun onCaptionsChange(latin: Boolean, pona: Boolean, english: Boolean) {
         _state.update { it.copy(captionLatin = latin, captionPona = pona, captionEnglish = english) }
         platform.saveSetting(KEY_CAP_LATIN, "$latin"); platform.saveSetting(KEY_CAP_PONA, "$pona"); platform.saveSetting(KEY_CAP_ENGLISH, "$english")
+    }
+
+    // ------------------------------------------------------------------ color sets
+
+    /** Draws sitelen sitelen with the color set [id], or in black and white when null; remembered for next time. */
+    fun onColorSetSelect(id: String?) {
+        val known = id?.takeIf { wanted -> _state.value.colorSets.any { it.id == wanted } }
+        _state.update { it.copy(colorSetId = known) }
+        platform.saveSetting(KEY_COLOR_SET, known.orEmpty())
+    }
+
+    /** Opens (true) or closes (false) the coloring screen. */
+    fun onColorEditorOpen(open: Boolean) = _state.update { it.copy(colorEditorOpen = open) }
+
+    /** Makes an empty color set called [name], puts it in use and returns its id. */
+    fun createColorSet(name: String): String = addColorSet(SsColorSet(name.trim()))
+
+    /** Copies the set [id] as "[name]", puts the copy in use and returns its id (null if [id] is unknown). */
+    fun duplicateColorSet(id: String, name: String): String? {
+        val original = _state.value.colorSets.firstOrNull { it.id == id }?.set ?: return null
+        return addColorSet(original.copy(name = name.trim()))
+    }
+
+    /** Renames the set [id]. */
+    fun renameColorSet(id: String, name: String) = updateColorSet(id) { it.copy(name = name.trim()) }
+
+    /** Deletes the set [id]; if it was in use, sitelen sitelen goes back to black and white. */
+    fun deleteColorSet(id: String) {
+        colorStore.delete(id)
+        val wasInUse = _state.value.colorSetId == id
+        _state.update { current -> current.copy(colorSets = current.colorSets.filter { it.id != id }, colorSetId = current.colorSetId.takeIf { it != id }) }
+        if (wasInUse) platform.saveSetting(KEY_COLOR_SET, "")
+    }
+
+    /**
+     * Pours [color] (0xAARRGGBB; null erases to white) into the glyph [symbolId] in the set [id], like a paint bucket:
+     * the enclosed area at ([x], [y]) (fractions of the glyph's viewBox) takes the color. Does nothing until the
+     * glyphs have loaded, or where there's no area to fill.
+     */
+    fun pourColor(id: String, symbolId: String, x: Double, y: Double, color: Long?) {
+        val glyphs = _state.value.sitelenSitelenGlyphs ?: return
+        updateColorSet(id) { it.pour(glyphs.bucket, symbolId, x, y, color) }
+    }
+
+    /** Turns color sets saved in the first format (whole shapes colored) into paint-bucket fills, and saves them. */
+    private fun migrateColorSets(glyphs: SsGlyphs) {
+        for (entry in _state.value.colorSets) {
+            if (entry.set.shapeFills.isEmpty()) continue
+            updateColorSet(entry.id) { it.migrate(glyphs, glyphs.bucket) }
+        }
+    }
+
+    /** Keeps [color] (made with the color picker) at the front of the custom colors; remembered for next time. */
+    fun addCustomColor(color: Long) {
+        val colors = (listOf(color) + _state.value.customColors.filter { it != color }).take(MAX_CUSTOM_COLORS)
+        _state.update { it.copy(customColors = colors) }
+        platform.saveSetting(KEY_CUSTOM_COLORS, colors.joinToString(",") { SsColorMath.toHex(it) })
+    }
+
+    /** Turns every region of the glyph [symbolId] in the set [id] back to white. */
+    fun clearGlyphFills(id: String, symbolId: String) = updateColorSet(id) { it.withoutFills(symbolId) }
+
+    /** Saves a new [set], adds it to the list, puts it in use and returns its id. */
+    private fun addColorSet(set: SsColorSet): String {
+        val id = colorStore.save(set)
+        _state.update { it.copy(colorSets = it.colorSets + SsColorSetStore.Entry(id, set)) }
+        onColorSetSelect(id)
+        return id
+    }
+
+    /** Applies [change] to the set [id], then saves it. */
+    private fun updateColorSet(id: String, change: (SsColorSet) -> SsColorSet) {
+        val entry = _state.value.colorSets.firstOrNull { it.id == id } ?: return
+        val updated = change(entry.set)
+        if (updated == entry.set) return
+        colorStore.save(updated, id)
+        _state.update { current -> current.copy(colorSets = current.colorSets.map { if (it.id == id) SsColorSetStore.Entry(id, updated) else it }) }
     }
 
     /** English caption for one toki pona sentence: the user's own English if they wrote it, else a translation. */
@@ -378,6 +487,10 @@ class TranslatorViewModel(private val platform: PlatformServices = SystemPlatfor
         const val KEY_CAP_PONA = "capPona"
         /** Setting key: English captions. */
         const val KEY_CAP_ENGLISH = "capEnglish"
+        /** Setting key: the color set in use (empty for black and white). */
+        const val KEY_COLOR_SET = "ssColorSet"
+        /** Setting key: colors made with the color picker, as "#RRGGBB" codes, newest first. */
+        const val KEY_CUSTOM_COLORS = "colorCustom"
     }
 }
 
