@@ -84,6 +84,10 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "TokiPonaTranslator"
             packageVersion = "1.0.0"
+            // "ilo ante pi toki pona" in sitelen sitelen
+            macOS { iconFile.set(project.file("icons/icon.icns")) }
+            windows { iconFile.set(project.file("icons/icon.ico")) }
+            linux { iconFile.set(project.file("icons/icon.png")) }
         }
     }
 }
